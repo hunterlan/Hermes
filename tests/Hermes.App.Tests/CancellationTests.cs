@@ -58,7 +58,7 @@ public class CancellationTests
     {
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         using var oauth = new OAuth2Service();
-        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, allowInherit: false);
+        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         auth.Load(new AuthConfig { Type = AuthType.OAuth2, OAuth2 = { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = server.Url, ClientId = "c" } });
 
         auth.TokenButtonCommand.Execute(null);

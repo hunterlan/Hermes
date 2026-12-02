@@ -35,9 +35,7 @@ public sealed class TabServices(
     /// <summary>Opens the app's Settings dialog. Set by the main window, like <see cref="OpenContainerAsync"/>.</summary>
     public Func<Task>? OpenSettingsAsync { get; set; }
 
-    public AuthEditorViewModel CreateAuthEditor(bool allowInherit) =>
-        new(OAuth, Dialogs.OpenUrlAsync, Dialogs.CopyTextAsync, allowInherit, TimeProvider)
-        {
-            VerifySslProvider = () => Settings.Current.VerifySsl,
-        };
+    /// <summary>The auth editor of a tab; <paramref name="context"/> is the tab itself, which supplies what the editor reads from it.</summary>
+    public AuthEditorViewModel CreateAuthEditor(bool allowInherit, IAuthEditorContext context) =>
+        new(OAuth, Dialogs.OpenUrlAsync, Dialogs.CopyTextAsync, context, allowInherit, TimeProvider);
 }

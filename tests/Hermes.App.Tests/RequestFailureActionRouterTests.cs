@@ -26,7 +26,7 @@ public class RequestFailureActionRouterTests
             Body = new RequestBodyViewModel(dialogs);
             Settings = new RequestSettingsViewModel(App.Services.GetRequiredService<SettingsService>());
             Sections = new ComposerSectionsViewModel(UrlEditor, Body, Settings);
-            Auth = new AuthEditorViewModel(_oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, allowInherit: true);
+            Auth = new AuthEditorViewModel(_oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: true);
             var send = new AsyncRelayCommand(CountSend);
             var openAppSettings = new RelayCommand(() => AppSettingsOpenings++);
             Router = new RequestFailureActionRouter(UrlEditor, Body, Settings, Sections, Auth, dialogs, send, openAppSettings);

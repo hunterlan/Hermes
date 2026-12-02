@@ -9,7 +9,7 @@ public class AuthEditorChangeTrackingTests
 {
     private static AuthEditorViewModel CreateEditor(OAuth2Service oauth)
     {
-        var editor = new AuthEditorViewModel(oauth, _ => Task.FromResult(false), _ => Task.CompletedTask, allowInherit: false);
+        var editor = new AuthEditorViewModel(oauth, _ => Task.FromResult(false), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         editor.Load(new AuthConfig { Type = AuthType.Basic });
         return editor;
     }

@@ -40,7 +40,7 @@ public class TabDisposalTests
     {
         var port = FreePort();
         using var oauth = new OAuth2Service();
-        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, allowInherit: false);
+        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         auth.Load(new AuthConfig
         {
             Type = AuthType.OAuth2,

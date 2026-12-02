@@ -17,7 +17,7 @@ public class AuthSecretFieldTests
 
     private static AuthEditorViewModel CreateEditor(OAuth2Service oauth, AuthConfig auth)
     {
-        var editor = new AuthEditorViewModel(oauth, _ => Task.FromResult(false), _ => Task.CompletedTask, allowInherit: false);
+        var editor = new AuthEditorViewModel(oauth, _ => Task.FromResult(false), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         editor.Load(auth);
         return editor;
     }

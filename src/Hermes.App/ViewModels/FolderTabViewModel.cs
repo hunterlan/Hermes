@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.Core.Auth;
 using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Hermes.Core.Serialization;
@@ -9,7 +10,7 @@ using Hermes.Core.Variables;
 namespace Hermes.App.ViewModels;
 
 /// <summary>Folder settings: overview, authorization and headers.</summary>
-public sealed partial class FolderTabViewModel : TabViewModelBase
+public sealed partial class FolderTabViewModel : TabViewModelBase, IAuthEditorContext
 {
     private readonly FolderModel _folder;
     private string _snapshot;
@@ -18,13 +19,9 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
     public FolderTabViewModel(TabServices services, FolderModel folder) : base(services)
     {
         _folder = folder;
-        Auth = services.CreateAuthEditor(allowInherit: true);
+        Auth = services.CreateAuthEditor(allowInherit: true, this);
         Auth.Changed += UpdateDirty;
         Auth.FailureActionRequested += OnAuthFailureActionRequested;
-        Auth.ScopeProvider = BuildScope;
-        Auth.InheritedAuthProvider = () => CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new Core.Auth.EffectiveAuth(AuthConfig.NoAuth(), null);
-        Auth.ChainProvider = () => new AuthChainSource(AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
-        Auth.ContainedItemsProvider = () => _folder.Items;
         HeadersEditor = new ContainerHeadersViewModel(services, folder.Id, isFolder: true);
         HeadersEditor.Headers.Changed += UpdateDirty;
         Load();
@@ -62,6 +59,20 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
             : null;
 
     private VariableScope BuildScope() => CreateContext()?.BuildScope() ?? VariableScope.Empty;
+
+    // The auth editor asks for these when it needs them. A folder has no SSL override, so it uses the app-wide setting.
+    VariableScope IAuthEditorContext.BuildScope() => BuildScope();
+
+    bool IAuthEditorContext.VerifySsl => Services.Settings.Current.VerifySsl;
+
+    SslSettingSource IAuthEditorContext.SslSource => SslSettingSource.AppWide;
+
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() =>
+        CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new EffectiveAuth(AuthConfig.NoAuth(), null);
+
+    AuthChainSource IAuthEditorContext.ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
+
+    IEnumerable<CollectionNode>? IAuthEditorContext.ContainedItems() => _folder.Items;
 
     private void Load()
     {
