@@ -67,7 +67,7 @@ public class ResponseCollapseViewTests
     public void Collapsed_the_response_row_is_the_bar_showing_the_status()
     {
         var shown = Show();
-        shown.Tab.Response.SetResponse(Created());
+        shown.Tab.Response.ShowNow(Created());
 
         shown.Tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
         UiTestHelpers.Pump();
@@ -106,7 +106,7 @@ public class ResponseCollapseViewTests
     public void After_a_failure_the_bar_shows_no_response()
     {
         var shown = Show();
-        shown.Tab.Response.SetResponse(Created());
+        shown.Tab.Response.ShowNow(Created());
         shown.Tab.Response.SetFailure(RequestFailure.FromMessage("Connection refused"));
 
         shown.Tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
@@ -284,7 +284,7 @@ public class ResponseCollapseViewTests
         try
         {
             ShowSideBySide(shown);
-            shown.Tab.Response.SetResponse(Created());
+            shown.Tab.Response.ShowNow(Created());
 
             shown.Tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
             UiTestHelpers.Pump();
@@ -369,7 +369,7 @@ public class ResponseCollapseViewTests
         try
         {
             ShowSideBySide(shown);
-            shown.Tab.Response.SetResponse(Created());
+            shown.Tab.Response.ShowNow(Created());
             shown.Tab.Response.SetFailure(RequestFailure.FromMessage("Connection refused"));
 
             shown.Tab.Response.Pane.ToggleCollapsedCommand.Execute(null);

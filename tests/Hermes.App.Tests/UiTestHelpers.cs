@@ -44,6 +44,22 @@ internal static class UiTestHelpers
         }
     }
 
+    /// <summary>
+    /// Pumps the UI thread until <paramref name="task"/> finishes, for work that continues on the UI thread after a
+    /// background step (e.g. a response decoded off it); fails after 5 seconds.
+    /// </summary>
+    public static void WaitFor(Task task)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!task.IsCompleted)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the task.");
+            Pump();
+            Thread.Sleep(1);
+        }
+        task.GetAwaiter().GetResult();
+    }
+
     /// <summary>Pumps the UI thread until <paramref name="condition"/> holds; fails after 5 seconds.</summary>
     public static async Task WaitUntil(Func<bool> condition)
     {

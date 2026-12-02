@@ -163,7 +163,7 @@ public class SensitiveHeadersTests
     private static SentResponseFixture ShowSentRequest(Action<ResponseViewModel> show, string theme)
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() });
+        response.ShowNow(new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() });
         show(response);
         var view = new ResponseView { DataContext = response };
         var window = new Window
@@ -220,7 +220,7 @@ public class SensitiveHeadersTests
             Response = new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() },
             SentRequest = "GET /secret HTTP/1.1\nHost: example.test\nAuthorization: Bearer ••••••\nCookie: ••••••\n",
         };
-        var (window, response) = ShowSentRequest(r => r.Saved.SetSaved([saved], show: true), "dark");
+        var (window, response) = ShowSentRequest(r => r.Saved.SetSavedAndShowNewest([saved]), "dark");
 
         Assert.Equal("GET /secret HTTP/1.1", response.Sent.RequestLine);
         Assert.Equal(["Host", "Authorization", "Cookie"], response.Sent.HeaderRows.Select(row => row.Key));

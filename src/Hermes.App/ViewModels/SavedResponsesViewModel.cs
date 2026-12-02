@@ -7,11 +7,8 @@ using Hermes.Core.Storage;
 namespace Hermes.App.ViewModels;
 
 /// <summary>The responses saved with a request, and which of them is on screen. The response pane shows the one picked.</summary>
-public sealed partial class SavedResponsesViewModel : ObservableObject
+public sealed partial class SavedResponsesViewModel(SavedResponseShower show) : ObservableObject
 {
-    /// <summary>Raised when a saved response is to be displayed, with that response.</summary>
-    public event EventHandler<SavedResponse>? ShowRequested;
-
     public ObservableCollection<SavedResponseItem> Items { get; } = [];
 
     /// <summary>Set while an earlier saved response (not the latest) is on screen.</summary>
@@ -25,8 +22,8 @@ public sealed partial class SavedResponsesViewModel : ObservableObject
         var n => $"Saved · {n - 1} earlier {(n == 2 ? "response" : "responses")}",
     };
 
-    /// <summary>Replaces the saved list; with <paramref name="show"/> the newest one is displayed (e.g. when a tab opens).</summary>
-    public void SetSaved(IReadOnlyList<SavedResponse> saved, bool show)
+    /// <summary>Replaces the saved list. Nothing is shown; see <see cref="ShowNewestAsync"/>.</summary>
+    public void SetSaved(IReadOnlyList<SavedResponse> saved)
     {
         Items.Clear();
         for (var i = 0; i < saved.Count; i++)
@@ -34,18 +31,20 @@ public sealed partial class SavedResponsesViewModel : ObservableObject
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(Label));
         ViewingEarlier = null;
-        if (show && saved.Count > 0)
-            ShowRequested?.Invoke(this, saved[0]);
     }
+
+    /// <summary>Shows the newest saved response, if there is one (e.g. when a tab opens).</summary>
+    public Task ShowNewestAsync() => Items.Count > 0 ? show(Items[0].Saved) : Task.CompletedTask;
 
     /// <summary>Puts a just-saved response in front of the list, keeping as many as the workspace stores.</summary>
     public void AddSaved(SavedResponse saved) =>
-        SetSaved([saved, .. Items.Select(i => i.Saved).Take(WorkspaceRepository.MaxSavedResponses - 1)], show: false);
+        SetSaved([saved, .. Items.Select(i => i.Saved).Take(WorkspaceRepository.MaxSavedResponses - 1)]);
 
-    [RelayCommand]
-    private void ShowSaved(SavedResponseItem item)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowSaved(SavedResponseItem item)
     {
-        ShowRequested?.Invoke(this, item.Saved);
-        ViewingEarlier = item.IsLatest ? null : item;
+        // The pane clears the tag as it starts showing a response, so it is set once this one is on screen.
+        if (await show(item.Saved))
+            ViewingEarlier = item.IsLatest ? null : item;
     }
 }

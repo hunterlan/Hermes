@@ -19,8 +19,8 @@ public class EarlierResponseTagTests
     private static ResponseViewModel ShowingEarlier(TempWorkspace temp)
     {
         var response = new ResponseViewModel(new DialogService(), temp.Settings);
-        response.Saved.SetSaved([SavedWith(200), SavedWith(201)], show: false);
-        response.Saved.ShowSavedCommand.Execute(response.Saved.Items[1]);
+        response.Saved.SetSaved([SavedWith(200), SavedWith(201)]);
+        UiTestHelpers.WaitFor(response.Saved.ShowSavedCommand.ExecuteAsync(response.Saved.Items[1]));
         Assert.NotNull(response.Saved.ViewingEarlier);
         return response;
     }
@@ -34,7 +34,7 @@ public class EarlierResponseTagTests
         Assert.Same(response.Saved.Items[1], response.Saved.ViewingEarlier);
         Assert.Equal("201 OK", response.StatusText);
 
-        response.Saved.ShowSavedCommand.Execute(response.Saved.Items[0]);
+        UiTestHelpers.WaitFor(response.Saved.ShowSavedCommand.ExecuteAsync(response.Saved.Items[0]));
 
         Assert.Null(response.Saved.ViewingEarlier);
     }
@@ -56,9 +56,25 @@ public class EarlierResponseTagTests
         using var temp = new TempWorkspace();
         using var response = ShowingEarlier(temp);
 
-        response.SetResponse(LiveResponse());
+        response.ShowNow(LiveResponse());
 
         Assert.Null(response.Saved.ViewingEarlier);
+    }
+
+    [AvaloniaFact]
+    public void A_send_started_while_an_earlier_response_is_decoded_keeps_the_tag_off()
+    {
+        using var temp = new TempWorkspace();
+        using var response = new ResponseViewModel(new DialogService(), temp.Settings);
+        response.Saved.SetSaved([SavedWith(200), SavedWith(201)]);
+
+        var showing = response.Saved.ShowSavedCommand.ExecuteAsync(response.Saved.Items[1]);
+        response.BeginLoading();
+        UiTestHelpers.WaitFor(showing);
+
+        Assert.Null(response.Saved.ViewingEarlier);
+        Assert.True(response.IsLoading);
+        Assert.False(response.HasResponse);
     }
 
     [AvaloniaFact]

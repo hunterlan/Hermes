@@ -45,7 +45,7 @@ public class EditorTests
     public void Preview_text_is_only_filled_in_preview_mode()
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",
@@ -71,7 +71,7 @@ public class EditorTests
     public void Text_preview_uses_a_wrapping_read_only_editor()
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",
@@ -101,7 +101,7 @@ public class EditorTests
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
         // A 1x1 PNG.
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==");
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",
