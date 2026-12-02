@@ -343,7 +343,7 @@
 
     <!-- command palette (Ctrl+K) -->
     <Panel Grid.RowSpan="3" IsVisible="{Binding CommandPalette.IsOpen}" ZIndex="100">
-      <Border Background="#66000000" PointerPressed="OnPaletteBackdropPressed" />
+      <Border Background="{DynamicResource CommandPaletteBackdropBrush}" PointerPressed="OnPaletteBackdropPressed" />
       <Border Width="620" MaxHeight="460" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,56,0,0"
               Background="{DynamicResource BgTertiaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
               CornerRadius="{StaticResource RadiusPopup}" BoxShadow="0 12 32 0 #59000000" ClipToBounds="True">

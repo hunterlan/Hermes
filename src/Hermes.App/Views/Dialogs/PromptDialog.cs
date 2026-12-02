@@ -16,7 +16,7 @@ public sealed class PromptDialog : Window
     public PromptDialog(string title, string label, string initial, string okText)
     {
         Title = title;
-        Width = 420;
+        Width = (double)this.FindResource("WidthPromptDialog")!;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -36,14 +36,14 @@ public sealed class PromptDialog : Window
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 6, 0, 0),
+            Margin = (Thickness)this.FindResource("PromptButtonsMargin")!,
             Children = { cancel, ok },
         };
         buttonPanel.Bind(StackPanel.SpacingProperty, this.GetResourceObservable("Spacing8"));
 
         var layout = new StackPanel
         {
-            Margin = new Thickness(20),
+            Margin = (Thickness)this.FindResource("DialogPadding")!,
             Children =
             {
                 titleText,

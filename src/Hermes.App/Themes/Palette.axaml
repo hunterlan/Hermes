@@ -35,6 +35,7 @@
       <SolidColorBrush x:Key="VarResolvedBgBrush" Color="#172A44" />
       <SolidColorBrush x:Key="VarUnresolvedBrush" Color="#F0B84A" />
       <SolidColorBrush x:Key="VarUnresolvedBgBrush" Color="#3A2F14" />
+      <SolidColorBrush x:Key="CommandPaletteBackdropBrush" Color="#66000000" />
       <SolidColorBrush x:Key="MethodGETBrush" Color="#80B9FF" />
       <SolidColorBrush x:Key="MethodPOSTBrush" Color="#62D6A0" />
       <SolidColorBrush x:Key="MethodPUTBrush" Color="#F0B84A" />
@@ -84,6 +85,7 @@
       <SolidColorBrush x:Key="VarResolvedBgBrush" Color="#E1ECFB" />
       <SolidColorBrush x:Key="VarUnresolvedBrush" Color="#7D5200" />
       <SolidColorBrush x:Key="VarUnresolvedBgBrush" Color="#FBEFD4" />
+      <SolidColorBrush x:Key="CommandPaletteBackdropBrush" Color="#66000000" />
       <SolidColorBrush x:Key="MethodGETBrush" Color="#1B5BB8" />
       <SolidColorBrush x:Key="MethodPOSTBrush" Color="#0D6E45" />
       <SolidColorBrush x:Key="MethodPUTBrush" Color="#7D5200" />

@@ -14,7 +14,7 @@ public sealed class MessageDialog : Window
     public MessageDialog(string title, string message, IEnumerable<(string Label, string Id, string Class)> buttons)
     {
         Title = title;
-        Width = 440;
+        Width = (double)this.FindResource("WidthMessageDialog")!;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -40,7 +40,7 @@ public sealed class MessageDialog : Window
 
         var layout = new StackPanel
         {
-            Margin = new Thickness(20),
+            Margin = (Thickness)this.FindResource("DialogPadding")!,
             Children =
             {
                 titleText,
