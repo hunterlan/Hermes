@@ -5,95 +5,181 @@
              xmlns:v="using:Hermes.App.Views"
              xmlns:core="using:Hermes.Core.Models"
              x:Class="Hermes.App.Views.ResponseView"
-             x:DataType="vm:ResponseViewModel">
-  <Panel>
+             x:DataType="vm:ResponseViewModel"
+             IsVisible="{Binding !Pane.ShowsCollapsedPane}">
+  <!-- hidden while collapsed -->
+  <Grid RowDefinitions="Auto,*">
+    <!-- header; items hide by HiddenFromStep as the pane narrows -->
+    <c:DropPriorityPanel Name="ResponseHeader" GroupSpacing="{StaticResource Spacing8}" Margin="0,2,0,4">
+      <Button Name="CollapseResponseButton" Classes="icon" Command="{Binding Pane.ToggleCollapsedCommand}"
+              ToolTip.Tip="Collapse response (Ctrl+J)" AutomationProperties.Name="Collapse response">
+        <!-- points where the pane folds -->
+        <Panel>
+          <PathIcon Name="CollapseDownIcon" Data="{StaticResource IconChevronDown}" IsVisible="{Binding !Pane.IsSideBySide}" />
+          <PathIcon Name="CollapseRightIcon" Data="{StaticResource IconChevronRight}" IsVisible="{Binding Pane.IsSideBySide}" />
+        </Panel>
+      </Button>
+      <TextBlock Name="ResponseLabel" c:DropPriorityPanel.HiddenFromStep="5" Text="Response" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSmall}"
+                 Margin="8,0,0,0" VerticalAlignment="Center" />
+      <v:ResponseStatusTag Name="HeaderStatusTag" Margin="8,0,0,0" IsVisible="{Binding HasResponse}"
+                           Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+      <TextBlock Name="TimeText" c:DropPriorityPanel.HiddenFromStep="4" Classes="mono secondary" Text="{Binding TimeText}" ToolTip.Tip="{Binding TimingDetails}"
+                 Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
+                 Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+      <TextBlock Name="SizeText" c:DropPriorityPanel.HiddenFromStep="3" Classes="mono secondary" Text="{Binding SizeText}" ToolTip.Tip="{Binding SizeDetails}"
+                 Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
+                 Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+      <!-- environment the response was sent with -->
+      <Grid Name="SentWithEnvironment" c:DropPriorityPanel.HiddenFromStep="1" c:DropPriorityPanel.ShrinkMinimumWidth="{StaticResource WidthSentWithMinimum}"
+            ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing6}" Margin="12,0,0,0"
+            HorizontalAlignment="Left" VerticalAlignment="Center"
+            Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}"
+            ToolTip.Tip="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}"
+            AutomationProperties.Name="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}">
+        <Grid.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="HasResponse" />
+            <Binding Path="SentWithEnvironmentName" Converter="{x:Static ObjectConverters.IsNotNull}" />
+          </MultiBinding>
+        </Grid.IsVisible>
+        <c:EnvironmentColorDot Color="{Binding SentWithEnvironmentColor}" />
+        <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding SentWithEnvironmentName}" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+      </Grid>
+      <Border Name="EarlierResponseTag" c:DropPriorityPanel.IsEndAligned="True" Classes="tag warn" Margin="0,0,8,0"
+              IsVisible="{Binding Saved.ViewingEarlier, Converter={x:Static ObjectConverters.IsNotNull}}"
+              ToolTip.Tip="{Binding Saved.ViewingEarlier.Label}">
+        <TextBlock Text="Earlier response" />
+      </Border>
+      <!-- replaces SavedButton when narrow -->
+      <Button Name="CompactSavedButton" c:DropPriorityPanel.IsEndAligned="True" c:DropPriorityPanel.ShownFromStep="2" Classes="icon"
+              Margin="0,0,8,0" IsVisible="{Binding Saved.HasItems}" ToolTip.Tip="{Binding Saved.Label}"
+              AutomationProperties.Name="{Binding Saved.Label}" Click="OnCompactSavedButtonClick">
+        <PathIcon Data="{StaticResource IconHistory}" />
+      </Button>
+      <Button Name="SavedButton" c:DropPriorityPanel.IsEndAligned="True" c:DropPriorityPanel.HiddenFromStep="2" Classes="outline"
+              FontSize="{StaticResource FontSizeSmall}" MinHeight="26" Padding="10,2" Margin="0,0,8,0" IsVisible="{Binding Saved.HasItems}"
+              ToolTip.Tip="Responses are saved with the request">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}">
+          <TextBlock Text="{Binding Saved.Label}" VerticalAlignment="Center" />
+          <PathIcon Data="{StaticResource IconChevronDown}" Width="11" Height="11" />
+        </StackPanel>
+        <Button.Flyout>
+          <MenuFlyout ItemsSource="{Binding Saved.Items}" Placement="BottomEdgeAlignedRight">
+            <MenuFlyout.ItemContainerTheme>
+              <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SavedResponseItem">
+                <Setter Property="Header" Value="{Binding Label}" />
+                <Setter Property="Command" Value="{Binding $parent[UserControl].((vm:ResponseViewModel)DataContext).Saved.ShowSavedCommand}" />
+                <Setter Property="CommandParameter" Value="{Binding}" />
+              </ControlTheme>
+            </MenuFlyout.ItemContainerTheme>
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+      <Button c:DropPriorityPanel.IsEndAligned="True" Classes="icon layout" Classes.on="{Binding Pane.IsSideBySide}" Margin="0,0,2,0"
+              Command="{Binding Pane.SetLayoutCommand}" CommandParameter="{x:Static core:ResponseLayout.Horizontal}"
+              ToolTip.Tip="Side by side" AutomationProperties.Name="Side by side layout">
+        <PathIcon Data="{StaticResource IconLayoutSide}" />
+      </Button>
+      <Button c:DropPriorityPanel.IsEndAligned="True" Classes="icon layout" Classes.on="{Binding !Pane.IsSideBySide}"
+              Command="{Binding Pane.SetLayoutCommand}" CommandParameter="{x:Static core:ResponseLayout.Vertical}"
+              ToolTip.Tip="Stacked" AutomationProperties.Name="Stacked layout">
+        <PathIcon Data="{StaticResource IconLayoutStacked}" />
+      </Button>
+    </c:DropPriorityPanel>
+
     <!-- empty state -->
-    <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+    <StackPanel Grid.Row="1" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Spacing10}">
       <PathIcon Data="{StaticResource IconLogo}" Width="40" Height="40" Foreground="{DynamicResource TextTertiaryBrush}" />
       <TextBlock Classes="secondary" Text="Send the request to see the response here" HorizontalAlignment="Center" />
       <Border Classes="kbd" HorizontalAlignment="Center"><TextBlock Text="Ctrl ↵" /></Border>
     </StackPanel>
 
     <!-- loading -->
-    <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" ZIndex="2">
+    <StackPanel Grid.Row="1" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Spacing10}" ZIndex="2">
       <ProgressBar IsIndeterminate="True" Width="200" />
       <TextBlock Classes="secondary" Text="Sending request…" HorizontalAlignment="Center" />
     </StackPanel>
 
-    <!-- no response: say why, in words -->
-    <StackPanel IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Spacing="10" MaxWidth="560" Margin="20">
-      <Border Classes="status" HorizontalAlignment="Center" Background="{DynamicResource BgTertiaryBrush}"
-              BorderBrush="{DynamicResource TextTertiaryBrush}" BorderThickness="1">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconCancel}" Width="13" Height="13" Foreground="{DynamicResource TextSecondaryBrush}" />
-          <TextBlock Text="No response" Foreground="{DynamicResource TextSecondaryBrush}" />
+    <!-- no response: say why in four parts: headline, facts, next step, details (collapsed) -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Name="FailurePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Spacing14}"
+                  MaxWidth="{StaticResource WidthFailureMax}" Margin="20">
+        <v:ResponseStatusTag HorizontalAlignment="Left" />
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing10}">
+          <Border Width="{StaticResource SizeFailureIconTile}" Height="{StaticResource SizeFailureIconTile}" VerticalAlignment="Top"
+                  Background="{DynamicResource ErrorBgBrush}" CornerRadius="{StaticResource RadiusLarge}">
+            <PathIcon Data="{Binding Failure.IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Spacing2}">
+            <SelectableTextBlock Name="FailureHeadlineText" Text="{Binding Failure.Headline}" FontSize="{StaticResource FontSizeTitle}"
+                                 FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Classes="secondary" Text="Hermes stopped before sending anything." IsVisible="{Binding Failure.NothingWasSent}" />
+          </StackPanel>
+        </Grid>
+
+        <SelectableTextBlock Name="FailureFactsText" Text="{Binding Failure.Facts}" FontSize="{StaticResource FontSizeSubtitle}" TextWrapping="Wrap" />
+
+        <StackPanel IsVisible="{Binding Failure.HasActions}" Spacing="{StaticResource Spacing8}">
+          <WrapPanel ItemSpacing="{StaticResource Spacing8}" LineSpacing="{StaticResource Spacing8}">
+            <Button Name="TurnOffVerificationButton" Classes="outline" Content="Turn off verification for this request"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.TurnOffSslVerification}" IsVisible="{Binding Failure.CanTurnOffVerification}" />
+            <Button Name="EditUrlButton" Classes="outline" Content="Edit URL"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.EditUrl}" IsVisible="{Binding Failure.CanEditUrl}" />
+            <Button Name="RetryButton" Classes="outline" Content="Retry"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.Retry}" IsVisible="{Binding Failure.CanRetry}" />
+            <Button Name="ChooseFileButton" Classes="outline" Content="Choose file"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.ChooseFile}" IsVisible="{Binding Failure.CanChooseFile}" />
+            <Button Name="ShowHeadersButton" Classes="outline" Content="Show headers"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.ShowHeaders}" IsVisible="{Binding Failure.CanShowHeaders}" />
+            <Button Name="OpenRequestSettingsButton" Classes="ghost" Content="Open request settings"
+                    Command="{Binding RunFailureActionCommand}" CommandParameter="{x:Static core:RequestFailureAction.OpenRequestSettings}" IsVisible="{Binding Failure.CanOpenRequestSettings}" />
+          </WrapPanel>
+          <TextBlock Name="FailureActionCaptionText" Classes="secondary" FontSize="{StaticResource FontSizeSmall}" TextWrapping="Wrap"
+                     Text="{Binding Failure.ActionCaption}" IsVisible="{Binding Failure.HasActionCaption}" />
         </StackPanel>
-      </Border>
-      <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
-    </StackPanel>
+
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding Failure.HasDetails}">
+          <c:CollapsibleSection Name="FailureDetailsSection" Header="Details" IsExpanded="{Binding Failure.IsDetailsExpanded}">
+            <!-- in the header, so it sits right under the next steps and never below a long list of details -->
+            <c:CollapsibleSection.HeaderActions>
+              <Button Name="CopyFailureDetailsButton" Classes="ghost" Content="Copy details"
+                      FontSize="{StaticResource FontSizeSmall}" Command="{Binding Failure.CopyDetailsCommand}" />
+            </c:CollapsibleSection.HeaderActions>
+            <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,4">
+              <ItemsControl ItemsSource="{Binding Failure.Details}" Grid.IsSharedSizeScope="True">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:FailureDetail">
+                    <Grid ColumnSpacing="{StaticResource Spacing12}" Margin="0,2">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="FailureDetailLabel" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Classes="tertiary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Label}" />
+                      <SelectableTextBlock Grid.Column="1" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Value}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border IsVisible="{Binding Failure.HasOriginalMessage}" Background="{DynamicResource BgCodeBrush}" CornerRadius="{StaticResource RadiusMedium}"
+                      Padding="10,8">
+                <SelectableTextBlock Name="FailureOriginalMessageText" Classes="mono" Text="{Binding Failure.OriginalMessage}"
+                                     FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </c:CollapsibleSection>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- response -->
-    <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasResponse}" Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
-      <!-- status: icon + text + colour, never colour alone -->
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,2,0,4">
-        <Panel>
-          <c:IconTag Classes="status" Kind="Ok" Icon="{StaticResource IconCheck}" Text="{Binding StatusText}" IsVisible="{Binding IsSuccess}" />
-          <c:IconTag Classes="status" Kind="Info" Icon="{StaticResource IconArrowRight}" Text="{Binding StatusText}" IsVisible="{Binding IsRedirect}" />
-          <c:IconTag Classes="status" Kind="Warn" Icon="{StaticResource IconAlert}" Text="{Binding StatusText}" IsVisible="{Binding IsClientError}" />
-          <c:IconTag Classes="status" Kind="Err" Icon="{StaticResource IconClose}" Text="{Binding StatusText}" IsVisible="{Binding IsServerError}" />
-        </Panel>
-        <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding TimeText}" ToolTip.Tip="{Binding TimingDetails}" Margin="12,0,0,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2" Classes="mono secondary" Text="{Binding SizeText}" ToolTip.Tip="{Binding SizeDetails}" Margin="12,0,0,0" VerticalAlignment="Center" />
-        <!-- the environment this response was sent with, which may differ from the one active now -->
-        <Grid Grid.Column="3" Name="SentWithEnvironment" ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="12,0,8,0"
-              HorizontalAlignment="Left" VerticalAlignment="Center"
-              IsVisible="{Binding SentWithEnvironmentName, Converter={x:Static ObjectConverters.IsNotNull}}"
-              ToolTip.Tip="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}"
-              AutomationProperties.Name="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}">
-          <c:EnvironmentColorDot Color="{Binding SentWithEnvironmentColor}" />
-          <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding SentWithEnvironmentName}" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" />
-        </Grid>
-        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2">
-          <Border Classes="tag warn" Margin="0,0,6,0" IsVisible="{Binding ViewingEarlier, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  ToolTip.Tip="{Binding ViewingEarlier.Label}">
-            <TextBlock Text="Earlier response" />
-          </Border>
-          <Button Classes="outline" FontSize="12" MinHeight="26" Padding="10,2" Margin="0,0,6,0" IsVisible="{Binding HasSavedResponses}"
-                  ToolTip.Tip="Responses are saved with the request">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding SavedResponsesLabel}" VerticalAlignment="Center" />
-              <PathIcon Data="{StaticResource IconChevronDown}" Width="11" Height="11" />
-            </StackPanel>
-            <Button.Flyout>
-              <MenuFlyout ItemsSource="{Binding SavedResponses}" Placement="BottomEdgeAlignedRight">
-                <MenuFlyout.ItemContainerTheme>
-                  <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SavedResponseItem">
-                    <Setter Property="Header" Value="{Binding Label}" />
-                    <Setter Property="Command" Value="{Binding $parent[UserControl].((vm:ResponseViewModel)DataContext).ShowSavedCommand}" />
-                    <Setter Property="CommandParameter" Value="{Binding}" />
-                  </ControlTheme>
-                </MenuFlyout.ItemContainerTheme>
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-          <Button Classes="icon layout" Classes.on="{Binding IsSideBySide}" Command="{Binding SetLayoutCommand}"
-                  CommandParameter="{x:Static core:ResponseLayout.Horizontal}" ToolTip.Tip="Side by side" AutomationProperties.Name="Side by side layout">
-            <PathIcon Data="{StaticResource IconLayoutSide}" />
-          </Button>
-          <Button Classes="icon layout" Classes.on="{Binding !IsSideBySide}" Command="{Binding SetLayoutCommand}"
-                  CommandParameter="{x:Static core:ResponseLayout.Vertical}" ToolTip.Tip="Stacked" AutomationProperties.Name="Stacked layout">
-            <PathIcon Data="{StaticResource IconLayoutStacked}" />
-          </Button>
-        </StackPanel>
-      </Grid>
-
-      <TabControl Grid.Row="1" Padding="0" Margin="0">
+    <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding HasResponse}" Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+      <TabControl Padding="0" Margin="0">
         <TabItem Header="Body">
           <Grid RowDefinitions="Auto,*">
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,6">
-              <StackPanel Orientation="Horizontal" Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing10}">
                 <Border Classes="seg">
                   <StackPanel Orientation="Horizontal">
                     <ToggleButton Classes="seg" Content="Pretty" IsChecked="{Binding IsPretty, Mode=OneWay}"
@@ -104,10 +190,10 @@
                                   Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static vm:ResponseViewMode.Preview}" />
                   </StackPanel>
                 </Border>
-                <TextBlock Classes="tertiary" Text="Large response: showing raw text" FontSize="12" VerticalAlignment="Center"
+                <TextBlock Classes="tertiary" Text="Large response: showing raw text" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center"
                            IsVisible="{Binding IsTooLargeForPretty}" />
               </StackPanel>
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Spacing2}">
                 <Button Classes="icon" Command="{Binding CopyCommand}" ToolTip.Tip="Copy response body">
                   <PathIcon Data="{StaticResource IconCopy}" />
                 </Button>
@@ -149,8 +235,8 @@
                     <DataTemplate x:DataType="core:KeyValueItem">
                       <Border Classes="tableRow">
                         <Grid ColumnDefinitions="*,2*">
-                          <SelectableTextBlock Classes="mono" Text="{Binding Key}" Margin="8,6" FontSize="12.5" TextWrapping="Wrap" />
-                          <SelectableTextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" Margin="8,6" FontSize="12.5" TextWrapping="Wrap" />
+                          <SelectableTextBlock Classes="mono" Text="{Binding Key}" Margin="8,6" FontSize="{StaticResource FontSizeSmall}" TextWrapping="Wrap" />
+                          <SelectableTextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" Margin="8,6" FontSize="{StaticResource FontSizeSmall}" TextWrapping="Wrap" />
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -202,9 +288,9 @@
         </TabItem>
         <TabItem>
           <TabItem.Header>
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}">
               <TextBlock Text="Sent request" VerticalAlignment="Center" />
-              <TextBlock Text="exact bytes" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="exact bytes" FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
             </StackPanel>
           </TabItem.Header>
           <Border Classes="table" Margin="0,6,0,0" Background="{DynamicResource BgCodeBrush}">
@@ -212,39 +298,39 @@
             <Grid RowDefinitions="Auto,*">
               <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,8">
-                  <TextBlock Name="SentRequestLineText" Classes="mono" Text="{Binding SentRequestLine}" FontSize="12.5" FontWeight="SemiBold"
+                  <TextBlock Name="SentRequestLineText" Classes="mono" Text="{Binding Sent.RequestLine}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                              Margin="16,0,16,6" TextTrimming="CharacterEllipsis" />
-                  <v:HeaderListView Rows="{Binding SentHeaderRows}" />
+                  <v:HeaderListView Rows="{Binding Sent.HeaderRows}" />
                 </StackPanel>
               </ScrollViewer>
-              <c:CodeEditor Grid.Row="1" Text="{Binding SentBodyText, Mode=OneWay}" Language="text" IsReadOnly="True"
-                            IsVisible="{Binding HasSentBody}" />
+              <c:CodeEditor Grid.Row="1" Text="{Binding Sent.BodyText, Mode=OneWay}" Language="text" IsReadOnly="True"
+                            IsVisible="{Binding Sent.HasBody}" />
             </Grid>
           </Border>
         </TabItem>
       </TabControl>
 
       <!-- timing: what we measure, nothing invented -->
-      <StackPanel Grid.Row="2" Spacing="6" Margin="0,10,0,0">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Text="Timing" FontWeight="SemiBold" FontSize="12" />
-          <TextBlock Classes="mono tertiary" FontSize="12" Text="{Binding TimeText, StringFormat='{}{0} total'}" />
+      <StackPanel Grid.Row="1" Spacing="{StaticResource Spacing6}" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing8}">
+          <TextBlock Text="Timing" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSmall}" />
+          <TextBlock Classes="mono tertiary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding TimeText, StringFormat='{}{0} total'}" />
         </StackPanel>
         <Grid Name="TimingBar" ColumnDefinitions="*,2,*" Height="8">
-          <Border Background="{DynamicResource AccentBrush}" CornerRadius="4,0,0,4" />
-          <Border Grid.Column="2" Background="{DynamicResource SuccessBrush}" CornerRadius="0,4,4,0" />
+          <Border Background="{DynamicResource AccentBrush}" CornerRadius="{StaticResource RadiusBarStart}" />
+          <Border Grid.Column="2" Background="{DynamicResource SuccessBrush}" CornerRadius="{StaticResource RadiusBarEnd}" />
         </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing16}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}">
             <Rectangle Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-            <TextBlock Classes="mono secondary" FontSize="11.5" Text="{Binding WaitText}" />
+            <TextBlock Classes="mono secondary" FontSize="{StaticResource FontSizeCaption}" Text="{Binding WaitText}" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}">
             <Rectangle Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
-            <TextBlock Classes="mono secondary" FontSize="11.5" Text="{Binding DownloadText}" />
+            <TextBlock Classes="mono secondary" FontSize="{StaticResource FontSizeCaption}" Text="{Binding DownloadText}" />
           </StackPanel>
         </StackPanel>
       </StackPanel>
     </Grid>
-  </Panel>
+  </Grid>
 </UserControl>

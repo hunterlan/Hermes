@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hermes.Core.Headers;
@@ -11,6 +12,8 @@ namespace Hermes.Core.Import;
 /// <summary>Writes Postman Collection Format v2.1.0.</summary>
 public static class PostmanCollectionExporter
 {
+    private sealed record PostmanAttribute(string Key, object? Value);
+
     public const string SchemaUrl = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
@@ -128,7 +131,7 @@ public static class PostmanCollectionExporter
         var path = slash < 0 ? "" : rest[(slash + 1)..];
 
         var colon = hostPort.LastIndexOf(':');
-        if (colon > 0 && !hostPort.EndsWith("}}", StringComparison.Ordinal) && int.TryParse(hostPort[(colon + 1)..], out _))
+        if (colon > 0 && !hostPort.EndsWith("}}", StringComparison.Ordinal) && int.TryParse(hostPort[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out _))
         {
             url["port"] = hostPort[(colon + 1)..];
             hostPort = hostPort[..colon];
@@ -175,7 +178,7 @@ public static class PostmanCollectionExporter
 
     internal static JsonObject? WriteAuth(AuthConfig auth)
     {
-        static JsonArray Attrs(params (string Key, object? Value)[] attrs)
+        static JsonArray Attrs(params PostmanAttribute[] attrs)
         {
             var array = new JsonArray();
             foreach (var (key, value) in attrs)
@@ -197,37 +200,37 @@ public static class PostmanCollectionExporter
             AuthType.Basic => new JsonObject
             {
                 ["type"] = "basic",
-                ["basic"] = Attrs(("username", auth.Basic.Username), ("password", auth.Basic.Password)),
+                ["basic"] = Attrs(new PostmanAttribute("username", auth.Basic.Username), new PostmanAttribute("password", auth.Basic.Password)),
             },
             AuthType.Bearer => new JsonObject
             {
                 ["type"] = "bearer",
-                ["bearer"] = Attrs(("token", auth.Bearer.Token)),
+                ["bearer"] = Attrs(new PostmanAttribute("token", auth.Bearer.Token)),
             },
             AuthType.ApiKey => new JsonObject
             {
                 ["type"] = "apikey",
-                ["apikey"] = Attrs(("key", auth.ApiKey.Key), ("value", auth.ApiKey.Value),
-                    ("in", ApiKeyLocationName(auth.ApiKey.AddTo))),
+                ["apikey"] = Attrs(new PostmanAttribute("key", auth.ApiKey.Key), new PostmanAttribute("value", auth.ApiKey.Value),
+                    new PostmanAttribute("in", ApiKeyLocationName(auth.ApiKey.AddTo))),
             },
             AuthType.OAuth2 => new JsonObject
             {
                 ["type"] = "oauth2",
                 ["oauth2"] = Attrs(
-                    ("grant_type", GrantTypeName(auth.OAuth2.GrantType, auth.OAuth2.UsePkce)),
-                    ("authUrl", auth.OAuth2.AuthUrl),
-                    ("accessTokenUrl", auth.OAuth2.AccessTokenUrl),
-                    ("clientId", auth.OAuth2.ClientId),
-                    ("clientSecret", auth.OAuth2.ClientSecret),
-                    ("scope", auth.OAuth2.Scope),
-                    ("state", auth.OAuth2.State),
-                    ("redirect_uri", auth.OAuth2.RedirectUri),
-                    ("username", auth.OAuth2.Username),
-                    ("password", auth.OAuth2.Password),
-                    ("accessToken", auth.OAuth2.AccessToken),
-                    ("headerPrefix", auth.OAuth2.HeaderPrefix),
-                    ("client_authentication", ClientAuthenticationName(auth.OAuth2.ClientAuthentication)),
-                    ("addTokenTo", "header")),
+                    new PostmanAttribute("grant_type", GrantTypeName(auth.OAuth2.GrantType, auth.OAuth2.UsePkce)),
+                    new PostmanAttribute("authUrl", auth.OAuth2.AuthUrl),
+                    new PostmanAttribute("accessTokenUrl", auth.OAuth2.AccessTokenUrl),
+                    new PostmanAttribute("clientId", auth.OAuth2.ClientId),
+                    new PostmanAttribute("clientSecret", auth.OAuth2.ClientSecret),
+                    new PostmanAttribute("scope", auth.OAuth2.Scope),
+                    new PostmanAttribute("state", auth.OAuth2.State),
+                    new PostmanAttribute("redirect_uri", auth.OAuth2.RedirectUri),
+                    new PostmanAttribute("username", auth.OAuth2.Username),
+                    new PostmanAttribute("password", auth.OAuth2.Password),
+                    new PostmanAttribute("accessToken", auth.OAuth2.AccessToken),
+                    new PostmanAttribute("headerPrefix", auth.OAuth2.HeaderPrefix),
+                    new PostmanAttribute("client_authentication", ClientAuthenticationName(auth.OAuth2.ClientAuthentication)),
+                    new PostmanAttribute("addTokenTo", "header")),
             },
             _ => null,
         };

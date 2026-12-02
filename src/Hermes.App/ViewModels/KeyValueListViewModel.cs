@@ -76,12 +76,12 @@ public sealed partial class KeyValueListViewModel : ObservableObject
     /// Sets the notes after the keys. <paramref name="tags"/> has one entry per row of <see cref="ToModels"/>, in
     /// order; the placeholder row has none.
     /// </summary>
-    public void SetRowTags(IReadOnlyList<(string Tag, string Warning)> tags)
+    public void SetRowTags(IReadOnlyList<RowTag> tags)
     {
         var rows = Rows.Where(r => !r.IsPlaceholder).ToList();
         for (var i = 0; i < rows.Count; i++)
         {
-            var (tag, warning) = i < tags.Count ? tags[i] : ("", "");
+            var (tag, warning) = i < tags.Count ? tags[i] : new RowTag("", "");
             rows[i].TagText = tag;
             rows[i].WarningTagText = warning;
         }

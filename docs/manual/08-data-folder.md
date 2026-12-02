@@ -20,8 +20,21 @@ workspace.json             the data folder's id and last known path
 If you delete the file, Hermes makes a new id and can no longer find the old secrets. If you copy the folder, the copy
 gets its own id and a copy of the secrets.
 
+If `workspace.json` is damaged or can't be read, Hermes can't find the folder's keychain entry. It keeps secrets as
+plain text, shows "Secrets aren't protected" in the status bar and offers **Reveal file**. Repair the file and restart
+Hermes. Hermes doesn't offer to move this file aside, because a new id would cut the folder off from its secrets.
+
+## When a file can't be read
+
+A file that is damaged or locked is reported when Hermes starts, naming the collection or environment. You can
+reveal the file in your file manager, or move a corrupt one aside (it is renamed to `.corrupt` and kept). See
+[Troubleshooting](10-troubleshooting.md).
+
 ## Backup and Git
 
 The data folder is plain JSON, so a backup is a copy of the folder. To keep it in Git, make the folder a repository.
 Secrets are not in the folder (see [Secrets](secrets.md)), so it is safe to commit. `session.json` and `history/`
 change often and are usually left out with a `.gitignore`.
+
+If Hermes can't write to the data folder (it is read-only, the disk is full, or another program has a file open), it
+tells you what couldn't be saved and keeps your edits. See [Troubleshooting](10-troubleshooting.md).

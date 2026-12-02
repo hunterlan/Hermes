@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.Core.Auth;
 using Hermes.Core.Models;
 using Hermes.Core.Serialization;
 using Hermes.Core.Variables;
@@ -8,7 +9,7 @@ using Hermes.Core.Variables;
 namespace Hermes.App.ViewModels;
 
 /// <summary>Collection settings: overview, authorization and variables.</summary>
-public sealed partial class CollectionTabViewModel : TabViewModelBase
+public sealed partial class CollectionTabViewModel : TabViewModelBase, IAuthEditorContext
 {
     private readonly CollectionModel _collection;
     private string _snapshot;
@@ -17,10 +18,8 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase
     public CollectionTabViewModel(TabServices services, CollectionModel collection) : base(services)
     {
         _collection = collection;
-        Auth = services.CreateAuthEditor(allowInherit: false);
-        Auth.ScopeProvider = BuildScope;
-        Auth.ChainProvider = () => ([], "Collection", Name);
-        Auth.ContainedItemsProvider = () => _collection.Items;
+        Auth = services.CreateAuthEditor(allowInherit: false, this);
+        Auth.FailureActionRequested += OnAuthFailureActionRequested;
         Auth.Changed += UpdateDirty;
         Variables.Changed += UpdateDirty;
         HeadersEditor = new ContainerHeadersViewModel(services, collection.Id, isFolder: false);
@@ -30,6 +29,8 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase
         Scope = BuildScope();
         HeadersEditor.Refresh();
     }
+
+    public override void Dispose() => Auth.Dispose();
 
     public override SessionTabKind Kind => SessionTabKind.Collection;
     public override Guid EntityId => _collection.Id;
@@ -56,6 +57,19 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase
         items.Sum(i => (predicate(i) ? 1 : 0) + (i is FolderModel f ? Count(f.Items, predicate) : 0));
 
     private VariableScope BuildScope() => Services.Workspace.CreateContextForContainer(_collection, null).BuildScope();
+
+    // The auth editor asks for these when it needs them. A collection has nothing above it, and no SSL override.
+    VariableScope IAuthEditorContext.BuildScope() => BuildScope();
+
+    bool IAuthEditorContext.VerifySsl => Services.Settings.Current.VerifySsl;
+
+    SslSettingSource IAuthEditorContext.SslSource => SslSettingSource.AppWide;
+
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() => null;
+
+    AuthChainSource IAuthEditorContext.ChainSource() => new([], "Collection", Name);
+
+    IEnumerable<CollectionNode>? IAuthEditorContext.ContainedItems() => _collection.Items;
 
     private void Load()
     {
@@ -101,19 +115,25 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase
         Auth.HideRevealedValues();
     }
 
-    public override Task<bool> SaveAsync()
+    public override async Task<bool> SaveAsync()
     {
+        var previous = (_collection.Name, _collection.Description, _collection.Auth, _collection.Variables, _collection.Headers);
         _collection.Name = string.IsNullOrWhiteSpace(Name) ? "New Collection" : Name.Trim();
         _collection.Description = string.IsNullOrWhiteSpace(Description) ? null : Description;
         _collection.Auth = Auth.ToModel();
         _collection.Variables = Variables.ToModels();
         _collection.Headers = HeadersEditor.Headers.ToModels();
-        Services.Workspace.SaveCollection(_collection);
+        if (!await WriteWithRetryAsync(() => Services.Workspace.TrySaveCollectionAsync(_collection)))
+        {
+            // Not on disk, so not in the collection either; the edits stay in the tab.
+            (_collection.Name, _collection.Description, _collection.Auth, _collection.Variables, _collection.Headers) = previous;
+            return false;
+        }
         Name = _collection.Name;
         _snapshot = Snapshot();
         UpdateDirty();
         HeadersEditor.Refresh();
-        return Task.FromResult(true);
+        return true;
     }
 
     [RelayCommand]

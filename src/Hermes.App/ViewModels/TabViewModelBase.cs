@@ -1,9 +1,13 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hermes.App.Services;
 using Hermes.Core.Models;
+using Hermes.Core.Storage;
 
 namespace Hermes.App.ViewModels;
 
-public abstract partial class TabViewModelBase(TabServices services) : ObservableObject
+public abstract partial class TabViewModelBase(TabServices services) : ObservableObject, IDisposable
 {
     protected TabServices Services { get; } = services;
 
@@ -22,6 +26,26 @@ public abstract partial class TabViewModelBase(TabServices services) : Observabl
 
     /// <summary>Name of the collection the tab's entity lives in, used to tell same-named tabs apart.</summary>
     public virtual string? CollectionName => null;
+
+    /// <summary>Shows the app's Settings dialog.</summary>
+    [RelayCommand]
+    private Task OpenAppSettings() => Services.OpenSettingsAsync?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>
+    /// The next steps of an Auth panel's failure that a tab without request settings can take. A tab with its own
+    /// handler for them, like a request, doesn't use this.
+    /// </summary>
+    protected void OnAuthFailureActionRequested(object? sender, RequestFailureActionEventArgs args)
+    {
+        switch (args.Action)
+        {
+            case RequestFailureAction.OpenAppSettings:
+                OpenAppSettingsCommand.Execute(null);
+                break;
+            default:
+                throw new UnreachableException($"Unhandled failure action {args.Action}");
+        }
+    }
 
     partial void OnIsActiveChanged(bool value) => OnActiveChanged(value);
 
@@ -55,13 +79,36 @@ public abstract partial class TabViewModelBase(TabServices services) : Observabl
     /// <summary>Accessible name of <see cref="KindIconKey"/> (e.g. "Environment").</summary>
     public virtual string? KindName => null;
 
-    /// <summary>Saves the tab. Returns false when the user cancelled (e.g. closed the "Save as" dialog).</summary>
+    /// <summary>
+    /// Saves the tab. Returns false when it wasn't saved: the user cancelled (e.g. closed the "Save as" dialog) or the
+    /// write failed and they gave up on retrying. The tab stays dirty then.
+    /// </summary>
     public abstract Task<bool> SaveAsync();
+
+    /// <summary>
+    /// Runs <paramref name="write"/> until it works or the user gives up: each failure is shown with its reason and a
+    /// Retry button. True when it worked. <paramref name="write"/> completes with the error, or null when it worked.
+    /// </summary>
+    protected async Task<bool> WriteWithRetryAsync(StorageWriteAttempt write)
+    {
+        while (await write() is { } error)
+        {
+            if (!await Services.Dialogs.ShowSaveFailedAsync(error))
+                return false;
+        }
+        return true;
+    }
 
     /// <summary>Unsaved edits survive a restart in the session; otherwise quitting asks to save them.</summary>
     public virtual bool KeepsDraftInSession => false;
 
     public virtual SessionTab ToSession() => new() { Kind = Kind, EntityId = EntityId, IsPinned = IsPinned };
+
+    /// <summary>
+    /// Called once the tab is closed or replaced. A tab cancels what it still has running (a send, a token request)
+    /// and frees what it holds (a preview image).
+    /// </summary>
+    public virtual void Dispose() { }
 
     /// <summary>Called when the app settings changed.</summary>
     public virtual void OnSettingsChanged() { }

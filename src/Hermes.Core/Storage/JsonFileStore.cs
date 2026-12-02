@@ -22,8 +22,23 @@ public static class JsonFileStore
         if (!File.Exists(path))
             return null;
         using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize(stream, typeInfo);
+        try
+        {
+            return JsonSerializer.Deserialize(stream, typeInfo);
+        }
+        catch (NotSupportedException ex) when (IsMissingDiscriminator(ex))
+        {
+            throw WrongShape(ex);
+        }
     }
+
+    // System.Text.Json reports a polymorphic node without its $kind as a NotSupportedException. In a file that parsed,
+    // that is the wrong shape, the same as any other JsonException. Other NotSupportedExceptions (a type the serializer
+    // context lacks) say nothing about the file, so they are not turned into one.
+    private static bool IsMissingDiscriminator(NotSupportedException exception) =>
+        exception.Message.Contains("type discriminator", StringComparison.Ordinal);
+
+    private static JsonException WrongShape(NotSupportedException exception) => new(exception.Message, exception);
 
     /// <summary>
     /// Writes atomically: to a temp file of its own (so concurrent writers never share one), flushed to disk, then
@@ -34,8 +49,11 @@ public static class JsonFileStore
 
     // ---- JSON Lines: one value per line, so adding one doesn't rewrite the others ----
 
-    /// <summary>Reads every line of a JSON Lines file. Lines that can't be read are skipped and described in <paramref name="errors"/>.</summary>
-    public static List<T> ReadLines<T>(string path, JsonTypeInfo<T> typeInfo, ICollection<string> errors) where T : class
+    /// <summary>
+    /// Reads every line of a JSON Lines file. Lines that can't be read are skipped and described in
+    /// <paramref name="errors"/>, naming <paramref name="subject"/>.
+    /// </summary>
+    public static List<T> ReadLines<T>(string path, JsonTypeInfo<T> typeInfo, ICollection<StorageError> errors, string subject) where T : class
     {
         var items = new List<T>();
         if (!File.Exists(path))
@@ -51,9 +69,13 @@ public static class JsonFileStore
                 if (JsonSerializer.Deserialize(line, typeInfo) is { } item)
                     items.Add(item);
             }
+            catch (NotSupportedException ex) when (IsMissingDiscriminator(ex))
+            {
+                errors.Add(StorageErrorDescriber.DescribeLine(WrongShape(ex), path, subject, number, line));
+            }
             catch (JsonException ex)
             {
-                errors.Add($"{path}, line {number}: {ex.Message}");
+                errors.Add(StorageErrorDescriber.DescribeLine(ex, path, subject, number, line));
             }
         }
         return items;
@@ -110,6 +132,12 @@ public static class JsonFileStore
     private static Lock WriteLockFor(string path) =>
         WriteLocks[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFullPath(path)) % (uint)WriteLocks.Length)];
 
+    /// <summary>
+    /// Renames <paramref name="temp"/> over <paramref name="path"/>, retrying while another process holds the target.
+    /// The retries sleep, so this (and every write through this class) must run off the UI thread: the app writes its
+    /// files from a <see cref="BackgroundWriter"/> queue. It sleeps rather than awaiting a delay because it runs under
+    /// the path's write lock, which an await can't be held across, and a queue thread has nothing else to do meanwhile.
+    /// </summary>
     private static void ReplaceWith(string temp, string path)
     {
         for (var attempt = 1; ; attempt++)

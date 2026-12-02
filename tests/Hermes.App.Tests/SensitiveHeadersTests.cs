@@ -13,6 +13,7 @@ using Hermes.Core.Http;
 using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hermes.App.Tests;
 
@@ -20,7 +21,22 @@ public class SensitiveHeadersTests
 {
     private const string Jwt = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkYSBMb3ZlbGFjZSJ9.c2lnbmF0dXJl";
 
-    private static (Window Window, HeaderListView List, List<string> Copied, HeaderRowViewModel Token, HeaderRowViewModel Plain) ShowList()
+    private sealed record HeaderListFixture(
+        Window Window,
+        HeaderListView List,
+        List<string> Copied,
+        HeaderRowViewModel Token,
+        HeaderRowViewModel Plain);
+
+    private sealed record SentResponseFixture(Window Window, ResponseViewModel Response);
+
+    private sealed record EditableTableFixture(
+        Window Window,
+        KeyValueTable Table,
+        KeyValueListViewModel List,
+        List<string> Copied);
+
+    private static HeaderListFixture ShowList(TimeProvider? timeProvider = null)
     {
         var copied = new List<string>();
         Task CopyAsync(string text)
@@ -31,14 +47,18 @@ public class SensitiveHeadersTests
 
         var token = new HeaderRowViewModel("Authorization", Jwt, "from auth")
         {
-            Sensitive = new SensitiveValueViewModel(Jwt, isSensitive: true, CopyAsync) { CopiedDuration = TimeSpan.FromMilliseconds(30) },
+            Sensitive = new SensitiveValueViewModel(Jwt, isSensitive: true, CopyAsync)
+            {
+                CopiedDuration = TimeSpan.FromMilliseconds(30),
+                TimeProvider = timeProvider ?? TimeProvider.System,
+            },
         };
         var plain = new HeaderRowViewModel("Accept", "application/json", "added automatically");
         var list = new HeaderListView { Rows = new[] { token, plain } };
         var window = new Window { Content = list, Width = 720, Height = 420 };
         window.Show();
         UiTestHelpers.Pump();
-        return (window, list, copied, token, plain);
+        return new HeaderListFixture(window, list, copied, token, plain);
     }
 
     private static IEnumerable<TextBlock> ValueTexts(Visual root) =>
@@ -53,7 +73,7 @@ public class SensitiveHeadersTests
     /// <summary>A saved request with a Bearer token, a custom-named API key header and a hand-typed Cookie header.</summary>
     private static async Task<RequestTabViewModel> OpenRequestWithCredentialsAsync(MainWindowViewModel vm, AuthConfig auth)
     {
-        var collection = Workspace.CreateCollection("Secrets " + Guid.NewGuid());
+        var collection = await Workspace.CreateCollectionAsync("Secrets " + Guid.NewGuid());
         var request = new HttpRequestModel
         {
             Name = "Secret",
@@ -61,8 +81,8 @@ public class SensitiveHeadersTests
             Headers = [new("Cookie", "session=abc123")],
             Auth = auth,
         };
-        Workspace.AddNode(collection, null, request);
-        Workspace.SaveCollection(collection);
+        await Workspace.AddNodeAsync(collection, null, request);
+        await Workspace.SaveCollectionAsync(collection);
         await vm.OpenRequestAsync(request);
         UiTestHelpers.Pump();
         return Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
@@ -140,10 +160,10 @@ public class SensitiveHeadersTests
         }
     }
 
-    private static (Window Window, ResponseViewModel Response) ShowSentRequest(Action<ResponseViewModel> show, string theme)
+    private static SentResponseFixture ShowSentRequest(Action<ResponseViewModel> show, string theme)
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() });
+        response.ShowNow(new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() });
         show(response);
         var view = new ResponseView { DataContext = response };
         var window = new Window
@@ -156,7 +176,7 @@ public class SensitiveHeadersTests
         window.Show();
         view.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 3;
         UiTestHelpers.Pump();
-        return (window, response);
+        return new SentResponseFixture(window, response);
     }
 
     private static PreparedRequest SentRequest()
@@ -178,14 +198,14 @@ public class SensitiveHeadersTests
     [AvaloniaFact]
     public void A_live_sent_request_has_masked_header_rows_with_real_values_behind_them()
     {
-        var (window, response) = ShowSentRequest(r => r.SetSentRequest(SentRequest()), "dark");
+        var (window, response) = ShowSentRequest(r => r.Sent.SetSentRequest(SentRequest()), "dark");
 
-        Assert.Equal("POST /secret?x=1 HTTP/1.1", response.SentRequestLine);
-        Assert.Equal(["Host", "Content-Type", "Cookie", "X-Custom-Token", "Authorization"], response.SentHeaderRows.Select(row => row.Key));
-        Assert.Equal([false, false, true, true, true], response.SentHeaderRows.Select(row => row.Sensitive.IsSensitive));
-        Assert.Equal("{\"hello\": \"world\"}", response.SentBodyText);
-        Assert.True(response.HasSentBody);
-        Assert.Equal("secret-value", response.SentHeaderRows[3].Sensitive.Value);
+        Assert.Equal("POST /secret?x=1 HTTP/1.1", response.Sent.RequestLine);
+        Assert.Equal(["Host", "Content-Type", "Cookie", "X-Custom-Token", "Authorization"], response.Sent.HeaderRows.Select(row => row.Key));
+        Assert.Equal([false, false, true, true, true], response.Sent.HeaderRows.Select(row => row.Sensitive.IsSensitive));
+        Assert.Equal("{\"hello\": \"world\"}", response.Sent.BodyText);
+        Assert.True(response.Sent.HasBody);
+        Assert.Equal("secret-value", response.Sent.HeaderRows[3].Sensitive.Value);
 
         var shown = window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "ValueText").Select(text => text.Text).ToList();
         Assert.Equal(["example.test", "application/json", SensitiveHeaders.MaskText, SensitiveHeaders.MaskText, SensitiveHeaders.MaskText], shown);
@@ -200,13 +220,13 @@ public class SensitiveHeadersTests
             Response = new ResponseModel { StatusCode = 200, ReasonPhrase = "OK", ContentType = "text/plain", Body = "ok"u8.ToArray() },
             SentRequest = "GET /secret HTTP/1.1\nHost: example.test\nAuthorization: Bearer ••••••\nCookie: ••••••\n",
         };
-        var (window, response) = ShowSentRequest(r => r.SetSaved([saved], show: true), "dark");
+        var (window, response) = ShowSentRequest(r => r.Saved.SetSavedAndShowNewest([saved]), "dark");
 
-        Assert.Equal("GET /secret HTTP/1.1", response.SentRequestLine);
-        Assert.Equal(["Host", "Authorization", "Cookie"], response.SentHeaderRows.Select(row => row.Key));
-        Assert.Equal([false, true, true], response.SentHeaderRows.Select(row => row.Sensitive.IsSensitive));
-        Assert.All(response.SentHeaderRows.Skip(1), row => Assert.Equal(SensitiveHeaders.MaskText, row.Sensitive.DisplayValue));
-        Assert.False(response.HasSentBody);
+        Assert.Equal("GET /secret HTTP/1.1", response.Sent.RequestLine);
+        Assert.Equal(["Host", "Authorization", "Cookie"], response.Sent.HeaderRows.Select(row => row.Key));
+        Assert.Equal([false, true, true], response.Sent.HeaderRows.Select(row => row.Sensitive.IsSensitive));
+        Assert.All(response.Sent.HeaderRows.Skip(1), row => Assert.Equal(SensitiveHeaders.MaskText, row.Sensitive.DisplayValue));
+        Assert.False(response.Sent.HasBody);
         window.Close();
     }
 
@@ -215,15 +235,15 @@ public class SensitiveHeadersTests
     [InlineData("light")]
     public void Screenshot_of_the_sent_request(string theme)
     {
-        var (window, response) = ShowSentRequest(r => r.SetSentRequest(SentRequest()), theme);
+        var (window, response) = ShowSentRequest(r => r.Sent.SetSentRequest(SentRequest()), theme);
         UiTestHelpers.Screenshot(window, $"72-sensitive-sent-request-{theme}");
 
-        response.SentHeaderRows[4].Sensitive.IsRevealed = true;
+        response.Sent.HeaderRows[4].Sensitive.IsRevealed = true;
         UiTestHelpers.Screenshot(window, $"72-sensitive-sent-request-revealed-{theme}");
         window.Close();
     }
 
-    private static (Window Window, KeyValueTable Table, KeyValueListViewModel List, List<string> Copied) ShowEditableTable(bool masksSensitiveKeys)
+    private static EditableTableFixture ShowEditableTable(bool masksSensitiveKeys)
     {
         var copied = new List<string>();
         var list = new KeyValueListViewModel { MasksSensitiveKeys = masksSensitiveKeys, CopyText = text => { copied.Add(text); return Task.CompletedTask; } };
@@ -232,12 +252,14 @@ public class SensitiveHeadersTests
         var window = new Window { Content = table, Width = 900, Height = 300 };
         window.Show();
         UiTestHelpers.Pump();
-        return (window, table, list, copied);
+        return new EditableTableFixture(window, table, list, copied);
     }
 
-    private static List<(TextBlock Dots, VariableTextBox Box)> ValueCells(KeyValueTable table) =>
+    private sealed record ValueCell(TextBlock Dots, VariableTextBox Box);
+
+    private static List<ValueCell> ValueCells(KeyValueTable table) =>
         table.GetVisualDescendants().OfType<Panel>().Where(panel => panel.Classes.Contains("valueCell"))
-            .Select(panel => (panel.Children.OfType<TextBlock>().Single(), panel.Children.OfType<VariableTextBox>().Single())).ToList();
+            .Select(panel => new ValueCell(panel.Children.OfType<TextBlock>().Single(), panel.Children.OfType<VariableTextBox>().Single())).ToList();
 
     [AvaloniaFact]
     public void An_authorization_row_in_the_editable_table_shows_dots_and_reveals_while_focused()
@@ -348,18 +370,25 @@ public class SensitiveHeadersTests
     [AvaloniaFact]
     public async Task Copy_while_masked_copies_the_real_value_and_confirms()
     {
-        var (window, list, copied, token, _) = ShowList();
+        var clock = new FakeTimeProvider();
+        var (window, list, copied, token, _) = ShowList(clock);
 
         ButtonNamed(list, "Copy value").Command!.Execute(null);
-        UiTestHelpers.Pump();
 
         Assert.Equal([Jwt], copied);
         Assert.True(token.Sensitive.ShowMask);
         Assert.True(token.Sensitive.IsCopied);
-        Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Copied" && text.IsVisible);
+        await UiTestHelpers.WaitUntil(() => CopiedLabelIsVisible(list));
+
+        // The confirmation lasts until the fake clock has moved past its duration, however slow the machine is.
+        clock.Advance(token.Sensitive.CopiedDuration);
         await UiTestHelpers.WaitUntil(() => !token.Sensitive.IsCopied);
+        Assert.False(CopiedLabelIsVisible(list));
         window.Close();
     }
+
+    private static bool CopiedLabelIsVisible(Visual root) =>
+        root.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Copied" && text.IsVisible);
 
     [AvaloniaFact]
     public void The_full_value_flyout_overlays_the_row_without_changing_its_height()

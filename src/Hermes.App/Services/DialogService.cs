@@ -2,21 +2,45 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Hermes.App.Views.Dialogs;
+using Hermes.Core.Storage;
 
 namespace Hermes.App.Services;
 
 /// <summary>UI-level services (dialogs, pickers, clipboard, browser) for view models.</summary>
 public sealed class DialogService
 {
+    private const string RetryChoiceId = "retry";
+    private const string QuitAnywayChoiceId = "quit";
+
     public Window? Owner { get; set; }
+
+    private readonly List<Window> _openDialogs = [];
 
     private TopLevel Top => Owner ?? throw new InvalidOperationException("Main window not set.");
 
-    public Task<T?> ShowDialogAsync<T>(Window dialog) => dialog.ShowDialog<T?>(Top as Window ?? throw new InvalidOperationException());
+    /// <summary>
+    /// Shows the dialog modal over the dialog opened last that is still open, or over the main window when none
+    /// is open, so a dialog opened from inside another one stacks on it.
+    /// </summary>
+    public async Task<T?> ShowDialogAsync<T>(Window dialog)
+    {
+        var owner = _openDialogs.LastOrDefault(open => open.IsVisible)
+            ?? Top as Window ?? throw new InvalidOperationException();
+        _openDialogs.Add(dialog);
+        try
+        {
+            return await dialog.ShowDialog<T?>(owner);
+        }
+        finally
+        {
+            _openDialogs.Remove(dialog);
+        }
+    }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText = "Delete", bool destructive = true)
     {
-        var dialog = new MessageDialog(title, message, [(confirmText, "confirm", destructive ? "danger" : "accent"), ("Cancel", "cancel", "")]);
+        var dialog = new MessageDialog(title, message,
+            [new DialogButton(confirmText, "confirm", destructive ? "danger" : "accent"), new DialogButton("Cancel", "cancel", "")]);
         return await ShowDialogAsync<string>(dialog) == "confirm";
     }
 
@@ -25,7 +49,7 @@ public sealed class DialogService
     {
         var dialog = new MessageDialog("Include secret values?",
             "This export contains secret variables or credentials. Left out, they are exported blank and the file is safe to share.",
-            [("Include secrets", "include", "accent"), ("Leave out", "omit", "")]);
+            [new DialogButton("Include secrets", "include", "accent"), new DialogButton("Leave out", "omit", "")]);
         return await ShowDialogAsync<string>(dialog) == "include";
     }
 
@@ -34,33 +58,50 @@ public sealed class DialogService
     {
         var dialog = new MessageDialog("Export headers to Postman?",
             "Postman has no folder headers, so collection and folder headers will be copied into each request and will not come back as folder headers when imported.",
-            [("Export", "export", "accent"), ("Cancel", "cancel", "")]);
+            [new DialogButton("Export", "export", "accent"), new DialogButton("Cancel", "cancel", "")]);
         return await ShowDialogAsync<string>(dialog) == "export";
     }
 
     public async Task ShowMessageAsync(string title, string message)
     {
-        var dialog = new MessageDialog(title, message, [("OK", "ok", "accent")]);
+        var dialog = new MessageDialog(title, message, [new DialogButton("OK", "ok", "accent")]);
         await ShowDialogAsync<string>(dialog);
+    }
+
+    /// <summary>
+    /// Shows storage errors in plain words with their next steps, Reveal file / Move aside where they apply, and the
+    /// raw text under Details / Copy details. Use this for every storage error the user should see.
+    /// </summary>
+    public async Task ShowStorageErrorsAsync(string title, IReadOnlyList<StorageError> errors) =>
+        await ShowDialogAsync<StorageDialogResult>(new StorageErrorDialog(title, errors, []));
+
+    /// <summary>
+    /// Tells the user an event handler failed. Never throws, so it is safe to call from a catch block of an
+    /// <c>async void</c> handler, where an escaping exception would end the app.
+    /// </summary>
+    public async Task ReportUnexpectedErrorAsync(string action, Exception exception)
+    {
+        try
+        {
+            await ShowMessageAsync("Something went wrong", $"{action} failed: {exception.Message}");
+        }
+        catch (Exception)
+        {
+            // Nothing else can report it; losing the message is better than ending the app.
+        }
     }
 
     public async Task<SaveChangesResult> AskSaveChangesAsync(string name)
     {
         var dialog = new MessageDialog("Unsaved changes",
             $"\"{name}\" has unsaved changes. Do you want to save them before closing?",
-            [("Don't save", "discard", ""), ("Cancel", "cancel", ""), ("Save changes", "save", "accent")]);
+            [new DialogButton("Don't save", "discard", ""), new DialogButton("Cancel", "cancel", ""), new DialogButton("Save changes", "save", "accent")]);
         return await ShowDialogAsync<string>(dialog) switch
         {
             "save" => SaveChangesResult.Save,
             "discard" => SaveChangesResult.Discard,
             _ => SaveChangesResult.Cancel,
         };
-    }
-
-    public async Task<string?> PromptAsync(string title, string label, string initial = "", string okText = "Create")
-    {
-        var dialog = new PromptDialog(title, label, initial, okText);
-        return await ShowDialogAsync<string>(dialog);
     }
 
     public async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool allowMultiple, params FilePickerFileType[] types)
@@ -104,6 +145,39 @@ public sealed class DialogService
     public async Task<bool> OpenUrlAsync(Uri uri) => await Top.Launcher.LaunchUriAsync(uri);
 
     public async Task RevealFolderAsync(string path) => await Top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
+
+    /// <summary>Tells the user a save failed, with the reason and next step. True when they chose Retry, false when they gave up.</summary>
+    public async Task<bool> ShowSaveFailedAsync(StorageError error)
+    {
+        var dialog = new StorageErrorDialog("Couldn't save", [error], [new StorageDialogChoice("Retry", RetryChoiceId, "accent")],
+            closeText: "Cancel");
+        await ShowDialogAsync<StorageDialogResult>(dialog);
+        return dialog.Result?.ChoiceId == RetryChoiceId;
+    }
+
+    /// <summary>
+    /// Tells the user the session couldn't be written as Hermes quits, so unsaved drafts would be lost. True when they
+    /// chose Quit anyway, false when they cancelled to keep Hermes open.
+    /// </summary>
+    public async Task<bool> ConfirmQuitLosingDraftsAsync(StorageError error)
+    {
+        var dialog = new StorageErrorDialog("Unsaved drafts can't be kept", [error],
+            [new StorageDialogChoice("Quit anyway", QuitAnywayChoiceId, "danger")], closeText: "Cancel");
+        await ShowDialogAsync<StorageDialogResult>(dialog);
+        return dialog.Result?.ChoiceId == QuitAnywayChoiceId;
+    }
+
+    /// <summary>
+    /// The "Something went wrong" dialog for a bug: a plain sentence, with the exception under Details and Copy details.
+    /// The last-line handler uses it, and quits once it closes (the button reads Quit).
+    /// </summary>
+    public async Task ShowUnexpectedErrorAsync(Exception exception)
+    {
+        var error = StorageError.Plain("Hermes ran into a problem it didn't expect.",
+            "Hermes will close. Drafts saved in the session are restored the next time you start it. Copy the details when you report the problem.",
+            details: exception.ToString());
+        await ShowDialogAsync<StorageDialogResult>(new StorageErrorDialog("Something went wrong", [error], [], closeText: "Quit"));
+    }
 
     public static FilePickerFileType JsonFiles { get; } = new("JSON files") { Patterns = ["*.json"], MimeTypes = ["application/json"] };
 }

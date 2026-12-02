@@ -19,8 +19,8 @@ public class InheritanceChainTests
     public void Auth_chain_marks_the_nearest_defining_level_as_the_source()
     {
         var chain = AuthInheritance.Chain(
-            [("Collection", "Shop", Bearer()), ("Folder", "Orders", Inherit())],
-            ("Request", "List", Inherit()));
+            [new AuthLevel("Collection", "Shop", Bearer()), new AuthLevel("Folder", "Orders", Inherit())],
+            new AuthLevel("Request", "List", Inherit()));
 
         Assert.Equal(["Collection · Shop", "Folder · Orders", "Request · List"], chain.Select(node => node.Title));
         Assert.Equal(["Source", "Inherits", "Inherits"], chain.Select(node => node.Status));
@@ -32,14 +32,14 @@ public class InheritanceChainTests
     public void Auth_chain_shows_the_auth_type_only_on_levels_that_define_it()
     {
         var chain = AuthInheritance.Chain(
-            [("Collection", "Shop", Bearer())],
-            ("Request", "List", new AuthConfig { Type = AuthType.Basic }));
+            [new AuthLevel("Collection", "Shop", Bearer())],
+            new AuthLevel("Request", "List", new AuthConfig { Type = AuthType.Basic }));
 
         Assert.Equal(["Overridden", "Defined here"], chain.Select(node => node.Status));
         Assert.All(chain, node => Assert.Single(node.Details));
         Assert.Equal([AuthInheritance.Label(AuthType.Bearer), AuthInheritance.Label(AuthType.Basic)], chain.Select(node => node.Details[0].Text));
 
-        var inheriting = AuthInheritance.Chain([("Collection", "Shop", Bearer())], ("Request", "List", Inherit()));
+        var inheriting = AuthInheritance.Chain([new AuthLevel("Collection", "Shop", Bearer())], new AuthLevel("Request", "List", Inherit()));
         Assert.False(inheriting[1].HasDetails);
     }
 

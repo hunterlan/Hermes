@@ -155,12 +155,12 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
         Headers.SetRowTags(ownRows.Select(row =>
         {
             if (!resolvedByRow.TryGetValue(row, out var header))
-                return (!row.Enabled && row.Key.Trim().Length > 0 ? OffTagText : "", "");
+                return new RowTag(!row.Enabled && row.Key.Trim().Length > 0 ? OffTagText : "", "");
             // The nearest outer level that sets the name is the last inherited row of it (outermost first).
             var overridden = header.OverridesOuter
                 ? effective.Inherited.LastOrDefault(h => string.Equals(h.Key, header.Key, StringComparison.OrdinalIgnoreCase))
                 : null;
-            return (overridden is null ? "" : $"{OverridesTagPrefix} {overridden.Source.Name}", "");
+            return new RowTag(overridden is null ? "" : $"{OverridesTagPrefix} {overridden.Source.Name}", "");
         }).ToList());
     }
 

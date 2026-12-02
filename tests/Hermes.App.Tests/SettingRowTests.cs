@@ -8,14 +8,16 @@ namespace Hermes.App.Tests;
 
 public class SettingRowTests
 {
-    private static (Window Window, SettingRow Row, Control Control) Show(bool isStacked)
+    private sealed record ShownSettingRow(Window Window, SettingRow Row, Control Control);
+
+    private static ShownSettingRow Show(bool isStacked)
     {
         var control = new TextBox();
         var row = new SettingRow { Title = "Timeout", Hint = "How long to wait.", IsStacked = isStacked, Content = control };
         var window = new Window { Width = 500, Height = 200, Content = row };
         window.Show();
         UiTestHelpers.Pump();
-        return (window, row, control);
+        return new ShownSettingRow(window, row, control);
     }
 
     [AvaloniaFact]

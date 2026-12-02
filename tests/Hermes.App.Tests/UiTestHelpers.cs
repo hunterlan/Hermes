@@ -17,17 +17,22 @@ internal static class UiTestHelpers
 
     /// <summary>
     /// Opens a main window with a fresh view model (tests run in random order and the DI singleton would leak
-    /// tabs between them), focused on a new request tab.
+    /// tabs between them), focused on a new request tab. The saved session is cleared first: every window saves
+    /// its tabs when it closes, and the next view model would restore them.
     /// </summary>
-    public static (MainWindow Window, MainWindowViewModel ViewModel) ShowMainWindow()
+    public static ShownMainWindow ShowMainWindow()
     {
+        // Waited for, like the session save on quit, so the view model below can't restore the old one. The write
+        // never needs this thread, so waiting can't deadlock.
+        App.Services.GetRequiredService<Services.WorkspaceService>()
+            .TrySaveSessionAsync(new Core.Models.SessionState()).GetAwaiter().GetResult();
         var vm = new MainWindowViewModel(App.Services.GetRequiredService<TabServices>());
         vm.NewRequestCommand.Execute(null);
         var window = new MainWindow { DataContext = vm, Width = 1400, Height = 860 };
         App.Services.GetRequiredService<Services.DialogService>().Owner = window;
         window.Show();
         Pump();
-        return (window, vm);
+        return new ShownMainWindow(window, vm);
     }
 
     public static void Pump()
@@ -37,6 +42,22 @@ internal static class UiTestHelpers
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
+    }
+
+    /// <summary>
+    /// Pumps the UI thread until <paramref name="task"/> finishes, for work that continues on the UI thread after a
+    /// background step (e.g. a response decoded off it); fails after 5 seconds.
+    /// </summary>
+    public static void WaitFor(Task task)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!task.IsCompleted)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the task.");
+            Pump();
+            Thread.Sleep(1);
+        }
+        task.GetAwaiter().GetResult();
     }
 
     /// <summary>Pumps the UI thread until <paramref name="condition"/> holds; fails after 5 seconds.</summary>

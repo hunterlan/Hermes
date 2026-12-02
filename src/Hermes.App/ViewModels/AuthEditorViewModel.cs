@@ -9,7 +9,7 @@ using Hermes.Core.Variables;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class AuthEditorViewModel : ObservableObject
+public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
 {
     private static readonly Option<AuthType> InheritOption = new("Inherit auth from parent", AuthType.Inherit);
 
@@ -23,19 +23,25 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     ];
 
     private readonly OAuth2Service _oauth;
-    private readonly Func<Uri, Task<bool>> _openBrowser;
-    private readonly Func<string, Task> _copyText;
+    private readonly BrowserOpener _openBrowser;
+    private readonly TextCopier _copyText;
+    private readonly IAuthEditorContext _context;
+    private readonly TimeProvider _timeProvider;
     private bool _loading;
     private CancellationTokenSource? _tokenCts;
     private string? _refreshToken;
     private DateTimeOffset? _expiresAt;
 
     /// <param name="openBrowser">Opens a URL in the system browser; false when none could be launched.</param>
-    public AuthEditorViewModel(OAuth2Service oauth, Func<Uri, Task<bool>> openBrowser, Func<string, Task> copyText, bool allowInherit)
+    /// <param name="context">The tab that owns the editor. Asked for its values only when they are needed, so it may still be under construction.</param>
+    public AuthEditorViewModel(OAuth2Service oauth, BrowserOpener openBrowser, TextCopier copyText, IAuthEditorContext context,
+        bool allowInherit, TimeProvider? timeProvider = null)
     {
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _oauth = oauth;
         _openBrowser = openBrowser;
         _copyText = copyText;
+        _context = context;
         Types = allowInherit ? [InheritOption, .. BaseTypes] : BaseTypes;
         SelectedType = allowInherit ? InheritOption : BaseTypes[0];
         SelectedApiKeyLocation = ApiKeyLocations[0];
@@ -61,26 +67,29 @@ public sealed partial class AuthEditorViewModel : ObservableObject
         new("Send client credentials in body", OAuth2ClientAuthentication.Body),
     ];
 
-    /// <summary>Supplies the variables in effect, for resolving OAuth fields when fetching a token.</summary>
-    public Func<VariableScope>? ScopeProvider { get; set; }
+    /// <summary>
+    /// Raised for a next step this editor can't carry out itself: opening the request's settings or the app's. The tab
+    /// that owns the editor handles it, in the same place as the next steps of a response.
+    /// </summary>
+    public event EventHandler<RequestFailureActionEventArgs>? FailureActionRequested;
 
-    /// <summary>Whether token requests verify SSL certificates: the setting in effect where the auth is edited.</summary>
-    public Func<bool> VerifySslProvider { get; set; } = () => true;
+    /// <summary>The view should put the cursor in this field, e.g. the callback URL when its port is taken.</summary>
+    public event Action<AuthEditorField>? FocusRequested;
 
-    /// <summary>Supplies the effective auth when "inherit" is selected, for the explanatory text.</summary>
-    public Func<EffectiveAuth>? InheritedAuthProvider { get; set; }
+    /// <summary>Asks the view to put the cursor in <paramref name="field"/>.</summary>
+    public void RequestFocus(AuthEditorField field) => FocusRequested?.Invoke(field);
 
-    /// <summary>Supplies the levels above the edited item (outermost first) plus its own kind and name, for "where does auth come from".</summary>
-    public Func<(IReadOnlyList<(string Kind, string Name, AuthConfig Auth)> Outer, string Kind, string Name)>? ChainProvider { get; set; }
-
-    /// <summary>For collections and folders: the items whose auth this one supplies.</summary>
-    public Func<IEnumerable<CollectionNode>>? ContainedItemsProvider { get; set; }
-
-    public IReadOnlyList<InheritanceChainNode> Chain =>
-        ChainProvider?.Invoke() is var (outer, kind, name) ? AuthInheritance.Chain(outer, (kind, name, ToModel())) : [];
+    public IReadOnlyList<InheritanceChainNode> Chain
+    {
+        get
+        {
+            var source = _context.ChainSource();
+            return AuthInheritance.Chain(source.OuterLevels, new AuthLevel(source.Kind, source.Name, ToModel()));
+        }
+    }
 
     public IReadOnlyList<AuthOverride> Overrides =>
-        ContainedItemsProvider is { } items ? AuthInheritance.Usage(items()).Overrides : [];
+        _context.ContainedItems() is { } items ? AuthInheritance.Usage(items).Overrides : [];
 
     public bool HasOverrides => Overrides.Count > 0;
 
@@ -88,17 +97,28 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     {
         get
         {
-            if (ContainedItemsProvider is not { } items)
+            if (_context.ContainedItems() is not { } items)
                 return null;
-            var (overrides, inheriting, _) = AuthInheritance.Usage(items());
-            var used = inheriting == 1 ? "Used by 1 request" : $"Used by {inheriting} requests";
-            return overrides.Count == 0 ? $"{used}." : $"{used}. {overrides.Count} {(overrides.Count == 1 ? "overrides" : "override")}.";
+            var usage = AuthInheritance.Usage(items);
+            var used = usage.Inheriting == 1 ? "Used by 1 request" : $"Used by {usage.Inheriting} requests";
+            var overrideCount = usage.Overrides.Count;
+            return overrideCount == 0 ? $"{used}." : $"{used}. {overrideCount} {(overrideCount == 1 ? "overrides" : "override")}.";
         }
     }
 
     public event Action? Changed;
 
-    [ObservableProperty] public partial Option<AuthType> SelectedType { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInherit))]
+    [NotifyPropertyChangedFor(nameof(IsNone))]
+    [NotifyPropertyChangedFor(nameof(IsBasic))]
+    [NotifyPropertyChangedFor(nameof(IsBearer))]
+    [NotifyPropertyChangedFor(nameof(IsApiKey))]
+    [NotifyPropertyChangedFor(nameof(IsOAuth2))]
+    [NotifyPropertyChangedFor(nameof(TypeDescription))]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Chain))]
+    public partial Option<AuthType> SelectedType { get; set; }
 
     [ObservableProperty] public partial string BasicUsername { get; set; } = "";
     [ObservableProperty] public partial string BasicPassword { get; set; } = "";
@@ -107,7 +127,11 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     [ObservableProperty] public partial string ApiKeyValue { get; set; } = "";
     [ObservableProperty] public partial Option<ApiKeyLocation> SelectedApiKeyLocation { get; set; }
 
-    [ObservableProperty] public partial Option<OAuth2GrantType> SelectedGrantType { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAuthCodeGrant))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordGrant))]
+    public partial Option<OAuth2GrantType> SelectedGrantType { get; set; }
+
     [ObservableProperty] public partial string OAuthAuthUrl { get; set; } = "";
     [ObservableProperty] public partial string OAuthTokenUrl { get; set; } = "";
     [ObservableProperty] public partial string OAuthClientId { get; set; } = "";
@@ -136,7 +160,25 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     /// <summary>The sign-in address, shown while waiting for authorization when no browser could be opened.</summary>
     [ObservableProperty] public partial string? AuthorizationUrl { get; set; }
 
-    [ObservableProperty] public partial bool IsFetchingToken { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenButtonCommand))]
+    public partial bool IsFetchingToken { get; set; }
+
+    /// <summary>Why the last attempt to get a token failed; null while there is no failure to show.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FailureActionLabel))]
+    public partial RequestFailureViewModel? Failure { get; set; }
+
+    /// <summary>The label of the one next step the failure offers.</summary>
+    public string FailureActionLabel => Failure?.Model.Actions.FirstOrDefault() switch
+    {
+        RequestFailureAction.Retry => "Try again",
+        RequestFailureAction.EditUrl => "Edit token URL",
+        RequestFailureAction.EditCallbackUrl => "Edit callback URL",
+        RequestFailureAction.OpenRequestSettings => "Open request settings",
+        RequestFailureAction.OpenAppSettings => "Open settings",
+        _ => "",
+    };
 
     public bool IsInherit => SelectedType.Value == AuthType.Inherit;
     public bool IsNone => SelectedType.Value == AuthType.None;
@@ -162,7 +204,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     {
         get
         {
-            if (InheritedAuthProvider?.Invoke() is not { } effective)
+            if (_context.ResolveInheritedAuth() is not { } effective)
                 return "This request is using the authorization of its parent.";
             var source = effective.InheritedFrom is null ? "its parent" : $"\"{effective.InheritedFrom}\"";
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
@@ -171,7 +213,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     }
 
     public string TokenExpiry => _expiresAt is { } expires
-        ? expires < DateTimeOffset.Now ? "Token expired" : $"Expires {expires.LocalDateTime:g}"
+        ? expires < _timeProvider.GetUtcNow() ? "Token expired" : $"Expires {expires.LocalDateTime:g}"
         : "";
 
     /// <summary>One line for the collapsed Auth section, e.g. "Inherited · OAuth 2.0 from Payments API".</summary>
@@ -181,7 +223,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject
         {
             if (!IsInherit)
                 return SelectedType.Label;
-            if (InheritedAuthProvider?.Invoke() is not { } effective)
+            if (_context.ResolveInheritedAuth() is not { } effective)
                 return "Inherited";
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
             return effective.InheritedFrom is null ? $"Inherited · {label}" : $"Inherited · {label} from {effective.InheritedFrom}";
@@ -198,32 +240,29 @@ public sealed partial class AuthEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(UsageSummary));
     }
 
+    /// <summary>
+    /// Whether a change to the named property is an edit the user would save. Everything else (derived values, token
+    /// progress, failures) is display state and leaves the owning tab's dirty flag alone.
+    /// </summary>
+    private static bool IsEditProperty(string? propertyName) => propertyName is
+        nameof(SelectedType) or nameof(BasicUsername) or nameof(BasicPassword) or nameof(BearerToken)
+        or nameof(ApiKeyKey) or nameof(ApiKeyValue) or nameof(SelectedApiKeyLocation)
+        or nameof(SelectedGrantType) or nameof(OAuthAuthUrl) or nameof(OAuthTokenUrl) or nameof(OAuthClientId)
+        or nameof(OAuthClientSecret) or nameof(OAuthScope) or nameof(OAuthRedirectUri) or nameof(OAuthState)
+        or nameof(OAuthUsePkce) or nameof(OAuthUsername) or nameof(OAuthPassword) or nameof(SelectedClientAuth)
+        or nameof(OAuthHeaderPrefix) or nameof(OAuthAccessToken) or nameof(TokenExpiry);
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        switch (e.PropertyName)
-        {
-            case nameof(SelectedType):
-                OnPropertyChanged(nameof(IsInherit));
-                OnPropertyChanged(nameof(IsNone));
-                OnPropertyChanged(nameof(IsBasic));
-                OnPropertyChanged(nameof(IsBearer));
-                OnPropertyChanged(nameof(IsApiKey));
-                OnPropertyChanged(nameof(IsOAuth2));
-                OnPropertyChanged(nameof(TypeDescription));
-                OnPropertyChanged(nameof(Summary));
-                OnPropertyChanged(nameof(Chain));
-                break;
-            case nameof(SelectedGrantType):
-                OnPropertyChanged(nameof(IsAuthCodeGrant));
-                OnPropertyChanged(nameof(IsPasswordGrant));
-                break;
-        }
-
-        if (!_loading && e.PropertyName is not (nameof(TokenStatus) or nameof(AuthorizationUrl) or nameof(IsFetchingToken) or nameof(TokenButtonCommand) or nameof(TypeDescription) or nameof(Summary) or nameof(Chain) or nameof(Overrides) or nameof(HasOverrides) or nameof(UsageSummary))
-            && !e.PropertyName!.StartsWith("Is", StringComparison.Ordinal))
+        if (!_loading && IsEditProperty(e.PropertyName))
             Changed?.Invoke();
     }
+
+    // A token failure belongs to the OAuth settings it came from, not to whatever is picked next.
+    partial void OnSelectedTypeChanged(Option<AuthType> value) => Failure = null;
+
+    partial void OnSelectedGrantTypeChanged(Option<OAuth2GrantType> value) => Failure = null;
 
     public void Load(AuthConfig auth)
     {
@@ -253,6 +292,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject
         _refreshToken = o.RefreshToken;
         _expiresAt = o.ExpiresAt;
         TokenStatus = "";
+        Failure = null;
         _loading = false;
         OnPropertyChanged(nameof(TokenExpiry));
     }
@@ -287,8 +327,6 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     /// <summary>What the token button does: fetch a token, or cancel the fetch in progress.</summary>
     public ICommand TokenButtonCommand => IsFetchingToken ? CancelTokenCommand : GetNewAccessTokenCommand;
 
-    partial void OnIsFetchingTokenChanged(bool value) => OnPropertyChanged(nameof(TokenButtonCommand));
-
     partial void OnBearerTokenChanged(string value) => UpdateSecret(BearerTokenSecret, value);
 
     partial void OnApiKeyValueChanged(string value) => UpdateSecret(ApiKeyValueSecret, value);
@@ -318,16 +356,19 @@ public sealed partial class AuthEditorViewModel : ObservableObject
     [RelayCommand]
     private void CancelToken() => _tokenCts?.Cancel();
 
+    /// <summary>Cancels a token request in progress, which also stops the callback listener and frees its port.</summary>
+    public void Dispose() => CancelToken();
+
     [RelayCommand]
     private async Task GetNewAccessToken()
     {
         IsFetchingToken = true;
+        Failure = null;
         TokenStatus = IsAuthCodeGrant ? "Waiting for authorization in your browser…" : "Requesting token…";
         _tokenCts = new CancellationTokenSource();
         try
         {
-            var scope = ScopeProvider?.Invoke() ?? VariableScope.Empty;
-            var result = await _oauth.GetTokenAsync(ToModel().OAuth2, scope, OpenBrowserAsync, VerifySslProvider(), _tokenCts.Token);
+            var result = await _oauth.GetTokenAsync(ToModel().OAuth2, _context.BuildScope(), OpenBrowserAsync, _context.VerifySsl, _tokenCts.Token, _context.SslSource);
             if (result.IsSuccess)
             {
                 _refreshToken = result.RefreshToken;
@@ -336,14 +377,19 @@ public sealed partial class AuthEditorViewModel : ObservableObject
                 TokenStatus = "Token received.";
                 OnPropertyChanged(nameof(TokenExpiry));
             }
+            else if (result.IsCancelled)
+            {
+                TokenStatus = "Cancelled.";
+            }
             else
             {
-                TokenStatus = "Error: " + result.Error;
+                ShowFailure(result.Failure ?? OAuth2FailureDescriber.FromMessage("No token was received."));
             }
         }
         catch (Exception ex)
         {
-            TokenStatus = "Error: " + ex.Message;
+            // A Hermes bug, or something nobody has met yet. Once logging exists (#92) this should be logged too.
+            ShowFailure(OAuth2FailureDescriber.FromUnexpected(ex));
         }
         finally
         {
@@ -351,6 +397,40 @@ public sealed partial class AuthEditorViewModel : ObservableObject
             AuthorizationUrl = null;
             _tokenCts.Dispose();
             _tokenCts = null;
+        }
+    }
+
+    private void ShowFailure(RequestFailure failure)
+    {
+        TokenStatus = "";
+        Failure = new RequestFailureViewModel(failure, text => _copyText(text));
+        // The one thing to change is the callback port, so the cursor goes there.
+        if (failure.Kind == RequestFailureKind.CallbackPortInUse)
+            FocusRequested?.Invoke(AuthEditorField.CallbackUrl);
+    }
+
+    [RelayCommand]
+    private async Task RunFailureAction()
+    {
+        if (Failure is not { } failure)
+            return;
+
+        var action = failure.Model.Actions.FirstOrDefault();
+        switch (action)
+        {
+            case RequestFailureAction.Retry:
+                await GetNewAccessTokenCommand.ExecuteAsync(null);
+                break;
+            case RequestFailureAction.EditUrl:
+                FocusRequested?.Invoke(AuthEditorField.AccessTokenUrl);
+                break;
+            case RequestFailureAction.EditCallbackUrl:
+                FocusRequested?.Invoke(AuthEditorField.CallbackUrl);
+                break;
+            case RequestFailureAction.OpenRequestSettings:
+            case RequestFailureAction.OpenAppSettings:
+                FailureActionRequested?.Invoke(this, new RequestFailureActionEventArgs(action, failure.Model));
+                break;
         }
     }
 
@@ -374,6 +454,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject
         _refreshToken = null;
         _expiresAt = null;
         TokenStatus = "";
+        Failure = null;
         OnPropertyChanged(nameof(TokenExpiry));
     }
 }

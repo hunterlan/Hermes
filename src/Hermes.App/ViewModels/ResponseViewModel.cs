@@ -1,10 +1,7 @@
-using System.Collections.ObjectModel;
-using System.Text;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
-using Hermes.Core.Formatting;
 using Hermes.Core.Headers;
 using Hermes.Core.Http;
 using Hermes.Core.Models;
@@ -13,19 +10,62 @@ using Hermes.Core.Web;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class ResponseViewModel(DialogService dialogs, SettingsService settings) : ObservableObject
+public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 {
-    private const string SentSection = "sent";
-
-    private readonly HeaderRevealState _revealState = new(dialogs.CopyTextAsync);
+    private readonly DialogService _dialogs;
+    private readonly SettingsService _settings;
     private ResponseModel? _response;
 
-    [ObservableProperty] public partial bool IsLoading { get; set; }
-    [ObservableProperty] public partial bool HasResponse { get; set; }
-    [ObservableProperty] public partial string? Error { get; set; }
-    [ObservableProperty] public partial ResponseViewMode ViewMode { get; set; } = ResponseViewMode.Pretty;
+    // Goes up each time the pane is asked to show something: a response, a failure, loading or nothing. A body
+    // decoded for an older generation than the current one is dropped.
+    private int _displayGeneration;
+    private bool _isDisposed;
+
+    public ResponseViewModel(DialogService dialogs, SettingsService settings)
+    {
+        _dialogs = dialogs;
+        _settings = settings;
+        Pane = new ResponsePaneLayoutViewModel(settings);
+        Sent = new SentRequestViewModel(dialogs);
+        Saved = new SavedResponsesViewModel(ShowSavedResponseAsync);
+    }
+
+    /// <summary>How the pane is laid out: stacked or side by side, collapsed, and its split.</summary>
+    public ResponsePaneLayoutViewModel Pane { get; }
+
+    /// <summary>The request that went out, for the "Sent request" tab.</summary>
+    public SentRequestViewModel Sent { get; }
+
+    /// <summary>The responses saved with the request.</summary>
+    public SavedResponsesViewModel Saved { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial bool HasResponse { get; set; }
+
+    /// <summary>Why there is no response; null while there is one, or none was asked for yet.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial RequestFailureViewModel? Failure { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPretty))]
+    [NotifyPropertyChangedFor(nameof(IsRaw))]
+    [NotifyPropertyChangedFor(nameof(IsPreview))]
+    [NotifyPropertyChangedFor(nameof(IsTextView))]
+    [NotifyPropertyChangedFor(nameof(DisplayText))]
+    [NotifyPropertyChangedFor(nameof(DisplayLanguage))]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial ResponseViewMode ViewMode { get; set; } = ResponseViewMode.Pretty;
 
     [ObservableProperty] public partial string StatusText { get; set; } = "";
+
+    /// <summary>The status code alone, for the collapsed strip, which has no room for the reason.</summary>
+    [ObservableProperty] public partial string StatusCodeText { get; set; } = "";
     [ObservableProperty] public partial string TimeText { get; set; } = "";
     [ObservableProperty] public partial string SizeText { get; set; } = "";
     [ObservableProperty] public partial string TimingDetails { get; set; } = "";
@@ -40,88 +80,42 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
     [ObservableProperty] public partial string? SentWithEnvironmentName { get; set; }
     [ObservableProperty] public partial EnvironmentColor SentWithEnvironmentColor { get; set; }
 
-    /// <summary>The first line of the request that went out, e.g. "GET /users HTTP/1.1", shown in the "Sent request" tab.</summary>
-    [ObservableProperty] public partial string SentRequestLine { get; set; } = "";
-
-    /// <summary>The headers that went out, sensitive ones masked until revealed.</summary>
-    [ObservableProperty] public partial List<HeaderRowViewModel> SentHeaderRows { get; set; } = [];
-
-    /// <summary>The body that went out; empty for none.</summary>
-    [ObservableProperty] public partial string SentBodyText { get; set; } = "";
-
-    public bool HasSentBody => SentBodyText.Length > 0;
-
     // Timing bar: time to first byte vs download.
-    [ObservableProperty] public partial double WaitMs { get; set; }
-    [ObservableProperty] public partial double DownloadMs { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitText))]
+    [NotifyPropertyChangedFor(nameof(DownloadText))]
+    public partial double WaitMs { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitText))]
+    [NotifyPropertyChangedFor(nameof(DownloadText))]
+    public partial double DownloadMs { get; set; }
     public string WaitText => $"Wait {WaitMs:0} ms";
     public string DownloadText => $"Download {DownloadMs:0} ms";
 
-    public bool IsSideBySide => settings.Current.Layout == ResponseLayout.Horizontal;
-
-    // ---- responses saved with the request ----
-
-    public ObservableCollection<SavedResponseItem> SavedResponses { get; } = [];
-
-    /// <summary>Set while an earlier saved response (not the latest) is on screen.</summary>
-    [ObservableProperty] public partial SavedResponseItem? ViewingEarlier { get; set; }
-
-    public bool HasSavedResponses => SavedResponses.Count > 0;
-    public string SavedResponsesLabel => SavedResponses.Count switch
-    {
-        0 => "",
-        1 => "Saved",
-        var n => $"Saved · {n - 1} earlier {(n == 2 ? "response" : "responses")}",
-    };
-
-    /// <summary>Replaces the saved list; with <paramref name="show"/> the newest one is displayed (e.g. when a tab opens).</summary>
-    public void SetSaved(IReadOnlyList<SavedResponse> saved, bool show)
-    {
-        SavedResponses.Clear();
-        for (var i = 0; i < saved.Count; i++)
-            SavedResponses.Add(new SavedResponseItem(saved[i], i == 0));
-        OnPropertyChanged(nameof(HasSavedResponses));
-        OnPropertyChanged(nameof(SavedResponsesLabel));
-        ViewingEarlier = null;
-        if (show && saved.Count > 0)
-            Show(saved[0]);
-    }
-
-    /// <summary>Puts a just-saved response in front of the list, keeping as many as the workspace stores.</summary>
-    public void AddSaved(SavedResponse saved) =>
-        SetSaved([saved, .. SavedResponses.Select(i => i.Saved).Take(WorkspaceRepository.MaxSavedResponses - 1)], show: false);
-
-    [RelayCommand]
-    private void ShowSaved(SavedResponseItem item)
-    {
-        Show(item.Saved);
-        ViewingEarlier = item.IsLatest ? null : item;
-    }
-
-    private void Show(SavedResponse saved)
-    {
-        SetResponse(saved.Response);
-        // A saved request is only text, already masked where it was saved: its rows show that text.
-        var parsed = RawRequestParser.Parse(saved.SentRequest);
-        ShowSentRequest(parsed.RequestLine, parsed.Headers.Select(header =>
-            CreateSentRow(header.Name, header.Value, isAuthHeader: false)), parsed.Body);
-        if (saved.BodyOmitted)
-            RawText = PrettyText = "[Body not saved: larger than 2 MB. Send again to see it.]";
-        OnPropertyChanged(nameof(DisplayText));
-    }
-
     [ObservableProperty] public partial string PrettyText { get; set; } = "";
-    [ObservableProperty] public partial string RawText { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial string RawText { get; set; } = "";
     [ObservableProperty] public partial string Language { get; set; } = "text";
     [ObservableProperty] public partial bool IsTooLargeForPretty { get; set; }
-    [ObservableProperty] public partial Bitmap? PreviewImage { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreviewImage))]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial Bitmap? PreviewImage { get; set; }
 
     public List<KeyValueItem> Headers { get; private set; } = [];
     public List<ResponseCookie> Cookies { get; private set; } = [];
     public string HeadersBadge => Headers.Count > 0 ? $" ({Headers.Count})" : "";
     public string CookiesBadge => Cookies.Count > 0 ? $" ({Cookies.Count})" : "";
 
-    public bool IsEmpty => !HasResponse && !IsLoading && Error is null;
+    public bool IsEmpty => !HasResponse && !IsLoading && Failure is null;
+
+    // ---- the failure on screen ----
+
+    /// <summary>Raised when the person picks a next step on the failure. The request tab handles it, since it owns the request.</summary>
+    public event EventHandler<RequestFailureActionEventArgs>? FailureActionRequested;
+
     public bool IsPretty => ViewMode == ResponseViewMode.Pretty;
     public bool IsRaw => ViewMode == ResponseViewMode.Raw;
     public bool IsPreview => ViewMode == ResponseViewMode.Preview;
@@ -140,88 +134,14 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
     /// <summary>Syntax highlighting for the current view mode; Raw is plain text like in Postman.</summary>
     public string DisplayLanguage => ViewMode == ResponseViewMode.Pretty && !IsTooLargeForPretty ? Language : "text";
 
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        switch (e.PropertyName)
-        {
-            case nameof(ViewMode):
-                OnPropertyChanged(nameof(IsPretty));
-                OnPropertyChanged(nameof(IsRaw));
-                OnPropertyChanged(nameof(IsPreview));
-                OnPropertyChanged(nameof(IsTextView));
-                OnPropertyChanged(nameof(DisplayText));
-                OnPropertyChanged(nameof(DisplayLanguage));
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(RawText):
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(HasResponse) or nameof(IsLoading) or nameof(Error):
-                OnPropertyChanged(nameof(IsEmpty));
-                break;
-            case nameof(PreviewImage):
-                OnPropertyChanged(nameof(HasPreviewImage));
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(WaitMs) or nameof(DownloadMs):
-                OnPropertyChanged(nameof(WaitText));
-                OnPropertyChanged(nameof(DownloadText));
-                break;
-        }
-    }
-
     [RelayCommand]
     private void SetViewMode(ResponseViewMode mode) => ViewMode = mode;
 
-    [RelayCommand]
-    private void SetLayout(ResponseLayout layout)
-    {
-        settings.Current.Layout = layout;
-        settings.Update(settings.Current);
-        OnPropertyChanged(nameof(IsSideBySide));
-    }
-
-    /// <summary>Shows the request as it goes out, with its real values so they can be revealed and copied.</summary>
-    public void SetSentRequest(PreparedRequest request)
-    {
-        // The text gives the request line and the body, in the same form as the wire text and the saved copy.
-        var parsed = RawRequestParser.Parse(RawRequestFormatter.Format(request));
-        var rows = new List<HeaderRowViewModel>();
-        // Host is added when the request has none of its own, as the formatter does.
-        if (request.GetHeader("Host") is null && parsed.Headers.FirstOrDefault(header => header.Name == "Host") is { } host)
-            rows.Add(CreateSentRow(host.Name, host.Value, isAuthHeader: false));
-        rows.AddRange(request.Headers.Select(header =>
-            CreateSentRow(header.Key, header.Value, request.OriginOf(header) == PreparedHeaderOrigin.Auth)));
-        ShowSentRequest(parsed.RequestLine, rows, parsed.Body);
-    }
-
-    /// <summary>Masks the revealed values of the Sent request again, for when the user leaves the tab.</summary>
-    public void HideRevealedValues()
-    {
-        _revealState.Clear();
-        foreach (var row in SentHeaderRows)
-            row.Sensitive.Hide();
-    }
-
-    private HeaderRowViewModel CreateSentRow(string name, string value, bool isAuthHeader) => new(name, value, "")
-    {
-        // Auth headers are credentials whatever their name (an API key may use any header).
-        Sensitive = _revealState.CreateValue(SentSection, name, value, isAuthHeader || SensitiveHeaders.IsSensitiveName(name)),
-    };
-
-    private void ShowSentRequest(string requestLine, IEnumerable<HeaderRowViewModel> headerRows, string body)
-    {
-        SentRequestLine = requestLine;
-        SentHeaderRows = headerRows.ToList();
-        SentBodyText = body;
-        OnPropertyChanged(nameof(HasSentBody));
-    }
-
     public void BeginLoading()
     {
+        _displayGeneration++;
         IsLoading = true;
-        Error = null;
+        Failure = null;
     }
 
     public void SetCancelled()
@@ -229,24 +149,64 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         IsLoading = false;
     }
 
-    public void SetError(string error)
+    public void SetFailure(RequestFailure failure)
     {
+        _displayGeneration++;
         IsLoading = false;
         HasResponse = false;
         _response = null;
-        Error = error;
+        Saved.ViewingEarlier = null;
+        Failure = new RequestFailureViewModel(failure, _dialogs.CopyTextAsync);
+        // A result is never hidden: the pane opens to show why there is none.
+        Pane.Expand();
     }
 
+    /// <summary>
+    /// Shows <paramref name="response"/>. The body is decoded and prettified off the UI thread; until that finishes
+    /// the pane shows the loading state over what it showed before. Completes once the response is on screen.
+    /// </summary>
     /// <param name="sentWith">The environment the request was resolved with; null for none or a saved response, which doesn't record it.</param>
-    public void SetResponse(ResponseModel response, EnvironmentModel? sentWith = null)
+    public Task SetResponseAsync(ResponseModel response, EnvironmentModel? sentWith = null) =>
+        ShowAsync(response, sentWith, bodyNotice: null);
+
+    private async Task<bool> ShowSavedResponseAsync(SavedResponse saved)
+    {
+        var bodyNotice = saved.BodyOmitted ? "[Body not saved: larger than 2 MB. Send again to see it.]" : null;
+        if (!await ShowAsync(saved.Response, sentWith: null, bodyNotice))
+            return false;
+        Sent.SetSavedRequest(saved.SentRequest);
+        return true;
+    }
+
+    /// <summary>True once the response is on screen; false when the pane was asked to show something else meanwhile.</summary>
+    private async Task<bool> ShowAsync(ResponseModel response, EnvironmentModel? sentWith, string? bodyNotice)
+    {
+        var generation = ++_displayGeneration;
+        IsLoading = true;
+        Failure = null;
+        // Showing a saved earlier response sets the tag again after this, in SavedResponsesViewModel.ShowSaved.
+        Saved.ViewingEarlier = null;
+
+        var maxPrettyBytes = _settings.Current.MaxPrettyResponseSizeMb * ByteSizeText.BytesPerMegabyte;
+        var body = await Task.Run(() => ResponseContentDecoder.DecodeForDisplay(response, maxPrettyBytes, bodyNotice));
+        if (generation != _displayGeneration || _isDisposed)
+        {
+            body.PreviewImage?.Dispose();
+            return false;
+        }
+        Apply(response, sentWith, body);
+        return true;
+    }
+
+    private void Apply(ResponseModel response, EnvironmentModel? sentWith, DecodedResponseBody body)
     {
         _response = response;
         IsLoading = false;
-        Error = null;
         SentWithEnvironmentName = sentWith?.Name;
         SentWithEnvironmentColor = sentWith?.Color ?? EnvironmentColor.None;
 
         StatusText = $"{response.StatusCode} {response.ReasonPhrase}";
+        StatusCodeText = response.StatusCode.ToString();
         IsSuccess = response.StatusCode is >= 200 and < 300;
         IsRedirect = response.StatusCode is >= 300 and < 400;
         IsClientOrServerError = response.StatusCode >= 400;
@@ -256,8 +216,8 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         DownloadMs = Math.Max(0, (response.TotalTime - response.TimeToFirstByte).TotalMilliseconds);
         TimeText = FormatDuration(response.TotalTime);
         TimingDetails = $"Time to first byte: {FormatDuration(response.TimeToFirstByte)}\nDownload: {FormatDuration(response.TotalTime - response.TimeToFirstByte)}\nTotal: {FormatDuration(response.TotalTime)}";
-        SizeText = FormatSize(response.TotalSize);
-        SizeDetails = $"Headers: {FormatSize(response.HeadersSize)}\nBody: {FormatSize(response.BodySize)}\n{response.HttpVersion}";
+        SizeText = ByteSizeText.Format(response.TotalSize);
+        SizeDetails = $"Headers: {ByteSizeText.Format(response.HeadersSize)}\nBody: {ByteSizeText.Format(response.BodySize)}\n{response.HttpVersion}";
 
         Headers = response.Headers.ToList();
         Cookies = response.Cookies.ToList();
@@ -266,18 +226,16 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         OnPropertyChanged(nameof(HeadersBadge));
         OnPropertyChanged(nameof(CookiesBadge));
 
-        var contentType = response.ContentType ?? "";
-        var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) && !contentType.Contains("svg");
         var oldPreview = PreviewImage;
-        PreviewImage = isImage ? TryDecodeImage(response.Body) : null;
+        PreviewImage = body.PreviewImage;
         oldPreview?.Dispose();
 
-        IsTooLargeForPretty = response.BodySize > settings.Current.MaxPrettyResponseSizeMb * 1024L * 1024L;
-        RawText = isImage ? $"[{contentType} image, {FormatSize(response.BodySize)}. Use Preview to view it.]" : Decode(response);
-        Language = DetectLanguage(contentType, RawText);
-        PrettyText = IsTooLargeForPretty || isImage ? RawText : Prettify(RawText, Language);
+        IsTooLargeForPretty = body.IsTooLargeForPretty;
+        RawText = body.RawText;
+        Language = body.Language;
+        PrettyText = body.PrettyText;
 
-        if (isImage)
+        if (body.IsImage)
             ViewMode = ResponseViewMode.Preview;
         else if (ViewMode == ResponseViewMode.Preview)
             ViewMode = ResponseViewMode.Pretty;
@@ -285,14 +243,18 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         HasResponse = true;
         OnPropertyChanged(nameof(DisplayText));
         OnPropertyChanged(nameof(DisplayLanguage));
+        // A result is never hidden: the pane opens when one arrives.
+        Pane.Expand();
     }
 
     public void Clear()
     {
+        _displayGeneration++;
         _response = null;
         HasResponse = false;
         IsLoading = false;
-        Error = null;
+        Failure = null;
+        Saved.ViewingEarlier = null;
         PrettyText = RawText = "";
         var oldPreview = PreviewImage;
         PreviewImage = null;
@@ -300,11 +262,28 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         OnPropertyChanged(nameof(DisplayText));
     }
 
+    /// <summary>Releases the preview image; the view model is not used afterwards.</summary>
+    public void Dispose()
+    {
+        _isDisposed = true;
+        Pane.Dispose();
+        var oldPreview = PreviewImage;
+        PreviewImage = null;
+        oldPreview?.Dispose();
+    }
+
+    [RelayCommand]
+    private void RunFailureAction(RequestFailureAction action)
+    {
+        if (Failure is { } failure)
+            FailureActionRequested?.Invoke(this, new RequestFailureActionEventArgs(action, failure.Model));
+    }
+
     [RelayCommand]
     private async Task Copy()
     {
         if (HasResponse)
-            await dialogs.CopyTextAsync(DisplayText);
+            await _dialogs.CopyTextAsync(DisplayText);
     }
 
     [RelayCommand]
@@ -313,83 +292,19 @@ public sealed partial class ResponseViewModel(DialogService dialogs, SettingsSer
         if (_response is null)
             return;
         var ext = MimeTypes.ExtensionFor(_response.ContentType);
-        if (await dialogs.SaveFileAsync("Save response", "response" + ext, ext) is { } path)
-            await File.WriteAllBytesAsync(path, _response.Body);
+        if (await _dialogs.SaveFileAsync("Save response", "response" + ext, ext) is { } path)
+            await WriteToFileAsync(path);
     }
 
-    private static string Decode(ResponseModel response)
+    /// <summary>Writes the response body to <paramref name="path"/>. When that fails the reason is shown and this returns false.</summary>
+    public async Task<bool> WriteToFileAsync(string path)
     {
-        Encoding encoding = Encoding.UTF8;
-        if (response.Charset is { Length: > 0 } charset)
-        {
-            try
-            {
-                encoding = Encoding.GetEncoding(charset.Trim('"'));
-            }
-            catch (ArgumentException)
-            {
-            }
-        }
-        return encoding.GetString(response.Body);
-    }
-
-    internal static string DetectLanguage(string contentType, string body)
-    {
-        if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
-            return "json";
-        if (contentType.Contains("html", StringComparison.OrdinalIgnoreCase))
-            return "html";
-        if (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase))
-            return "xml";
-        if (contentType.Contains("javascript", StringComparison.OrdinalIgnoreCase))
-            return "javascript";
-        if (contentType.Contains("css", StringComparison.OrdinalIgnoreCase))
-            return "css";
-
-        // Servers often mislabel; sniff the body.
-        var trimmed = body.AsSpan().TrimStart();
-        if (trimmed.StartsWith("{") || trimmed.StartsWith("["))
-            return "json";
-        if (trimmed.StartsWith("<!DOCTYPE html", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
-            return "html";
-        if (trimmed.StartsWith("<"))
-            return "xml";
-        return "text";
-    }
-
-    private static string Prettify(string text, string language)
-    {
-        switch (language)
-        {
-            case "json":
-                return JsonFormatter.TryFormat(text, out var json) ? json : text;
-            case "xml":
-                return XmlFormatter.TryFormat(text, out var xml) ? xml : text;
-            default:
-                return text;
-        }
-    }
-
-    private static Bitmap? TryDecodeImage(byte[] bytes)
-    {
-        try
-        {
-            using var stream = new MemoryStream(bytes);
-            return new Bitmap(stream);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        if (_response is not { } response)
+            return false;
+        return await UserFileWriter.WriteAsync(_dialogs, "Couldn't save the response", path,
+            () => File.WriteAllBytesAsync(path, response.Body));
     }
 
     public static string FormatDuration(TimeSpan time) =>
         time.TotalMilliseconds < 1000 ? $"{time.TotalMilliseconds:0} ms" : $"{time.TotalSeconds:0.00} s";
-
-    public static string FormatSize(long bytes) => bytes switch
-    {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.##} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.##} MB",
-    };
 }

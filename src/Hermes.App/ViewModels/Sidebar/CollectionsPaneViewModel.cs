@@ -52,7 +52,7 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
         Collections.Clear();
         foreach (var collection in _workspace.Collections)
         {
-            var node = new CollectionNodeViewModel(collection) { RenameCommitter = CommitRename };
+            var node = new CollectionNodeViewModel(collection) { RenameCommitter = CommitRenameAsync };
             foreach (var n in node.SelfAndDescendants())
                 n.IsExpanded = expanded.Contains(n.Id);
             Collections.Add(node);
@@ -129,19 +129,21 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     // ---- create ----
 
     [RelayCommand]
-    private void NewCollection()
+    private async Task NewCollection()
     {
-        var collection = _workspace.CreateCollection("New Collection");
-        BeginRename(collection.Id);
+        var collection = new CollectionModel { Name = "New Collection" };
+        if (await _workspace.AddCollectionAsync(collection))
+            BeginRename(collection.Id);
     }
 
     [RelayCommand]
     private async Task AddRequest(TreeNodeViewModel? node)
     {
-        if (ContainerOf(node) is not var (collection, folder))
+        if (ContainerOf(node) is not { } container)
             return;
         var request = new HttpRequestModel { Name = "New Request" };
-        _workspace.AddNode(collection, folder, request);
+        if (!await _workspace.AddNodeAsync(container.Collection, container.Folder, request))
+            return;
         ExpandTo(request.Id);
         if (Find(request.Id) is { } created)
         {
@@ -152,26 +154,31 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void AddFolder(TreeNodeViewModel? node)
+    private async Task AddFolder(TreeNodeViewModel? node)
     {
-        if (ContainerOf(node) is not var (collection, folder))
+        if (ContainerOf(node) is not { } container)
             return;
         var newFolder = new FolderModel { Name = "New Folder" };
-        _workspace.AddNode(collection, folder, newFolder);
+        if (!await _workspace.AddNodeAsync(container.Collection, container.Folder, newFolder))
+            return;
         if (Find(newFolder.Id)?.Parent is { } parent)
             parent.IsExpanded = true;
         BeginRename(newFolder.Id);
     }
 
     /// <summary>The collection/folder a new item goes into: the node itself, or a request's parent.</summary>
-    private static (CollectionModel Collection, FolderModel? Folder)? ContainerOf(TreeNodeViewModel? node) => node switch
+    private static NodeContainer? ContainerOf(TreeNodeViewModel? node) => node switch
     {
-        CollectionNodeViewModel c => (c.Model, null),
-        FolderNodeViewModel f => (f.Root.Model, f.Model),
-        RequestNodeViewModel { Parent: FolderNodeViewModel pf } r => (r.Root.Model, pf.Model),
-        RequestNodeViewModel r => (r.Root.Model, null),
+        CollectionNodeViewModel c => new NodeContainer(c.Model, null),
+        FolderNodeViewModel f => new NodeContainer(f.Root.Model, f.Model),
+        RequestNodeViewModel { Parent: FolderNodeViewModel pf } r => new NodeContainer(r.Root.Model, pf.Model),
+        RequestNodeViewModel r => new NodeContainer(r.Root.Model, null),
         _ => null,
     };
+
+    /// <param name="Collection">The collection a new item goes into.</param>
+    /// <param name="Folder">The folder inside it, or null for the collection's top level.</param>
+    private sealed record NodeContainer(CollectionModel Collection, FolderModel? Folder);
 
     // ---- rename ----
 
@@ -182,7 +189,8 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             node.IsRenaming = true;
     }
 
-    public void CommitRename(TreeNodeViewModel node, string? newName)
+    /// <summary>Ends an inline rename: saves the new name, or puts the old one back everywhere when that fails.</summary>
+    public async Task CommitRenameAsync(TreeNodeViewModel node, string? newName)
     {
         node.IsRenaming = false;
         newName = newName?.Trim();
@@ -192,22 +200,38 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             return;
         }
 
-        switch (node)
+        var previousName = NameOf(node);
+        var saved = node switch
         {
-            case CollectionNodeViewModel c:
-                c.Model.Name = newName;
-                _workspace.SaveCollection(c.Model);
-                break;
-            case FolderNodeViewModel f:
-                f.Model.Name = newName;
-                _workspace.SaveCollection(f.Root.Model);
-                break;
-            case RequestNodeViewModel r:
-                r.Model.Name = newName;
-                _workspace.SaveCollection(r.Root.Model);
-                _host.OnRequestRenamed(r.Model.Id, newName);
-                break;
+            CollectionNodeViewModel c => await RenameAsync(c.Model.Name, name => c.Model.Name = name, newName, c.Model,
+                StorageSubjects.Collection(c.Model)),
+            FolderNodeViewModel f => await RenameAsync(f.Model.Name, name => f.Model.Name = name, newName, f.Root.Model,
+                StorageSubjects.Folder(f.Model, f.Root.Model)),
+            RequestNodeViewModel r => await RenameAsync(r.Model.Name, name => r.Model.Name = name, newName, r.Root.Model,
+                StorageSubjects.Request(r.Model, r.Root.Model)),
+            _ => true,
+        };
+        if (!saved)
+        {
+            // Not on disk, so the old name stays everywhere.
+            node.Name = previousName;
+            return;
         }
+        if (node is RequestNodeViewModel renamed)
+            _host.OnRequestRenamed(renamed.Model.Id, newName);
+    }
+
+    /// <summary>
+    /// Sets a new name and saves the collection; puts the old name back when that fails, and reports the failure as
+    /// <paramref name="subject"/>, named by its old name, that couldn't be renamed.
+    /// </summary>
+    private async Task<bool> RenameAsync(string previousName, Action<string> setName, string newName, CollectionModel collection, string subject)
+    {
+        setName(newName);
+        if (await _workspace.SaveCollectionAsync(collection, new SaveFailureWording(subject, $"couldn't be renamed to \"{newName}\"")))
+            return true;
+        setName(previousName);
+        return false;
     }
 
     private static string NameOf(TreeNodeViewModel node) => node switch
@@ -221,7 +245,7 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     // ---- duplicate / delete / export ----
 
     [RelayCommand]
-    private void Duplicate(TreeNodeViewModel? node)
+    private async Task Duplicate(TreeNodeViewModel? node)
     {
         switch (node)
         {
@@ -231,14 +255,14 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
                 copy.PostmanId = null;
                 copy.Name += " Copy";
                 copy.Items = copy.Items.Select(ModelCloner.Duplicate).ToList();
-                _workspace.AddCollection(copy);
+                await _workspace.AddCollectionAsync(copy);
                 break;
             case FolderNodeViewModel or RequestNodeViewModel:
                 if (_workspace.Find(node.Id) is not { } location)
                     return;
                 var duplicate = ModelCloner.Duplicate(location.Node);
                 duplicate.Name += " Copy";
-                _workspace.AddNode(location.Collection, location.Parent, duplicate, location.Container.IndexOf(location.Node) + 1);
+                await _workspace.AddNodeAsync(location.Collection, location.Parent, duplicate, location.Container.IndexOf(location.Node) + 1);
                 break;
         }
     }
@@ -256,11 +280,11 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             return;
 
         var ids = node.SelfAndDescendants().Select(n => n.Id).ToList();
-        if (node is CollectionNodeViewModel c)
-            _workspace.DeleteCollection(c.Model);
-        else
-            _workspace.DeleteNode(node.Id);
-        _host.CloseTabsFor(ids);
+        var deleted = node is CollectionNodeViewModel c
+            ? await _workspace.DeleteCollectionAsync(c.Model)
+            : await _workspace.DeleteNodeAsync(node.Id);
+        if (deleted)
+            _host.CloseTabsFor(ids);
     }
 
     [RelayCommand]
@@ -275,7 +299,14 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             model = root.Model;
         var fileName = $"{root.Model.Name}.postman_collection.json";
         if (await _dialogs.SaveFileAsync("Export collection (Postman v2.1)", fileName, ".json") is { } path)
-            await File.WriteAllTextAsync(path, PostmanCollectionExporter.Export(model));
+            await WriteExportAsync(model, path);
+    }
+
+    /// <summary>Writes the Postman export of <paramref name="model"/> to <paramref name="path"/>. When that fails the reason is shown and this returns false.</summary>
+    public async Task<bool> WriteExportAsync(CollectionModel model, string path)
+    {
+        var json = PostmanCollectionExporter.Export(model);
+        return await UserFileWriter.WriteAsync(_dialogs, "Couldn't export the collection", path, () => File.WriteAllTextAsync(path, json));
     }
 
     // ---- drag & drop ----
@@ -295,7 +326,11 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
         return true;
     }
 
-    public void Drop(TreeNodeViewModel dragged, TreeNodeViewModel target, DropPosition position)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task Drop(TreeDrop drop) => DropAsync(drop.Dragged, drop.Target, drop.Position);
+
+    /// <summary>Moves <paramref name="dragged"/> to where it was dropped and saves; it goes back when that fails.</summary>
+    public async Task DropAsync(TreeNodeViewModel dragged, TreeNodeViewModel target, DropPosition position)
     {
         if (!CanDrop(dragged, target, position))
             return;
@@ -305,7 +340,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
         int index;
         if (position == DropPosition.Inside)
         {
-            (collection, folder) = ContainerOf(target)!.Value;
+            var container = ContainerOf(target)!;
+            collection = container.Collection;
+            folder = container.Folder;
             index = int.MaxValue;
             target.IsExpanded = true;
         }
@@ -317,6 +354,6 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             folder = location.Parent;
             index = location.Container.IndexOf(location.Node) + (position == DropPosition.After ? 1 : 0);
         }
-        _workspace.MoveNode(dragged.Id, collection, folder, index);
+        await _workspace.MoveNodeAsync(dragged.Id, collection, folder, index);
     }
 }

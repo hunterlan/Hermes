@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Net;
 using Hermes.Core.Auth;
 using Hermes.Core.Formatting;
 using Hermes.Core.Http;
+using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Hermes.TestSupport;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hermes.Core.Tests;
 
@@ -49,6 +52,26 @@ public class FormatterAndOAuthTests
     }
 
     [Fact]
+    public void Token_expiry_is_read_in_any_culture_and_counted_from_the_clock_in_UTC()
+    {
+        var original = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("ar-SA");
+        try
+        {
+            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+            var result = OAuth2Service.ParseTokenResponse("{\"access_token\":\"t\",\"expires_in\":\"3600\"}", HttpStatusCode.OK, clock);
+
+            Assert.Equal(new DateTimeOffset(2026, 1, 1, 13, 0, 0, TimeSpan.Zero), result.ExpiresAt);
+            Assert.Equal(TimeSpan.Zero, result.ExpiresAt!.Value.Offset);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
     public void Parses_token_responses()
     {
         var ok = OAuth2Service.ParseTokenResponse("{\"access_token\":\"t\",\"expires_in\":3600,\"refresh_token\":\"r\"}", HttpStatusCode.OK);
@@ -60,13 +83,14 @@ public class FormatterAndOAuthTests
         Assert.Equal("abc", form.AccessToken);
 
         var error = OAuth2Service.ParseTokenResponse("{\"error\":\"invalid_client\",\"error_description\":\"bad\"}", HttpStatusCode.BadRequest);
-        Assert.Equal("invalid_client: bad", error.Error);
+        Assert.Equal(RequestFailureKind.TokenRequestRefused, error.Failure?.Kind);
+        Assert.Contains("bad", error.Failure?.Facts);
     }
 
     [Fact]
     public void Odd_token_responses_are_failures_not_exceptions()
     {
-        Assert.NotNull(OAuth2Service.ParseTokenResponse("[1, 2]", HttpStatusCode.OK).Error);
+        Assert.Equal(RequestFailureKind.TokenResponseInvalid, OAuth2Service.ParseTokenResponse("[1, 2]", HttpStatusCode.OK).Failure?.Kind);
         Assert.Equal("second", OAuth2Service.ParseTokenResponse("{\"access_token\":\"first\",\"access_token\":\"second\"}", HttpStatusCode.OK).AccessToken);
         Assert.Equal("b", OAuth2Service.ParseTokenResponse("access_token=a&access_token=b", HttpStatusCode.OK).AccessToken);
     }
@@ -106,7 +130,7 @@ public class FormatterAndOAuthTests
             new OAuth2Auth { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = $"http://127.0.0.1:{port.Port}/token", ClientId = "c" },
             Variables.VariableScope.Empty, _ => Task.CompletedTask, verifySsl: true, TestContext.Current.CancellationToken);
 
-        Assert.NotNull(result.Error);
+        Assert.NotNull(result.Failure);
         Assert.Null(result.AccessToken);
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.Core.Auth;
 using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Hermes.Core.Serialization;
@@ -9,7 +10,7 @@ using Hermes.Core.Variables;
 namespace Hermes.App.ViewModels;
 
 /// <summary>Folder settings: overview, authorization and headers.</summary>
-public sealed partial class FolderTabViewModel : TabViewModelBase
+public sealed partial class FolderTabViewModel : TabViewModelBase, IAuthEditorContext
 {
     private readonly FolderModel _folder;
     private string _snapshot;
@@ -18,12 +19,9 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
     public FolderTabViewModel(TabServices services, FolderModel folder) : base(services)
     {
         _folder = folder;
-        Auth = services.CreateAuthEditor(allowInherit: true);
+        Auth = services.CreateAuthEditor(allowInherit: true, this);
         Auth.Changed += UpdateDirty;
-        Auth.ScopeProvider = BuildScope;
-        Auth.InheritedAuthProvider = () => CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new Core.Auth.EffectiveAuth(AuthConfig.NoAuth(), null);
-        Auth.ChainProvider = () => (AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
-        Auth.ContainedItemsProvider = () => _folder.Items;
+        Auth.FailureActionRequested += OnAuthFailureActionRequested;
         HeadersEditor = new ContainerHeadersViewModel(services, folder.Id, isFolder: true);
         HeadersEditor.Headers.Changed += UpdateDirty;
         Load();
@@ -31,6 +29,8 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
         Scope = BuildScope();
         HeadersEditor.Refresh();
     }
+
+    public override void Dispose() => Auth.Dispose();
 
     public override SessionTabKind Kind => SessionTabKind.Folder;
     public override Guid EntityId => _folder.Id;
@@ -59,6 +59,20 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
             : null;
 
     private VariableScope BuildScope() => CreateContext()?.BuildScope() ?? VariableScope.Empty;
+
+    // The auth editor asks for these when it needs them. A folder has no SSL override, so it uses the app-wide setting.
+    VariableScope IAuthEditorContext.BuildScope() => BuildScope();
+
+    bool IAuthEditorContext.VerifySsl => Services.Settings.Current.VerifySsl;
+
+    SslSettingSource IAuthEditorContext.SslSource => SslSettingSource.AppWide;
+
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() =>
+        CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new EffectiveAuth(AuthConfig.NoAuth(), null);
+
+    AuthChainSource IAuthEditorContext.ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
+
+    IEnumerable<CollectionNode>? IAuthEditorContext.ContainedItems() => _folder.Items;
 
     private void Load()
     {
@@ -102,20 +116,26 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
         Auth.HideRevealedValues();
     }
 
-    public override Task<bool> SaveAsync()
+    public override async Task<bool> SaveAsync()
     {
         if (Services.Workspace.Find(_folder.Id) is not { } location)
-            return Task.FromResult(true);
+            return true;
+        var previous = (_folder.Name, _folder.Description, _folder.Auth, _folder.Headers);
         _folder.Name = string.IsNullOrWhiteSpace(Name) ? "New Folder" : Name.Trim();
         _folder.Description = string.IsNullOrWhiteSpace(Description) ? null : Description;
         _folder.Auth = Auth.ToModel();
         _folder.Headers = HeadersEditor.Headers.ToModels();
-        Services.Workspace.SaveCollection(location.Collection);
+        if (!await WriteWithRetryAsync(() => Services.Workspace.TrySaveCollectionAsync(location.Collection)))
+        {
+            // Not on disk, so not in the folder either; the edits stay in the tab.
+            (_folder.Name, _folder.Description, _folder.Auth, _folder.Headers) = previous;
+            return false;
+        }
         Name = _folder.Name;
         _snapshot = Snapshot();
         UpdateDirty();
         HeadersEditor.Refresh();
-        return Task.FromResult(true);
+        return true;
     }
 
     [RelayCommand]

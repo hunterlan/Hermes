@@ -6,7 +6,7 @@
              xmlns:core="using:Hermes.Core.Models"
              x:Class="Hermes.App.Views.RequestTabView"
              x:DataType="vm:RequestTabViewModel"
-             c:VariableScopeProperties.Variables="{Binding Variables}">
+             c:VariableScopeProperties.Variables="{Binding Preview.Variables}">
   <UserControl.Styles>
     <Style Selector="Border.section">
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -17,18 +17,18 @@
   <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="16,12,16,0">
     <!-- breadcrumb + name + actions -->
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-        <TextBlock Classes="tertiary" Text="{Binding Breadcrumb}" IsVisible="{Binding Breadcrumb, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
-        <TextBlock Classes="tertiary" Text="/" IsVisible="{Binding Breadcrumb, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}" VerticalAlignment="Center">
+        <TextBlock Classes="tertiary" Text="{Binding Preview.Breadcrumb}" IsVisible="{Binding Preview.Breadcrumb, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+        <TextBlock Classes="tertiary" Text="/" IsVisible="{Binding Preview.Breadcrumb, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
         <Panel>
           <Button Classes="ghost" Padding="4,2" Command="{Binding StartRenameCommand}" IsVisible="{Binding !IsRenaming}"
                   Foreground="{DynamicResource TextPrimaryBrush}" ToolTip.Tip="Rename">
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}" />
           </Button>
           <c:InlineRenameBox Name="NameBox" IsVisible="{Binding IsRenaming}" MinWidth="240" MinHeight="26" Padding="6,2" />
         </Panel>
         <Border Classes="tag ok" IsVisible="{Binding !IsDirty}">
-          <StackPanel Orientation="Horizontal" Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing4}">
             <PathIcon Data="{StaticResource IconCheck}" Width="11" Height="11" />
             <TextBlock Text="Saved" />
           </StackPanel>
@@ -37,27 +37,27 @@
           <TextBlock Text="Unsaved" />
         </Border>
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Spacing4}">
         <Button Classes="outline" Command="{Binding SaveCommand}" ToolTip.Tip="Save (Ctrl+S)">
-          <StackPanel Orientation="Horizontal" Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing8}">
             <TextBlock Text="Save" VerticalAlignment="Center" />
             <Border Classes="kbd"><TextBlock Text="Ctrl S" /></Border>
           </StackPanel>
         </Button>
         <Button Classes="ghost" Command="{Binding SaveAsCommand}" Content="Save As" ToolTip.Tip="Save a copy to a collection" />
-        <Button Classes="icon" Width="28" Height="28" Command="{Binding ShowCodeCommand}" ToolTip.Tip="Code snippet (cURL)">
+        <Button Classes="icon" Width="28" Height="28" Command="{Binding Preview.ShowCodeCommand}" ToolTip.Tip="Code snippet (cURL)">
           <PathIcon Data="{StaticResource IconCode}" />
         </Button>
       </StackPanel>
     </Grid>
 
     <!-- request bar: method | URL | Send, in one field -->
-    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource BgInputBrush}"
+    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource BgInputBrush}"
             Height="40" Padding="0,0,4,0">
       <Grid ColumnDefinitions="Auto,1,*,Auto">
         <ComboBox Name="MethodBox" ItemsSource="{x:Static vm:RequestTabViewModel.Methods}" SelectedItem="{Binding SelectedMethod}"
                   Width="104" BorderThickness="0" Background="Transparent" VerticalAlignment="Stretch" FontWeight="SemiBold"
-                  CornerRadius="9,0,0,9">
+                  CornerRadius="{StaticResource RadiusCardInnerStart}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="x:String">
               <c:MethodBadge Method="{Binding}" />
@@ -65,12 +65,12 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
         <Border Grid.Column="1" Background="{DynamicResource BorderBrush}" Margin="0,9" />
-        <c:VariableTextBox Grid.Column="2" Name="UrlBox" Margin="12,0" Text="{Binding Url}"
-                           PlaceholderText="Enter URL or paste cURL" SubmitCommand="{Binding SendButtonCommand}" AllowMultilineInput="True" />
+        <c:VariableTextBox Grid.Column="2" Name="UrlBox" Margin="12,0" Text="{Binding UrlEditor.Url}"
+                           PlaceholderText="Enter URL or paste cURL" SubmitCommand="{Binding Sending.SendButtonCommand}" AllowMultilineInput="True" />
         <Button Grid.Column="3" Classes="send" Height="32" MinWidth="0" Padding="14,0" VerticalAlignment="Center"
-                Command="{Binding SendButtonCommand}" ToolTip.Tip="Send (Ctrl+Enter)">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding SendButtonText}" VerticalAlignment="Center" />
+                Command="{Binding Sending.SendButtonCommand}" ToolTip.Tip="Send (Ctrl+Enter)">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing8}">
+            <TextBlock Text="{Binding Sending.SendButtonText}" VerticalAlignment="Center" />
             <Border Classes="kbd" BorderBrush="{DynamicResource AccentInkBrush}" Opacity="0.7">
               <TextBlock Text="Ctrl ↵" Foreground="{DynamicResource AccentInkBrush}" />
             </Border>
@@ -80,13 +80,13 @@
     </Border>
 
     <!-- the exact target after variable resolution, with the environment it came from -->
-    <StackPanel Name="ResolvedUrlLine" Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="2,8,0,4"
-                IsVisible="{Binding HasUrlSubstitutions}">
+    <StackPanel Name="ResolvedUrlLine" Grid.Row="2" Orientation="Horizontal" Spacing="{StaticResource Spacing8}" Margin="2,8,0,4"
+                IsVisible="{Binding UrlEditor.HasUrlSubstitutions}">
       <PathIcon Data="{StaticResource IconArrowRight}" Width="12" Height="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-      <TextBlock Classes="secondary" Text="Sends to" FontSize="12" VerticalAlignment="Center" />
-      <SelectableTextBlock Classes="mono" Text="{Binding ResolvedUrl}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-      <Border Classes="tag warn" IsVisible="{Binding ActiveEnvironmentName, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <TextBlock Text="{Binding ActiveEnvironmentName}" />
+      <TextBlock Classes="secondary" Text="Sends to" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
+      <SelectableTextBlock Classes="mono" Text="{Binding Preview.ResolvedUrl}" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Border Classes="tag warn" IsVisible="{Binding Preview.ActiveEnvironmentName, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Text="{Binding Preview.ActiveEnvironmentName}" />
       </Border>
     </StackPanel>
 
@@ -96,11 +96,11 @@
         <StackPanel Margin="0,0,8,12">
 
           <!-- Params -->
-          <Border Classes="section" BorderThickness="0" IsVisible="{Binding IsParamsSectionVisible}">
-            <c:CollapsibleSection Header="Params" Summary="{Binding ParamsSummary}" IsExpanded="{Binding ParamsExpanded}">
-              <StackPanel Spacing="8" Margin="0,0,0,12">
+          <Border Classes="section" BorderThickness="0" IsVisible="{Binding Sections.IsParamsSectionVisible}">
+            <c:CollapsibleSection Header="Params" Summary="{Binding Sections.ParamsSummary}" IsExpanded="{Binding Sections.ParamsExpanded}">
+              <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,12" DataContext="{Binding UrlEditor}" x:DataType="vm:RequestUrlEditorViewModel">
                 <v:KeyValueTable DataContext="{Binding Params}" />
-                <StackPanel Spacing="8" IsVisible="{Binding HasPathVariables}" Margin="0,4,0,0">
+                <StackPanel Spacing="{StaticResource Spacing8}" IsVisible="{Binding HasPathVariables}" Margin="0,4,0,0">
                   <TextBlock Classes="section" Text="Path variables" />
                   <v:KeyValueTable DataContext="{Binding PathVariables}" />
                 </StackPanel>
@@ -109,54 +109,24 @@
           </Border>
 
           <!-- Body -->
-          <Border Classes="section" IsVisible="{Binding IsBodySectionVisible}">
-            <c:CollapsibleSection Header="Body" Summary="{Binding BodySummary}" IsExpanded="{Binding BodyExpanded}">
+          <Border Name="BodySection" Classes="section" IsVisible="{Binding Sections.IsBodySectionVisible}">
+            <c:CollapsibleSection Header="Body" Summary="{Binding Body.Summary}" IsExpanded="{Binding Sections.BodyExpanded}">
               <c:CollapsibleSection.HeaderActions>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <ComboBox ItemsSource="{x:Static vm:RequestTabViewModel.RawLanguages}" SelectedItem="{Binding SelectedRawLanguage}"
-                            IsVisible="{Binding IsBodyRaw}" MinWidth="100" MinHeight="26" Padding="8,2" FontSize="12" />
-                  <Button Classes="outline" Content="Format" FontSize="12" MinHeight="26" Padding="10,2" Command="{Binding BeautifyCommand}"
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}" DataContext="{Binding Body}" x:DataType="vm:RequestBodyViewModel">
+                  <ComboBox ItemsSource="{x:Static vm:RequestBodyViewModel.RawLanguages}" SelectedItem="{Binding SelectedRawLanguage}"
+                            IsVisible="{Binding IsBodyRaw}" MinWidth="100" MinHeight="26" Padding="8,2" FontSize="{StaticResource FontSizeSmall}" />
+                  <Button Classes="outline" Content="Format" FontSize="{StaticResource FontSizeSmall}" MinHeight="26" Padding="10,2" Command="{Binding BeautifyCommand}"
                           IsVisible="{Binding IsBodyRaw}" ToolTip.Tip="Beautify" />
                 </StackPanel>
               </c:CollapsibleSection.HeaderActions>
-              <Grid RowDefinitions="Auto,Auto" Margin="0,0,0,12">
-                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,0,0,8">
-                  <RadioButton GroupName="BodyMode" Content="none" IsChecked="{Binding IsBodyNone, Mode=OneWay}"
-                               Command="{Binding SetBodyModeCommand}" CommandParameter="{x:Static core:BodyMode.None}" />
-                  <RadioButton GroupName="BodyMode" Content="form-data" IsChecked="{Binding IsBodyFormData, Mode=OneWay}"
-                               Command="{Binding SetBodyModeCommand}" CommandParameter="{x:Static core:BodyMode.FormData}" />
-                  <RadioButton GroupName="BodyMode" Content="x-www-form-urlencoded" IsChecked="{Binding IsBodyUrlEncoded, Mode=OneWay}"
-                               Command="{Binding SetBodyModeCommand}" CommandParameter="{x:Static core:BodyMode.UrlEncoded}" />
-                  <RadioButton GroupName="BodyMode" Content="raw" IsChecked="{Binding IsBodyRaw, Mode=OneWay}"
-                               Command="{Binding SetBodyModeCommand}" CommandParameter="{x:Static core:BodyMode.Raw}" />
-                  <RadioButton GroupName="BodyMode" Content="binary" IsChecked="{Binding IsBodyBinary, Mode=OneWay}"
-                               Command="{Binding SetBodyModeCommand}" CommandParameter="{x:Static core:BodyMode.Binary}" />
-                </StackPanel>
-
-                <Panel Grid.Row="1">
-                  <StackPanel IsVisible="{Binding IsBodyNone}" Spacing="6" Margin="0,4">
-                    <TextBlock Classes="tertiary" Text="This request does not have a body." />
-                    <TextBlock Classes="tertiary" FontSize="12" IsVisible="{Binding HasUnsupportedBody}" TextWrapping="Wrap"
-                               Text="The imported body uses a mode Hermes doesn't support (e.g. GraphQL); it is kept for export." />
-                  </StackPanel>
-                  <v:KeyValueTable DataContext="{Binding FormData}" IsVisible="{Binding $parent[v:RequestTabView].((vm:RequestTabViewModel)DataContext).IsBodyFormData}" />
-                  <v:KeyValueTable DataContext="{Binding UrlEncoded}" IsVisible="{Binding $parent[v:RequestTabView].((vm:RequestTabViewModel)DataContext).IsBodyUrlEncoded}" />
-                  <Border Classes="table" IsVisible="{Binding IsBodyRaw}" Background="{DynamicResource BgCodeBrush}" Height="260">
-                    <c:CodeEditor Text="{Binding RawBody}" Language="{Binding RawEditorLanguage}" />
-                  </Border>
-                  <StackPanel IsVisible="{Binding IsBodyBinary}" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
-                    <Button Classes="outline" Content="Select File" Command="{Binding SelectBinaryFileCommand}" />
-                    <TextBlock Text="{Binding BinaryFileLabel}" VerticalAlignment="Center" Classes="secondary" />
-                  </StackPanel>
-                </Panel>
-              </Grid>
+              <v:RequestBodyView DataContext="{Binding Body}" />
             </c:CollapsibleSection>
           </Border>
 
           <!-- Headers: yours, then the ones Hermes adds, so nothing sent is invisible -->
-          <Border Classes="section">
-            <c:CollapsibleSection Header="Headers" Summary="{Binding HeadersEditor.Summary}" IsExpanded="{Binding HeadersExpanded}">
-              <StackPanel Spacing="8" Margin="0,0,0,12">
+          <Border Name="HeadersSection" Classes="section">
+            <c:CollapsibleSection Header="Headers" Summary="{Binding HeadersEditor.Summary}" IsExpanded="{Binding Sections.HeadersExpanded}">
+              <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,12">
                 <v:KeyValueTable DataContext="{Binding HeadersEditor.Headers}" />
                 <v:HeaderListView Heading="Inherited" Hint="untick to skip one for this request only"
                                   Rows="{Binding HeadersEditor.InheritedRows}" IsVisible="{Binding HeadersEditor.HasInheritedRows}" />
@@ -169,42 +139,29 @@
           <!-- Auth: one line with where it comes from; expand to change it -->
           <Border Classes="section">
             <c:CollapsibleSection Header="Auth" Summary="{Binding Auth.Summary}" SummaryForeground="{DynamicResource TextSecondaryBrush}"
-                                  IsExpanded="{Binding AuthExpanded}">
+                                  IsExpanded="{Binding Sections.AuthExpanded}">
               <v:AuthEditorView DataContext="{Binding Auth}" Margin="0,0,0,12" />
             </c:CollapsibleSection>
           </Border>
 
           <!-- Settings -->
-          <Border Classes="section" IsVisible="{Binding IsSettingsSectionVisible}">
-            <c:CollapsibleSection Header="Settings" IsExpanded="{Binding SettingsExpanded}"
-                                  Summary="{Binding HasSettingsOverrides, Converter={x:Static vm:UiConverters.OverridesSummary}}">
-              <StackPanel Spacing="18" Margin="0,4,0,12" MaxWidth="720" HorizontalAlignment="Left">
-                <c:SettingRow Title="Automatically follow redirects" Hint="Follow HTTP 3xx responses as redirects.">
-                  <ToggleSwitch IsChecked="{Binding FollowRedirects}" />
-                </c:SettingRow>
-                <c:SettingRow Title="Enable SSL certificate verification" Hint="Verify SSL certificates when sending a request.">
-                  <ToggleSwitch IsChecked="{Binding VerifySsl}" />
-                </c:SettingRow>
-                <c:SettingRow Title="Request timeout (ms)"
-                              Hint="Overrides the app-wide timeout for this request. Empty = use app setting, 0 = no timeout.">
-                  <TextBox Text="{Binding TimeoutText}" Width="120" PlaceholderText="Default" />
-                </c:SettingRow>
-                <Button Classes="ghost" HorizontalAlignment="Left" Content="Use app defaults" Command="{Binding UseDefaultSettingsCommand}"
-                        IsVisible="{Binding HasSettingsOverrides}" />
-              </StackPanel>
+          <Border Name="SettingsSection" Classes="section" IsVisible="{Binding Sections.IsSettingsSectionVisible}">
+            <c:CollapsibleSection Header="Settings" IsExpanded="{Binding Sections.SettingsExpanded}"
+                                  Summary="{Binding Settings.HasSettingsOverrides, Converter={x:Static vm:UiConverters.OverridesSummary}}">
+              <v:RequestSettingsView DataContext="{Binding Settings}" />
             </c:CollapsibleSection>
           </Border>
 
           <!-- Not used yet -->
-          <Border Classes="section" Padding="0,12,0,0" IsVisible="{Binding HasUnusedSections}">
-            <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <TextBlock Classes="tertiary" Text="Not used yet" FontSize="12" VerticalAlignment="Center" />
-              <Button Classes="chip" Content="+ Query params" Command="{Binding AddSectionCommand}" CommandParameter="params"
-                      IsVisible="{Binding !IsParamsSectionVisible}" />
-              <Button Classes="chip" Content="+ Body" Command="{Binding AddSectionCommand}" CommandParameter="body"
-                      IsVisible="{Binding !IsBodySectionVisible}" />
-              <Button Classes="chip" Content="+ Settings" Command="{Binding AddSectionCommand}" CommandParameter="settings"
-                      IsVisible="{Binding !IsSettingsSectionVisible}" />
+          <Border Classes="section" Padding="0,12,0,0" IsVisible="{Binding Sections.HasUnusedSections}">
+            <WrapPanel ItemSpacing="{StaticResource Spacing8}" LineSpacing="{StaticResource Spacing8}">
+              <TextBlock Classes="tertiary" Text="Not used yet" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
+              <Button Classes="chip" Content="+ Query params" Command="{Binding Sections.AddSectionCommand}" CommandParameter="params"
+                      IsVisible="{Binding !Sections.IsParamsSectionVisible}" />
+              <Button Classes="chip" Content="+ Body" Command="{Binding Sections.AddSectionCommand}" CommandParameter="body"
+                      IsVisible="{Binding !Sections.IsBodySectionVisible}" />
+              <Button Classes="chip" Content="+ Settings" Command="{Binding Sections.AddSectionCommand}" CommandParameter="settings"
+                      IsVisible="{Binding !Sections.IsSettingsSectionVisible}" />
             </WrapPanel>
           </Border>
         </StackPanel>
@@ -214,6 +171,9 @@
       <Border Grid.Row="1" Name="SplitterLine" Height="1" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}" IsHitTestVisible="False" />
 
       <v:ResponseView Grid.Row="2" Name="ResponsePane" DataContext="{Binding Response}" Margin="0,4,0,8" />
+      <!-- the response pane collapsed; ApplyLayout gives its row the bar's height (stacked) or its column the strip's width (side by side) -->
+      <v:CollapsedResponseBar Grid.Row="2" Name="ResponseBar" DataContext="{Binding Response}" />
+      <v:CollapsedResponseStrip Grid.Row="2" Name="ResponseStrip" DataContext="{Binding Response}" />
     </Grid>
   </Grid>
 </UserControl>

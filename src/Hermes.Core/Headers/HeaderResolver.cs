@@ -11,6 +11,8 @@ namespace Hermes.Core.Headers;
 /// </summary>
 public static class HeaderResolver
 {
+    private sealed record InheritedLevel(HeaderSource Source, List<KeyValueItem> Rows);
+
     private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
 
     /// <param name="folders">Ancestor folders, outermost first.</param>
@@ -22,11 +24,11 @@ public static class HeaderResolver
         CollectionModel? collection, string? authHeaderName = null)
     {
         // Inherited levels, outermost first.
-        var levels = new List<(HeaderSource Source, List<KeyValueItem> Rows)>();
+        var levels = new List<InheritedLevel>();
         if (collection is not null)
-            levels.Add((new HeaderSource(HeaderSourceKind.Collection, collection.Id, collection.Name), Ticked(collection.Headers)));
+            levels.Add(new InheritedLevel(new HeaderSource(HeaderSourceKind.Collection, collection.Id, collection.Name), Ticked(collection.Headers)));
         foreach (var folder in folders)
-            levels.Add((new HeaderSource(HeaderSourceKind.Folder, folder.Id, folder.Name), Ticked(folder.Headers)));
+            levels.Add(new InheritedLevel(new HeaderSource(HeaderSourceKind.Folder, folder.Id, folder.Name), Ticked(folder.Headers)));
 
         // namesOutside[i]: the names set by the levels outside level i.
         var namesOutside = new List<HashSet<string>>();

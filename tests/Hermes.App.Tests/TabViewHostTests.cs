@@ -120,7 +120,7 @@ public class TabViewHostTests
         UiTestHelpers.Pump();
         window.KeyTextInput("a");
         UiTestHelpers.Pump();
-        var firstUrl = first.Url;
+        var firstUrl = first.UrlEditor.Url;
         Assert.EndsWith("a", firstUrl);
 
         vm.NewRequestCommand.Execute(null);
@@ -128,19 +128,21 @@ public class TabViewHostTests
         window.KeyTextInput("b");
         UiTestHelpers.Pump();
 
-        Assert.Equal(firstUrl, first.Url);
+        Assert.Equal(firstUrl, first.UrlEditor.Url);
         Assert.DoesNotContain(RequestViews(host).Where(view => !view.IsEffectivelyVisible),
             view => view.GetVisualDescendants().OfType<InputElement>().Any(element => element.IsFocused));
         Close(window, vm);
     }
 
-    private static (MainWindow Window, MainWindowViewModel ViewModel, TabViewHost Host) ShowWindow(int poolSize)
+    private sealed record ShownWindow(MainWindow Window, MainWindowViewModel ViewModel, TabViewHost Host);
+
+    private static ShownWindow ShowWindow(int poolSize)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var host = window.FindControl<TabViewHost>("TabViews")!;
         host.MaxLiveViews = poolSize;
         UiTestHelpers.Pump();
-        return (window, vm, host);
+        return new ShownWindow(window, vm, host);
     }
 
     private static RequestTabView ActiveView(TabViewHost host) =>

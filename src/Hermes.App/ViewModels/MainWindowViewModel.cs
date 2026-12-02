@@ -6,22 +6,29 @@ using Hermes.App.Services;
 using Hermes.App.ViewModels.Sidebar;
 using Hermes.Core.Models;
 using Hermes.Core.Serialization;
+using Hermes.Core.Storage;
 using Hermes.Core.Variables;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
+public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, IDisposable
 {
     private readonly TabServices _services;
+    private readonly List<StorageError> _problemsBeforeWindowOpened = [];
+    private bool _windowOpened;
+    private bool _windowClosed;
     private bool _syncingEnvironment;
 
+    private sealed record HistoryDraft(RequestTabViewModel Tab, string OpenedContent);
+
     /// <summary>The last History draft opened and its content then; with tabs off an untouched one is replaced without asking.</summary>
-    private (RequestTabViewModel Tab, string OpenedContent)? _historyDraft;
+    private HistoryDraft? _historyDraft;
 
     public MainWindowViewModel(TabServices services)
     {
         _services = services;
         services.OpenContainerAsync = OpenContainerAsync;
+        services.OpenSettingsAsync = OpenSettings;
         Collections = new CollectionsPaneViewModel(services.Workspace, services.Dialogs, this);
         Environments = new EnvironmentsPaneViewModel(services.Workspace, services.Dialogs, this);
         History = new HistoryPaneViewModel(services.Workspace, services.Dialogs, this);
@@ -63,7 +70,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
             OnPropertyChanged(nameof(SecretsWarning));
         });
         Workspace.CollectionsListChanged += NotifyWorkspaceChanged;
-        Workspace.StorageProblem += message => Dispatcher.UIThread.Post(() => _ = Dialogs.ShowMessageAsync("Storage problem", message));
+        Workspace.StorageProblem += ReportStorageProblem;
+        _services.Settings.StorageProblem += ReportStorageProblem;
         RefreshEnvironmentOptions();
         CommandPalette = new CommandPaletteViewModel(PaletteItems);
 
@@ -71,6 +79,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
     }
 
     public CommandPaletteViewModel CommandPalette { get; }
+
+    /// <summary>
+    /// Shows a storage problem, from any thread. Before the window is open it is kept and shown when it opens; once the
+    /// window has closed there is no one left to read it, so it is dropped.
+    /// </summary>
+    public void ReportStorageProblem(StorageError error) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_windowClosed)
+            return;
+        if (_windowOpened)
+            _ = Dialogs.ShowStorageErrorsAsync("Storage problem", [error]);
+        else
+            _problemsBeforeWindowOpened.Add(error);
+    });
+
+    /// <summary>The main window is open: shows what was reported before.</summary>
+    public void OnWindowOpened()
+    {
+        _windowOpened = true;
+        if (_problemsBeforeWindowOpened.Count == 0)
+            return;
+        var problems = _problemsBeforeWindowOpened.ToList();
+        _problemsBeforeWindowOpened.Clear();
+        _ = Dialogs.ShowStorageErrorsAsync("Storage problem", problems);
+    }
+
+    /// <summary>The main window has closed: later problems are no longer shown.</summary>
+    public void OnWindowClosed() => _windowClosed = true;
 
     [RelayCommand]
     private void OpenCommandPalette() => CommandPalette.Open();
@@ -86,10 +122,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
         foreach (var option in EnvironmentOptions)
             yield return new PaletteItem($"Use environment: {option.Name}", null, null, null, () => SelectedEnvironment = option);
         yield return new PaletteItem("Toggle sidebar", null, null, "Ctrl \\", () => IsSidebarVisible = !IsSidebarVisible);
+        yield return new PaletteItem("Collapse / expand response", null, null, "Ctrl J", () => ToggleActiveResponseCommand.Execute(null));
         yield return new PaletteItem("Show collections", null, null, null, () => ShowPane(SidebarPane.Collections));
         yield return new PaletteItem("Show environments", null, null, null, () => ShowPane(SidebarPane.Environments));
         yield return new PaletteItem("Show history", null, null, null, () => ShowPane(SidebarPane.History));
-        yield return new PaletteItem("Toggle light / dark theme", null, null, null, () => _services.Settings.ToggleTheme());
+        yield return new PaletteItem("Toggle light / dark theme", null, null, null, () => ToggleThemeCommand.Execute(null));
         yield return new PaletteItem("Manage cookies", null, null, null, () => _ = OpenCookies());
         yield return new PaletteItem("Settings", null, null, "Ctrl ,", () => _ = OpenSettings());
         yield return new PaletteItem("Open manual", null, null, "F1", () => OpenManualCommand.Execute(null));
@@ -133,8 +170,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
     /// <summary>True when there's no usable keychain, so secrets are written to the data files as plain text.</summary>
     public bool AreSecretsUnprotected => !Workspace.Secrets.IsProtected;
 
-    public string SecretsWarning =>
-        $"Secret values are saved as plain text in the data folder. {Workspace.Secrets.UnprotectedReason}";
+    /// <summary>The short tooltip of the "Secrets aren't protected" banner.</summary>
+    public string SecretsWarning => $"Secret values are stored as plain text in {DataDirectory}. Click for details.";
+
+    [RelayCommand]
+    private async Task ShowSecretsProblem()
+    {
+        if (Workspace.Secrets.UnprotectedProblem is not { } problem)
+            return;
+        var facts = $"Secret values are stored as plain text in {DataDirectory}.";
+        await Dialogs.ShowStorageErrorsAsync("Secrets aren't protected", [problem with { Summary = $"{facts} {problem.Summary}" }]);
+    }
 
     public string AppVersion { get; } = "Hermes " + (typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(2) ?? "");
 
@@ -257,7 +303,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
     {
         RequestTabViewModel? draft = null;
         if (await OpenNewTabAsync(() => draft = DraftTab(model)) && draft is not null)
-            _historyDraft = (draft, ContentOf(draft));
+            _historyDraft = new HistoryDraft(draft, ContentOf(draft));
     }
 
     /// <summary>A tab for an unsaved request, compared against a blank one so it shows as modified.</summary>
@@ -326,6 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
             return true;
         }
         Tabs[index] = tab;
+        current.Dispose();
         ActiveTab = tab;
         return true;
     }
@@ -368,6 +415,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
         {
             var tab = CreatePreview();
             Tabs[Tabs.IndexOf(previous)] = tab;
+            previous.Dispose();
             ActiveTab = tab;
         }
         else
@@ -494,6 +542,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
         return true;
     }
 
+    /// <summary>Cancels what the open tabs still have running; called when the app exits.</summary>
+    public void Dispose()
+    {
+        foreach (var tab in Tabs)
+            tab.Dispose();
+    }
+
     /// <summary>Removes a tab without prompting (e.g. its entity was deleted).</summary>
     public void RemoveTab(TabViewModelBase tab)
     {
@@ -501,6 +556,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
         if (index < 0)
             return;
         Tabs.RemoveAt(index);
+        tab.Dispose();
         if (ActiveTab == tab)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
         OnPropertyChanged(nameof(HasTabs));
@@ -556,10 +612,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
 
     /// <summary>Sends the active request, or cancels it while it's in flight.</summary>
     [RelayCommand]
-    private void SendActive() => (ActiveTab as RequestTabViewModel)?.SendOrCancel();
+    private void SendActive() => (ActiveTab as RequestTabViewModel)?.Sending.SendOrCancel();
 
+    /// <summary>Collapses or expands the active request's response pane, in either layout.</summary>
     [RelayCommand]
-    private void ToggleTheme() => _services.Settings.ToggleTheme();
+    private void ToggleActiveResponse()
+    {
+        if (ActiveTab is RequestTabViewModel tab)
+            tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
+    }
+
+    // Concurrent runs allowed: the theme applies at once, and the button stays enabled while the setting is written.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ToggleTheme() => _services.Settings.ToggleThemeAsync();
 
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarVisible = !IsSidebarVisible;
@@ -580,10 +645,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
     /// <summary>Adds imported collections/environments to the workspace and opens imported cURL requests.</summary>
     public async Task ApplyImportAsync(Core.Import.ImportResult result)
     {
+        // Ones that can't be written are left out of the workspace and listed with the import's own errors.
+        var errors = result.Errors.ToList();
         foreach (var collection in result.Collections)
-            Workspace.AddCollection(collection);
+            if (await Workspace.TryAddCollectionAsync(collection) is { } error)
+                errors.Add(error);
         foreach (var environment in result.Environments)
-            Workspace.AddEnvironment(environment);
+            if (await Workspace.TryAddEnvironmentAsync(environment) is { } error)
+                errors.Add(error);
         foreach (var request in result.Requests)
         {
             // With tabs off each draft replaces the last; cancelling a save prompt stops opening the rest.
@@ -607,8 +676,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
             IsSidebarVisible = true;
         }
 
-        if (result.Errors.Count > 0)
-            await Dialogs.ShowMessageAsync("Some items couldn't be imported", string.Join("\n", result.Errors));
+        if (errors.Count > 0)
+            await Dialogs.ShowStorageErrorsAsync("Some items couldn't be imported", errors);
     }
 
     [RelayCommand]
@@ -633,24 +702,39 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
 
     [ObservableProperty] public partial double SidebarWidth { get; set; } = 300;
 
-    /// <summary>Persists open tabs (including unsaved drafts), the active environment and layout.</summary>
-    public void SaveSession()
+    /// <summary>
+    /// Persists open tabs (including unsaved drafts), the active environment and layout. Only the snapshot is taken
+    /// here; the file is written off the UI thread.
+    /// </summary>
+    public Task SaveSessionAsync() => Workspace.SaveSessionAsync(CurrentSession());
+
+    /// <summary>Saves the session on the timer's tick.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SaveSession() => SaveSessionAsync();
+
+    /// <summary>
+    /// Saves the session as the app quits. Returns the error only when the write failed while a tab has unsaved edits
+    /// kept as a draft in the session, so quitting would lose them; null otherwise.
+    /// It waits for the write, and so for every write queued before it: the window is closing, also on an OS shutdown
+    /// that won't wait for a second close, and the session has to be on disk before the process ends. The write never
+    /// needs the UI thread, so waiting can't deadlock.
+    /// </summary>
+    public StorageError? SaveSessionBeforeQuit() =>
+        Workspace.TrySaveSessionAsync(CurrentSession()).GetAwaiter().GetResult() is { } error
+        && Tabs.Any(t => t.IsDirty && t.KeepsDraftInSession)
+            ? error
+            : null;
+
+    /// <summary>Asks whether to quit although unsaved drafts can't be kept. True to quit anyway.</summary>
+    public Task<bool> ConfirmQuitLosingDraftsAsync(StorageError error) => Dialogs.ConfirmQuitLosingDraftsAsync(error);
+
+    private SessionState CurrentSession() => new()
     {
-        try
-        {
-            Workspace.SaveSession(new SessionState
-            {
-                Tabs = Tabs.Select(t => t.ToSession()).ToList(),
-                ActiveTabIndex = ActiveTab is null ? 0 : Tabs.IndexOf(ActiveTab),
-                ActiveEnvironmentId = Workspace.ActiveEnvironment?.Id,
-                SidebarWidth = SidebarWidth,
-            });
-        }
-        catch (IOException)
-        {
-            // Losing the session is not worth crashing over.
-        }
-    }
+        Tabs = Tabs.Select(t => t.ToSession()).ToList(),
+        ActiveTabIndex = ActiveTab is null ? 0 : Tabs.IndexOf(ActiveTab),
+        ActiveEnvironmentId = Workspace.ActiveEnvironment?.Id,
+        SidebarWidth = SidebarWidth,
+    };
 
     private void RestoreSession()
     {
@@ -668,6 +752,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
             if (tab is not null)
             {
                 tab.IsPinned = saved.IsPinned;
+                (tab as RequestTabViewModel)?.RestoreSession(saved);
                 restored.Add(tab);
                 if (index <= session.ActiveTabIndex || active is null)
                     active = tab;
@@ -676,8 +761,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
 
         // With tabs turned off only the active tab comes back. Through the UI a Tabs-off session holds just that one
         // tab: turning tabs off closes the others first, asking to save any unsaved ones.
-        foreach (var tab in restored.Where(t => ShowTabs || t == active))
-            Tabs.Add(tab);
+        foreach (var tab in restored)
+        {
+            if (ShowTabs || tab == active)
+                Tabs.Add(tab);
+            else
+                tab.Dispose();
+        }
 
         if (active is null)
             InsertTab(new RequestTabViewModel(_services, HttpRequestModel.CreateNew()));
@@ -700,7 +790,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
                         : new RequestTabViewModel(_services, ModelCloner.Clone(persisted));
                 }
                 return saved.RequestDraft is { } orphan
-                    ? new RequestTabViewModel(_services, orphan, ModelCloner.Serialize(HttpRequestModel.CreateNew()))
+                    ? new RequestTabViewModel(_services, orphan, BlankSnapshotFor(orphan))
                     : null;
 
             case SessionTabKind.Collection:
@@ -718,7 +808,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost
         }
     }
 
+    /// <summary>
+    /// The snapshot of a blank request that has <paramref name="draft"/>'s Id, so an untouched blank tab comes back
+    /// clean while an edited one stays modified. A blank request with a fresh Id would never match its draft.
+    /// </summary>
+    private string BlankSnapshotFor(HttpRequestModel draft)
+    {
+        var blank = HttpRequestModel.CreateNew();
+        blank.Id = draft.Id;
+        return SnapshotOf(blank);
+    }
+
     /// <summary>The snapshot a clean tab would have for <paramref name="model"/> (normalised through the view model).</summary>
-    private string SnapshotOf(HttpRequestModel model) =>
-        ModelCloner.Serialize(new RequestTabViewModel(_services, ModelCloner.Clone(model)).BuildModel());
+    private string SnapshotOf(HttpRequestModel model)
+    {
+        using var throwaway = new RequestTabViewModel(_services, ModelCloner.Clone(model));
+        return ModelCloner.Serialize(throwaway.BuildModel());
+    }
 }

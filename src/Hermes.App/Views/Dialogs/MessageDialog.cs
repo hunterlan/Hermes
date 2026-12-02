@@ -8,13 +8,13 @@ namespace Hermes.App.Views.Dialogs;
 /// <summary>Simple modal with a message and buttons; returns the id of the clicked button.</summary>
 public sealed class MessageDialog : Window
 {
-    public MessageDialog() : this("", "", [("OK", "ok", "accent")]) { }
+    public MessageDialog() : this("", "", [new DialogButton("OK", "ok", "accent")]) { }
 
-    /// <param name="buttons">(label, result id, style class)</param>
-    public MessageDialog(string title, string message, IEnumerable<(string Label, string Id, string Class)> buttons)
+    /// <param name="buttons">The buttons, in order; each one's <see cref="DialogButton.Id"/> is the result when it is clicked.</param>
+    public MessageDialog(string title, string message, IEnumerable<DialogButton> buttons)
     {
         Title = title;
-        Width = 440;
+        Width = (double)this.FindResource("WidthMessageDialog")!;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -24,8 +24,8 @@ public sealed class MessageDialog : Window
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
         };
+        buttonPanel.Bind(StackPanel.SpacingProperty, this.GetResourceObservable("Spacing8"));
         foreach (var (label, id, cls) in buttons)
         {
             var button = new Button { Content = label };
@@ -35,17 +35,21 @@ public sealed class MessageDialog : Window
             buttonPanel.Children.Add(button);
         }
 
-        Content = new StackPanel
+        var titleText = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold };
+        titleText.Bind(TextBlock.FontSizeProperty, this.GetResourceObservable("FontSizeTitle"));
+
+        var layout = new StackPanel
         {
-            Margin = new Thickness(20),
-            Spacing = 14,
+            Margin = (Thickness)this.FindResource("DialogPadding")!,
             Children =
             {
-                new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold },
+                titleText,
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 buttonPanel,
             },
         };
+        layout.Bind(StackPanel.SpacingProperty, this.GetResourceObservable("Spacing14"));
+        Content = layout;
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Escape)

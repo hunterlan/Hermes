@@ -88,7 +88,7 @@ public class StorageTests : IDisposable
         var loaded = repo.LoadResponses(id);
 
         Assert.Equal(201, Assert.Single(loaded.Items).Response.StatusCode);
-        Assert.Contains(corrupt, Assert.Single(loaded.Errors));
+        Assert.Equal(corrupt, Assert.Single(loaded.Errors).Location);
         Assert.Equal("{ cut short", File.ReadAllText(corrupt));
     }
 
@@ -234,6 +234,39 @@ public class StorageTests : IDisposable
         var repo = new WorkspaceRepository(_dir);
         Assert.Empty(repo.LoadCollections());
         Assert.Single(repo.LoadErrors);
+    }
+
+    [Fact]
+    public void A_session_from_before_the_response_pane_could_collapse_loads_expanded_at_half()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(repo.SessionFile, """
+            { "tabs": [ { "kind": "Request", "entityId": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "isPinned": true } ] }
+            """);
+
+        var tab = Assert.Single(repo.LoadSession().Tabs);
+
+        Assert.True(tab.IsPinned);
+        Assert.False(tab.IsResponseCollapsed);
+        Assert.Equal(SessionTab.DefaultResponseSplitRatio, tab.ResponseSplitRatio);
+        Assert.Equal(0.5, tab.SideBySideResponseSplitRatio);
+    }
+
+    [Fact]
+    public void A_request_tab_keeps_its_collapsed_response_and_split_in_the_session()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        repo.SaveSession(new SessionState
+        {
+            Tabs = [new SessionTab { Kind = SessionTabKind.Request, IsResponseCollapsed = true, ResponseSplitRatio = 0.3, SideBySideResponseSplitRatio = 0.65 }],
+        });
+
+        var tab = Assert.Single(new WorkspaceRepository(_dir).LoadSession().Tabs);
+
+        Assert.True(tab.IsResponseCollapsed);
+        Assert.Equal(0.3, tab.ResponseSplitRatio);
+        Assert.Equal(0.65, tab.SideBySideResponseSplitRatio);
     }
 
     [Fact]

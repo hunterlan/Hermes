@@ -42,10 +42,26 @@ public class EditorTests
     }
 
     [AvaloniaFact]
+    public void Typing_hands_over_the_documents_text_without_building_it_again()
+    {
+        var editor = new CodeEditor { Text = "{}" };
+        var window = new Window { Content = editor, Width = 400, Height = 300 };
+        window.Show();
+        var inner = Assert.IsType<TextEditor>(editor.Content);
+
+        inner.Document.Insert(1, "\"a\": 1");
+
+        // The document builds its text once per change and keeps it; the bound value is that same string.
+        Assert.Equal("{\"a\": 1}", editor.Text);
+        Assert.Same(inner.Document.Text, editor.Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Preview_text_is_only_filled_in_preview_mode()
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",
@@ -71,7 +87,7 @@ public class EditorTests
     public void Text_preview_uses_a_wrapping_read_only_editor()
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",
@@ -101,7 +117,7 @@ public class EditorTests
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
         // A 1x1 PNG.
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==");
-        response.SetResponse(new ResponseModel
+        response.ShowNow(new ResponseModel
         {
             StatusCode = 200,
             ReasonPhrase = "OK",

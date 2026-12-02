@@ -21,7 +21,9 @@ public sealed class LocalHttpServer : IDisposable
 
     public string Url { get; }
 
-    private static (HttpListener Listener, string Url) Listen()
+    private sealed record BoundListener(HttpListener Listener, string Url);
+
+    private static BoundListener Listen()
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -31,7 +33,7 @@ public sealed class LocalHttpServer : IDisposable
             try
             {
                 listener.Start();
-                return (listener, url);
+                return new BoundListener(listener, url);
             }
             catch (HttpListenerException) when (attempt < MaxAttempts)
             {

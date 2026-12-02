@@ -22,17 +22,17 @@ public class CancellationTests
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
-        tab.Url = server.Url;
+        tab.UrlEditor.Url = server.Url;
 
-        tab.SendButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => tab.IsSending);
+        tab.Sending.SendButtonCommand.Execute(null);
+        await UiTestHelpers.WaitUntil(() => tab.Sending.IsSending);
 
-        Assert.Same(tab.CancelSendCommand, tab.SendButtonCommand);
-        Assert.True(tab.SendButtonCommand.CanExecute(null));
-        tab.SendButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => !tab.IsSending);
+        Assert.Same(tab.Sending.CancelSendCommand, tab.Sending.SendButtonCommand);
+        Assert.True(tab.Sending.SendButtonCommand.CanExecute(null));
+        tab.Sending.SendButtonCommand.Execute(null);
+        await UiTestHelpers.WaitUntil(() => !tab.Sending.IsSending);
 
-        Assert.Same(tab.SendCommand, tab.SendButtonCommand);
+        Assert.Same(tab.Sending.SendCommand, tab.Sending.SendButtonCommand);
         Assert.False(tab.Response.HasResponse);
         window.Close();
     }
@@ -43,13 +43,13 @@ public class CancellationTests
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
-        tab.Url = server.Url;
+        tab.UrlEditor.Url = server.Url;
 
         vm.SendActiveCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => tab.IsSending);
+        await UiTestHelpers.WaitUntil(() => tab.Sending.IsSending);
         Assert.True(vm.SendActiveCommand.CanExecute(null));
         vm.SendActiveCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => !tab.IsSending);
+        await UiTestHelpers.WaitUntil(() => !tab.Sending.IsSending);
         window.Close();
     }
 
@@ -58,7 +58,7 @@ public class CancellationTests
     {
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         using var oauth = new OAuth2Service();
-        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, allowInherit: false);
+        var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         auth.Load(new AuthConfig { Type = AuthType.OAuth2, OAuth2 = { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = server.Url, ClientId = "c" } });
 
         auth.TokenButtonCommand.Execute(null);

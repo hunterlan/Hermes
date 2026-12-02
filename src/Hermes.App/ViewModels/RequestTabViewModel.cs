@@ -1,83 +1,68 @@
-using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.App.Services;
 using Hermes.App.Views.Dialogs;
 using Hermes.Core.Auth;
-using Hermes.Core.CodeGen;
-using Hermes.Core.Formatting;
-using Hermes.Core.Headers;
-using Hermes.Core.Http;
-using Hermes.Core.Import;
 using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Hermes.Core.Requests;
-using Hermes.Core.Secrets;
 using Hermes.Core.Serialization;
+using Hermes.Core.Storage;
 using Hermes.Core.Variables;
-using Hermes.Core.Web;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable
+public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, IRequestSource, IAuthEditorContext
 {
-    private string _savedSnapshot = "";
-    private bool _loading;
-    private bool _syncingUrl;
-    private CancellationTokenSource? _sendCts;
+    private readonly RequestChangeTracker _changes = new();
+    private readonly EditDebouncer _editsSettling = new();
+
+    // Started the first time the tab is shown; null until then.
+    private Task? _savedResponsesLoad;
+    private bool _isDisposed;
 
     // Preserved, not editable in the UI.
     private string? _description;
     private string? _eventsJson;
-    private string? _unsupportedBodyJson;
 
     public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-
-    public static IReadOnlyList<Option<BodyMode>> BodyModes { get; } =
-    [
-        new("none", BodyMode.None),
-        new("form-data", BodyMode.FormData),
-        new("x-www-form-urlencoded", BodyMode.UrlEncoded),
-        new("raw", BodyMode.Raw),
-        new("binary", BodyMode.Binary),
-    ];
-
-    public static IReadOnlyList<Option<RawLanguage>> RawLanguages { get; } =
-    [
-        new("Text", RawLanguage.Text),
-        new("JavaScript", RawLanguage.JavaScript),
-        new("JSON", RawLanguage.Json),
-        new("HTML", RawLanguage.Html),
-        new("XML", RawLanguage.Xml),
-    ];
 
     public RequestTabViewModel(TabServices services, HttpRequestModel model, string? savedSnapshot = null) : base(services)
     {
         RequestId = model.Id;
-        Params.Changed += OnParamsChanged;
-        PathVariables.Changed += OnAnyChanged;
+        UrlEditor = new RequestUrlEditorViewModel();
+        UrlEditor.Changed += AfterEdit;
+        UrlEditor.CurlPasted += OnCurlPasted;
         HeadersEditor = new RequestHeadersViewModel(BuildModel, CreateContext,
             id => Services.OpenContainerAsync?.Invoke(id) ?? Task.CompletedTask, services.Dialogs.CopyTextAsync);
-        HeadersEditor.Headers.Changed += OnAnyChanged;
+        HeadersEditor.Headers.Changed += AfterEdit;
+        // A skipped inherited header updates the header rows in place, keeping focus, so only the dirty check runs.
         HeadersEditor.Changed += UpdateDirty;
-        FormData.Changed += OnAnyChanged;
-        UrlEncoded.Changed += OnAnyChanged;
-        FormData.PickFile = () => services.Dialogs.PickFileAsync("Select file");
+        Preview = new RequestPreviewViewModel(this, services, UrlEditor, HeadersEditor);
+        Body = new RequestBodyViewModel(services.Dialogs);
+        Body.Changed += AfterEdit;
+        Settings = new RequestSettingsViewModel(services.Settings);
+        Settings.Changed += AfterEdit;
+        Sections = new ComposerSectionsViewModel(UrlEditor, Body, Settings);
 
-        Auth = services.CreateAuthEditor(allowInherit: true);
-        Auth.Changed += OnAnyChanged;
-        Auth.ScopeProvider = () => CreateContext().BuildScope();
-        Auth.VerifySslProvider = () => VerifySsl;
-        Auth.InheritedAuthProvider = () => CreateContext().ResolveAuth(AuthConfig.Inherit());
-        Auth.ChainProvider = () => (AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
+        Auth = services.CreateAuthEditor(allowInherit: true, this);
+        Auth.Changed += AfterEdit;
 
+        // Saved responses are read once the tab is shown (LoadSavedResponsesAsync), not here: a tab made only for its
+        // snapshot, or restored behind another, never touches the disk.
         Response = new ResponseViewModel(services.Dialogs, services.Settings);
-        Response.SetSaved(services.Workspace.LoadResponses(model.Id), show: true);
+        Sending = new RequestSendViewModel(this, services, Response);
 
+        FailureActions = new RequestFailureActionRouter(UrlEditor, Body, Settings, Sections, Auth, services.Dialogs,
+            Sending.SendCommand, OpenAppSettingsCommand);
+        Auth.FailureActionRequested += FailureActions.OnFailureActionRequested;
+        Response.FailureActionRequested += FailureActions.OnFailureActionRequested;
+
+        _editsSettling.Settled += OnEditsSettled;
         Load(model);
-        _savedSnapshot = savedSnapshot ?? CurrentSnapshot();
+        _changes.MarkSaved(savedSnapshot ?? CurrentSnapshot());
         UpdateDirty();
-        RefreshVariables();
-        RefreshBreadcrumb();
+        Preview.RefreshLocation();
     }
 
     public Guid RequestId { get; private set; }
@@ -87,128 +72,41 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable
 
     public bool IsPersisted => Services.Workspace.Find(RequestId) is not null;
 
-    public KeyValueListViewModel Params { get; } = new();
-    public KeyValueListViewModel PathVariables { get; } = new(keysReadOnly: true);
+    public RequestUrlEditorViewModel UrlEditor { get; }
     public RequestHeadersViewModel HeadersEditor { get; }
-    public KeyValueListViewModel FormData { get; } = new(allowFiles: true);
-    public KeyValueListViewModel UrlEncoded { get; } = new();
+    public RequestPreviewViewModel Preview { get; }
+    public RequestBodyViewModel Body { get; }
+    public RequestSettingsViewModel Settings { get; }
+    public ComposerSectionsViewModel Sections { get; }
     public AuthEditorViewModel Auth { get; }
     public ResponseViewModel Response { get; }
+    public RequestSendViewModel Sending { get; }
+    public RequestFailureActionRouter FailureActions { get; }
 
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string SelectedMethod { get; set; } = "GET";
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUrlSubstitutions))]
-    public partial string Url { get; set; } = "";
-    [ObservableProperty] public partial Option<BodyMode> SelectedBodyMode { get; set; } = BodyModes[0];
-    [ObservableProperty] public partial Option<RawLanguage> SelectedRawLanguage { get; set; } = RawLanguages[2];
-    [ObservableProperty] public partial string RawBody { get; set; } = "";
-    [ObservableProperty] public partial string? BinaryFilePath { get; set; }
-    /// <summary>The request's own setting; null follows the app setting.</summary>
-    [ObservableProperty] public partial bool? FollowRedirectsOverride { get; set; }
-    [ObservableProperty] public partial bool? VerifySslOverride { get; set; }
-    [ObservableProperty] public partial string TimeoutText { get; set; } = "";
-
-    [ObservableProperty] public partial bool IsSending { get; set; }
-    [ObservableProperty] public partial VariableScope Variables { get; set; } = VariableScope.Empty;
-    [ObservableProperty] public partial string Breadcrumb { get; set; } = "";
     [ObservableProperty] public partial bool IsRenaming { get; set; }
-
-    /// <summary>The URL after variable resolution, shown under the URL bar as "Sends to".</summary>
-    [ObservableProperty] public partial string ResolvedUrl { get; set; } = "";
-
-    // ---- composer sections: only what the request uses is on screen; the rest waits as "Not used yet" chips ----
-
-    [ObservableProperty] public partial bool ParamsAdded { get; set; }
-    [ObservableProperty] public partial bool BodyAdded { get; set; }
-    [ObservableProperty] public partial bool SettingsAdded { get; set; }
-    [ObservableProperty] public partial bool ParamsExpanded { get; set; } = true;
-    [ObservableProperty] public partial bool HeadersExpanded { get; set; } = true;
-    [ObservableProperty] public partial bool AuthExpanded { get; set; }
-    [ObservableProperty] public partial bool BodyExpanded { get; set; } = true;
-    [ObservableProperty] public partial bool SettingsExpanded { get; set; } = true;
-
-    public bool IsParamsSectionVisible => ParamsAdded || Params.ActiveCount > 0 || HasPathVariables;
-    public bool IsBodySectionVisible => BodyAdded || HasBody || HasUnsupportedBody || SelectedMethod is "POST" or "PUT" or "PATCH";
-    /// <summary>The effective setting, shown by the toggle; turning the toggle makes it an override.</summary>
-    public bool FollowRedirects
-    {
-        get => FollowRedirectsOverride ?? Services.Settings.Current.FollowRedirects;
-        set => FollowRedirectsOverride = value;
-    }
-
-    public bool VerifySsl
-    {
-        get => VerifySslOverride ?? Services.Settings.Current.VerifySsl;
-        set => VerifySslOverride = value;
-    }
-
-    public bool HasSettingsOverrides => FollowRedirectsOverride is not null || VerifySslOverride is not null || TimeoutMs is not null;
-
-    private int? TimeoutMs => int.TryParse(TimeoutText, out var t) && t >= 0 ? t : null;
-    public bool IsSettingsSectionVisible => SettingsAdded || HasSettingsOverrides;
-    public bool HasUnusedSections => !IsParamsSectionVisible || !IsBodySectionVisible || !IsSettingsSectionVisible;
-
-    public string? ActiveEnvironmentName => Services.Workspace.ActiveEnvironment?.Name;
-
-    public string ParamsSummary => Params.ActiveCount is var n and > 0 ? $"{n} active" : "";
-    public string BodySummary => SelectedBodyMode.Value == BodyMode.Raw ? SelectedRawLanguage.Label : SelectedBodyMode.Label;
-    /// <summary>Whether the URL has <c>{{variables}}</c> (including dynamic ones) or <c>:path</c> variables, i.e. whether "Sends to" adds information.</summary>
-    public bool HasUrlSubstitutions =>
-        VariableResolver.FindVariables(Url).Any() || UrlUtilities.ParsePathVariables(Url).Count > 0;
-    public bool HasPathVariables => PathVariables.Rows.Count > 0;
-    public bool HasBody => SelectedBodyMode.Value != BodyMode.None;
-    public bool IsBodyNone => SelectedBodyMode.Value == BodyMode.None;
-    public bool IsBodyFormData => SelectedBodyMode.Value == BodyMode.FormData;
-    public bool IsBodyUrlEncoded => SelectedBodyMode.Value == BodyMode.UrlEncoded;
-    public bool IsBodyRaw => SelectedBodyMode.Value == BodyMode.Raw;
-    public bool IsBodyBinary => SelectedBodyMode.Value == BodyMode.Binary;
-    public bool HasUnsupportedBody => _unsupportedBodyJson is not null && IsBodyNone;
-    public string RawEditorLanguage => SelectedRawLanguage.Value switch
-    {
-        RawLanguage.Json => "json",
-        RawLanguage.Xml => "xml",
-        RawLanguage.Html => "html",
-        RawLanguage.JavaScript => "javascript",
-        _ => "text",
-    };
-    public string SendButtonText => IsSending ? "Cancel" : "Send";
-    public string BinaryFileLabel => string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath);
 
     // ---- load / build ----
 
     private void Load(HttpRequestModel model)
     {
-        _loading = true;
-        _syncingUrl = true;
-        RequestId = model.Id;
-        Name = model.Name;
-        Title = model.Name;
-        SelectedMethod = model.Method;
-        Url = model.Url;
-        Params.Load(model.QueryParams.Count > 0 ? model.QueryParams : UrlUtilities.ParseQuery(UrlUtilities.Split(model.Url).Query));
-        PathVariables.Load(MergePathVariables(model.Url, model.PathVariables));
-        HeadersEditor.Load(model.Headers, model.SkippedInheritedHeaders);
-        SelectedBodyMode = BodyModes.First(m => m.Value == model.Body.Mode);
-        SelectedRawLanguage = RawLanguages.First(l => l.Value == model.Body.RawLanguage);
-        RawBody = model.Body.Raw;
-        FormData.Load(model.Body.FormData);
-        UrlEncoded.Load(model.Body.UrlEncoded);
-        BinaryFilePath = model.Body.BinaryFilePath;
-        Auth.Load(model.Auth);
-        FollowRedirectsOverride = model.Settings.FollowRedirects;
-        VerifySslOverride = model.Settings.VerifySsl;
-        TimeoutText = model.Settings.TimeoutMs?.ToString() ?? "";
-        _description = model.Description;
-        _eventsJson = model.EventsJson;
-        _unsupportedBodyJson = model.Body.UnsupportedJson;
-        _syncingUrl = false;
-        _loading = false;
-        OnPropertyChanged(nameof(HasPathVariables));
-        OnPropertyChanged(nameof(HasUnsupportedBody));
+        using (_changes.Loading())
+        {
+            RequestId = model.Id;
+            Name = model.Name;
+            Title = model.Name;
+            SelectedMethod = model.Method;
+            UrlEditor.Load(model.Url, model.QueryParams, model.PathVariables);
+            HeadersEditor.Load(model.Headers, model.SkippedInheritedHeaders);
+            Body.Load(model.Body);
+            Auth.Load(model.Auth);
+            Settings.Load(model.Settings);
+            _description = model.Description;
+            _eventsJson = model.EventsJson;
+        }
         OnPropertyChanged(nameof(Method));
-        RefreshPreview();
-        NotifySections();
+        Preview.Refresh();
     }
 
     public HttpRequestModel BuildModel()
@@ -220,407 +118,172 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable
             Description = _description,
             EventsJson = _eventsJson,
             Method = string.IsNullOrWhiteSpace(SelectedMethod) ? "GET" : SelectedMethod.Trim().ToUpperInvariant(),
-            Url = Url,
-            QueryParams = Params.ToModels(),
-            PathVariables = PathVariables.ToModels(),
+            Url = UrlEditor.Url,
+            QueryParams = UrlEditor.Params.ToModels(),
+            PathVariables = UrlEditor.PathVariables.ToModels(),
             Headers = HeadersEditor.Headers.ToModels(),
             SkippedInheritedHeaders = [.. HeadersEditor.SkippedInheritedHeaders],
-            Body = new RequestBody
-            {
-                Mode = SelectedBodyMode.Value,
-                Raw = RawBody,
-                RawLanguage = SelectedRawLanguage.Value,
-                FormData = FormData.ToModels(),
-                UrlEncoded = UrlEncoded.ToModels(),
-                BinaryFilePath = BinaryFilePath,
-                UnsupportedJson = _unsupportedBodyJson,
-            },
+            Body = Body.ToModel(),
             Auth = Auth.ToModel(),
-            Settings = new RequestSettings
-            {
-                FollowRedirects = FollowRedirectsOverride,
-                VerifySsl = VerifySslOverride,
-                TimeoutMs = TimeoutMs,
-            },
+            Settings = Settings.ToModel(),
         };
     }
 
     private string CurrentSnapshot() => ModelCloner.Serialize(BuildModel());
 
-    private void UpdateDirty()
-    {
-        if (!_loading)
-            IsDirty = CurrentSnapshot() != _savedSnapshot;
-    }
+    public RequestContext CreateContext() => Services.Workspace.CreateContext(RequestId);
 
-    private RequestContext CreateContext() => Services.Workspace.CreateContext(RequestId);
+    // The auth editor asks for these when it needs them, so they are not set up in the constructor.
+    VariableScope IAuthEditorContext.BuildScope() => CreateContext().BuildScope();
+
+    bool IAuthEditorContext.VerifySsl => Settings.VerifySsl;
+
+    SslSettingSource IAuthEditorContext.SslSource =>
+        Settings.VerifySslOverride is null ? SslSettingSource.AppWide : SslSettingSource.Request;
+
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() => CreateContext().ResolveAuth(AuthConfig.Inherit());
+
+    AuthChainSource IAuthEditorContext.ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
+
+    IEnumerable<CollectionNode>? IAuthEditorContext.ContainedItems() => null;
 
     // ---- change tracking ----
+    // Edits are what the URL, headers, body, settings and auth report through Changed, plus the name and the method.
 
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    partial void OnNameChanged(string value)
     {
-        base.OnPropertyChanged(e);
-        switch (e.PropertyName)
-        {
-            case nameof(SelectedBodyMode):
-                OnPropertyChanged(nameof(HasBody));
-                OnPropertyChanged(nameof(IsBodyNone));
-                OnPropertyChanged(nameof(IsBodyFormData));
-                OnPropertyChanged(nameof(IsBodyUrlEncoded));
-                OnPropertyChanged(nameof(IsBodyRaw));
-                OnPropertyChanged(nameof(IsBodyBinary));
-                OnPropertyChanged(nameof(HasUnsupportedBody));
-                break;
-            case nameof(SelectedRawLanguage):
-                OnPropertyChanged(nameof(RawEditorLanguage));
-                break;
-            case nameof(IsSending):
-                OnPropertyChanged(nameof(SendButtonText));
-                OnPropertyChanged(nameof(SendButtonCommand));
-                break;
-            case nameof(BinaryFilePath):
-                OnPropertyChanged(nameof(BinaryFileLabel));
-                break;
-            case nameof(SelectedMethod):
-                OnPropertyChanged(nameof(Method));
-                NotifySections();
-                break;
-            case nameof(Name):
-                Title = Name;
-                break;
-            case nameof(ParamsAdded) or nameof(BodyAdded) or nameof(SettingsAdded):
-                NotifySections();
-                break;
-        }
-
-        // A section the user edits stays on screen even if it becomes empty again.
-        if (!_loading)
-        {
-            if (e.PropertyName is nameof(SelectedBodyMode))
-                BodyAdded = true;
-            else if (e.PropertyName is nameof(FollowRedirectsOverride) or nameof(VerifySslOverride) or nameof(TimeoutText))
-                SettingsAdded = true;
-        }
-
-        if (e.PropertyName is nameof(Name) or nameof(SelectedMethod) or nameof(SelectedBodyMode) or nameof(SelectedRawLanguage)
-            or nameof(RawBody) or nameof(BinaryFilePath) or nameof(FollowRedirectsOverride) or nameof(VerifySslOverride)
-            or nameof(TimeoutText))
-            OnAnyChanged();
+        Title = value;
+        AfterEdit();
     }
 
-    private void OnAnyChanged()
+    partial void OnSelectedMethodChanged(string value)
     {
-        if (_loading)
+        OnPropertyChanged(nameof(Method));
+        Sections.Method = value;
+        AfterEdit();
+    }
+
+    /// <summary>
+    /// Runs after each edit. Both the preview and the dirty check read the whole request, so they wait until typing
+    /// pauses (<see cref="OnEditsSettled"/>). A clean tab is checked at once, though: its first edit marks it unsaved
+    /// straight away, so closing right after it still asks, and the session keeps the draft.
+    /// </summary>
+    private void AfterEdit()
+    {
+        if (_changes.IsLoading)
             return;
-        RefreshPreview();
+        if (!IsDirty)
+            UpdateDirty();
+        _editsSettling.Restart();
+    }
+
+    private void OnEditsSettled(object? sender, EventArgs e)
+    {
+        Preview.Refresh();
         UpdateDirty();
-        NotifySections();
     }
 
-    partial void OnFollowRedirectsOverrideChanged(bool? value) => OnPropertyChanged(nameof(FollowRedirects));
+    /// <summary>Updates the preview and the dirty state now for edits still waiting for typing to pause.</summary>
+    public void ApplyPendingEdits() => _editsSettling.Flush();
 
-    partial void OnVerifySslOverrideChanged(bool? value) => OnPropertyChanged(nameof(VerifySsl));
-
-    partial void OnUrlChanged(string value)
+    private void UpdateDirty()
     {
-        if (_syncingUrl || _loading)
-            return;
-
-        // Pasting a cURL command into the URL bar imports it, like Postman.
-        if (CurlParser.LooksLikeCurl(value))
-        {
-            try
-            {
-                var imported = CurlParser.Parse(value);
-                imported.Id = RequestId;
-                imported.Name = Name;
-                Dispatch(() =>
-                {
-                    Load(imported);
-                    UpdateDirty();
-                });
-                return;
-            }
-            catch (FormatException)
-            {
-            }
-        }
-
-        if (value.Contains('\n') || value.Contains('\r'))
-        {
-            Dispatch(() => Url = value.Replace("\r", "").Replace("\n", "").Trim());
-            return;
-        }
-
-        _syncingUrl = true;
-        try
-        {
-            Params.Load(MergeQueryParams(Params.ToModels(), UrlUtilities.ParseQuery(UrlUtilities.Split(value).Query)));
-            PathVariables.Load(MergePathVariables(value, PathVariables.ToModels()));
-            OnPropertyChanged(nameof(HasPathVariables));
-            NotifySections();
-        }
-        finally
-        {
-            _syncingUrl = false;
-        }
-        OnAnyChanged();
+        if (!_changes.IsLoading)
+            IsDirty = _changes.IsDirty(CurrentSnapshot());
     }
 
-    /// <summary>Changing the text the editor is currently raising events for must be deferred.</summary>
-    private static void Dispatch(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
-
-    private void OnParamsChanged()
+    /// <summary>The request as it is now is the saved one.</summary>
+    private void MarkSaved()
     {
-        NotifySections();
-        if (_syncingUrl || _loading)
-            return;
-        ParamsAdded = true;
-        _syncingUrl = true;
-        try
-        {
-            Url = UrlUtilities.WithQuery(Url, Params.ToModels());
-        }
-        finally
-        {
-            _syncingUrl = false;
-        }
-        OnAnyChanged();
+        _changes.MarkSaved(CurrentSnapshot());
+        UpdateDirty();
     }
 
-    /// <summary>
-    /// Enabled rows are replaced by what's in the URL; disabled rows (which aren't in the URL) keep their position.
-    /// Descriptions are carried over by position.
-    /// </summary>
-    internal static List<KeyValueItem> MergeQueryParams(List<KeyValueItem> existing, List<KeyValueItem> parsed)
+    /// <summary>A cURL command pasted into the URL bar replaces the request, like Postman; the tab keeps its identity.</summary>
+    private void OnCurlPasted(object? sender, CurlPastedEventArgs args)
     {
-        var result = new List<KeyValueItem>();
-        var enabledExisting = existing.Where(e => e.Enabled).ToList();
-        var next = 0;
-        foreach (var row in existing)
-        {
-            if (!row.Enabled)
-            {
-                result.Add(row);
-                continue;
-            }
-            if (next < parsed.Count)
-            {
-                var p = parsed[next];
-                p.Description = enabledExisting.ElementAtOrDefault(next)?.Description;
-                result.Add(p);
-                next++;
-            }
-        }
-        for (; next < parsed.Count; next++)
-            result.Add(parsed[next]);
-        return result;
-    }
-
-    private static List<KeyValueItem> MergePathVariables(string url, IEnumerable<KeyValueItem> existing)
-    {
-        var known = existing.GroupBy(e => e.Key).ToDictionary(g => g.Key, g => g.First());
-        return UrlUtilities.ParsePathVariables(url)
-            .Select(name => known.TryGetValue(name, out var item)
-                ? new KeyValueItem(name, item.Value) { Description = item.Description }
-                : new KeyValueItem(name, ""))
-            .ToList();
-    }
-
-    /// <summary>
-    /// Updates the resolved URL and the Headers section from one preview of the request, so the preview is computed
-    /// once per change.
-    /// </summary>
-    private void RefreshPreview()
-    {
-        try
-        {
-            var model = BuildModel();
-            var context = CreateContext();
-            var prepared = RequestPreparer.Preview(model, context);
-            ResolvedUrl = prepared.Url;
-            HeadersEditor.Refresh(model, context, prepared);
-        }
-        catch (Exception)
-        {
-            HeadersEditor.Clear();
-            ResolvedUrl = Url;
-        }
-        OnPropertyChanged(nameof(ActiveEnvironmentName));
+        var imported = args.Request;
+        imported.Id = RequestId;
+        imported.Name = Name;
+        Load(imported);
+        UpdateDirty();
     }
 
     // ---- variables / workspace ----
 
-    // The toggles show the app setting where the request has no override.
-    public override void OnSettingsChanged()
-    {
-        OnPropertyChanged(nameof(FollowRedirects));
-        OnPropertyChanged(nameof(VerifySsl));
-    }
+    public override void OnSettingsChanged() => Settings.OnAppSettingsChanged();
 
     public override void OnVariablesChanged()
     {
-        RefreshVariables();
-        RefreshPreview();
+        Preview.RefreshVariables();
+        Preview.Refresh();
         Auth.RefreshInherited();
     }
 
     public override void OnWorkspaceChanged()
     {
-        RefreshBreadcrumb();
+        Preview.RefreshLocation();
         Auth.RefreshInherited();
-        RefreshVariables();
-        RefreshPreview();
-    }
-
-    private void RefreshVariables() => Variables = CreateContext().BuildScope();
-
-    private void RefreshBreadcrumb()
-    {
-        if (Services.Workspace.Find(RequestId) is { } location)
-        {
-            Breadcrumb = string.Join(" / ", new[] { location.Collection.Name }.Concat(location.Ancestors.Select(a => a.Name)));
-        }
-        else
-        {
-            Breadcrumb = "";
-        }
+        Preview.Refresh();
     }
 
     // ---- commands ----
 
-    /// <summary>What the Send button does: send, or cancel the request in flight.</summary>
-    public ICommand SendButtonCommand => IsSending ? CancelSendCommand : SendCommand;
-
-    /// <summary>Ctrl+Enter: sends, or cancels the request in flight. Doesn't wait for the response.</summary>
-    public void SendOrCancel()
+    /// <summary>Cancels the send and the token request in flight and frees the preview image.</summary>
+    public override void Dispose()
     {
-        if (SendButtonCommand.CanExecute(null))
-            SendButtonCommand.Execute(null);
+        _isDisposed = true;
+        _editsSettling.Dispose();
+        Sending.Dispose();
+        Auth.Dispose();
+        Response.Dispose();
     }
 
-    [RelayCommand]
-    private void CancelSend() => _sendCts?.Cancel();
+    /// <summary>
+    /// Reads the responses saved with this request into <see cref="ResponseViewModel.Saved"/>, off the UI thread, and
+    /// shows the latest unless the pane already shows something (a send started meanwhile). Runs once; later calls
+    /// return the same task. A tab closed, or saved as another request, before the read finishes ignores its result.
+    /// </summary>
+    public Task LoadSavedResponsesAsync() => _savedResponsesLoad ??= LoadSavedResponsesOnceAsync();
 
-    [RelayCommand]
-    private async Task Send()
+    private async Task LoadSavedResponsesOnceAsync()
     {
-        var model = BuildModel();
-        // One context for the request and its masked copy: switching environments while it's in flight changes neither.
-        var context = CreateContext();
-        var (prepared, masked) = RequestPreparer.PrepareWithMasked(model, context);
-        if (!await ConfirmSendAsync(prepared))
+        var requestId = RequestId;
+        var listedBefore = Response.Saved.Items.Count;
+        var saved = await Services.Workspace.LoadResponsesAsync(requestId);
+        if (_isDisposed || RequestId != requestId)
             return;
-
-        IsSending = true;
-        Response.SetSentRequest(prepared);
-        Response.BeginLoading();
-        _sendCts = new CancellationTokenSource();
-        try
-        {
-            var result = await Services.Executor.ExecuteAsync(prepared, _sendCts.Token);
-            if (result.Cancelled)
-                Response.SetCancelled();
-            else if (result.Response is { } response)
-            {
-                Response.SetResponse(response, sentWith: context.Environment);
-                // Responses are kept with saved requests, so reopening shows the last result and earlier ones.
-                // The saved copy has credentials masked; the one on screen stays exact.
-                if (IsPersisted && Services.Workspace.SaveResponse(RequestId, new SavedResponse
-                {
-                    Response = response,
-                    SentRequest = SecretMasker.MaskCredentialHeaders(RawRequestFormatter.Format(masked)),
-                }) is { } saved)
-                    Response.AddSaved(saved);
-            }
-            else
-                Response.SetError(result.Error ?? "Unknown error");
-
-            if (!result.Cancelled)
-            {
-                Services.Workspace.AddHistory(new HistoryEntry
-                {
-                    Request = model,
-                    StatusCode = result.Response?.StatusCode,
-                    DurationMs = (long)(result.Response?.TotalTime.TotalMilliseconds ?? 0),
-                });
-            }
-        }
-        finally
-        {
-            IsSending = false;
-            _sendCts.Dispose();
-            _sendCts = null;
-        }
+        // A response sent and saved while the read ran was put in front of the list meanwhile; the read, queued
+        // before its write, doesn't have it, so it stays in front.
+        var savedMeanwhile = Response.Saved.Items.Take(Response.Saved.Items.Count - listedBefore).Select(item => item.Saved);
+        Response.Saved.SetSaved([.. savedMeanwhile.Concat(saved).Take(WorkspaceRepository.MaxSavedResponses)]);
+        if (Response.IsEmpty)
+            await Response.Saved.ShowNewestAsync();
     }
 
-    /// <summary>Variables used by the request that resolve to nothing; they would be sent as literal {{name}} text.</summary>
-    public IReadOnlyList<string> FindUnresolvedVariables()
-    {
-        var model = BuildModel();
-        var context = CreateContext();
-        var scope = context.BuildScope();
-        IEnumerable<string?> texts =
-        [
-            model.Url,
-            .. model.PathVariables.Select(p => p.Value),
-            .. context.ResolveHeaders(model).HeadersToSend.SelectMany(h => new[] { h.Key, h.Value }),
-            .. model.Body.Mode switch
-            {
-                BodyMode.Raw => [model.Body.Raw],
-                BodyMode.FormData => model.Body.FormData.Where(f => f.Enabled).SelectMany(f => new[] { f.Key, f.Value }),
-                BodyMode.UrlEncoded => model.Body.UrlEncoded.Where(f => f.Enabled).SelectMany(f => new[] { f.Key, f.Value }),
-                _ => [],
-            },
-        ];
-        return texts.SelectMany(VariableResolver.FindVariables)
-            .Select(m => m.Name)
-            .Where(name => !VariableResolver.CanResolve(name, scope) || scope.TryGet(name, out var value) && value.Length == 0)
-            .Distinct()
-            .ToList();
-    }
-
-    /// <summary>Unresolved variables and environments marked "ask before sending" need a yes first.</summary>
-    private async Task<bool> ConfirmSendAsync(PreparedRequest prepared)
-    {
-        var environment = Services.Workspace.ActiveEnvironment;
-        var unresolved = FindUnresolvedVariables();
-        if (unresolved.Count > 0)
-        {
-            var names = string.Join(", ", unresolved.Select(n => "{{" + n + "}}"));
-            var where = environment is null ? "with no environment selected" : $"in {environment.Name}";
-            if (!await Services.Dialogs.ConfirmAsync("Unresolved variables",
-                    $"{names} {(unresolved.Count == 1 ? "has" : "have")} no value {where}, so the literal text would be sent.",
-                    "Send anyway", destructive: false))
-                return false;
-        }
-        if (environment is { ConfirmBeforeSend: true })
-        {
-            return await Services.Dialogs.ConfirmAsync($"Send to {environment.Name}?", $"{prepared.Method} {prepared.Url}",
-                $"Send to {environment.Name}");
-        }
-        return true;
-    }
+    [RelayCommand]
+    private Task LoadSavedResponses() => LoadSavedResponsesAsync();
 
     protected override void OnActiveChanged(bool isActive)
     {
         if (isActive)
+        {
+            LoadSavedResponsesCommand.Execute(null);
             return;
+        }
         HeadersEditor.HideRevealedValues();
         Auth.HideRevealedValues();
-        Response.HideRevealedValues();
+        Response.Sent.HideRevealedValues();
     }
 
     public override async Task<bool> SaveAsync()
     {
         if (Services.Workspace.Find(RequestId) is { } location)
         {
-            var model = BuildModel();
-            var index = location.Container.IndexOf(location.Node);
-            location.Container[index] = model;
-            Services.Workspace.SaveCollection(location.Collection);
-            _savedSnapshot = CurrentSnapshot();
-            UpdateDirty();
+            // When the write is given up, the edits stay in the tab.
+            if (!await Services.Saver.SaveExistingAsync(location, BuildModel()))
+                return false;
+            MarkSaved();
             return true;
         }
         return await SaveAsNewAsync(keepId: true);
@@ -639,114 +302,47 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable
         if (target is null)
             return false;
 
+        var previousId = RequestId;
+        var previousName = Name;
         if (!keepId)
             RequestId = Guid.NewGuid();
-        if (target.IsNewCollection)
-            Services.Workspace.AddCollection(target.Collection);
         Name = target.Name;
         var model = BuildModel();
-        Services.Workspace.AddNode(target.Collection, target.Folder, model);
-        _savedSnapshot = CurrentSnapshot();
-        UpdateDirty();
-        RefreshBreadcrumb();
-        RefreshVariables();
+        if (!await Services.Saver.SaveNewAsync(target, model))
+        {
+            // Not on disk, so the tab is still the unsaved request it was.
+            RequestId = previousId;
+            Name = previousName;
+            return false;
+        }
+        MarkSaved();
+        Preview.RefreshLocation();
         Auth.RefreshInherited();
         return true;
-    }
-
-    [RelayCommand]
-    private void Beautify()
-    {
-        switch (SelectedRawLanguage.Value)
-        {
-            case RawLanguage.Json:
-                RawBody = JsonFormatter.Format(RawBody);
-                break;
-            case RawLanguage.Xml or RawLanguage.Html:
-                if (XmlFormatter.TryFormat(RawBody, out var xml))
-                    RawBody = xml;
-                break;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SelectBinaryFile()
-    {
-        if (await Services.Dialogs.PickFileAsync("Select file") is { } path)
-            BinaryFilePath = path;
-    }
-
-    [RelayCommand]
-    private async Task ShowCode()
-    {
-        var prepared = RequestPreparer.Prepare(BuildModel(), CreateContext(), includeDefaultHeaders: false);
-        var dialog = new CodeSnippetDialog { DataContext = new CodeSnippetViewModel(CurlGenerator.Generate(prepared), Services.Dialogs) };
-        await Services.Dialogs.ShowDialogAsync<object>(dialog);
-    }
-
-    [RelayCommand]
-    private void SetBodyMode(BodyMode mode) => SelectedBodyMode = BodyModes.First(m => m.Value == mode);
-
-    /// <summary>A "Not used yet" chip: brings the section on screen, expanded.</summary>
-    [RelayCommand]
-    private void AddSection(string section)
-    {
-        switch (section)
-        {
-            case "params":
-                ParamsAdded = ParamsExpanded = true;
-                break;
-            case "body":
-                BodyAdded = BodyExpanded = true;
-                break;
-            case "settings":
-                SettingsAdded = SettingsExpanded = true;
-                break;
-        }
-    }
-
-    /// <summary>Drops the request's own settings, so it follows the app settings again.</summary>
-    [RelayCommand]
-    private void UseDefaultSettings()
-    {
-        FollowRedirectsOverride = null;
-        VerifySslOverride = null;
-        TimeoutText = "";
-    }
-
-    private void NotifySections()
-    {
-        OnPropertyChanged(nameof(IsParamsSectionVisible));
-        OnPropertyChanged(nameof(IsBodySectionVisible));
-        OnPropertyChanged(nameof(HasSettingsOverrides));
-        OnPropertyChanged(nameof(IsSettingsSectionVisible));
-        OnPropertyChanged(nameof(HasUnusedSections));
-        OnPropertyChanged(nameof(ParamsSummary));
-        OnPropertyChanged(nameof(BodySummary));
     }
 
     [RelayCommand]
     private void StartRename() => IsRenaming = true;
 
     /// <summary>Ends the in-place rename. A null name cancels it and keeps the current one.</summary>
-    public void CommitRename(string? newName)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task CommitRename(string? newName)
     {
         IsRenaming = false;
-        if (newName is null)
-            return;
-        Name = string.IsNullOrWhiteSpace(newName) ? "Untitled Request" : newName;
+        if (newName is not null)
+            Name = string.IsNullOrWhiteSpace(newName) ? "Untitled Request" : newName;
+        return Task.CompletedTask;
     }
 
     /// <summary>The request was renamed from the sidebar. A clean tab stays clean.</summary>
     public void ApplyExternalRename(string name)
     {
+        // An edit reverted just before still counts as one until typing pauses.
+        ApplyPendingEdits();
         var wasDirty = IsDirty;
         Name = name;
         if (!wasDirty)
-        {
-            _savedSnapshot = CurrentSnapshot();
-            UpdateDirty();
-        }
+            MarkSaved();
     }
 
     public override bool KeepsDraftInSession => true;
@@ -757,7 +353,14 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable
         EntityId = RequestId,
         RequestDraft = IsDirty || !IsPersisted ? BuildModel() : null,
         IsPinned = IsPinned,
+        IsResponseCollapsed = Response.Pane.IsResponseCollapsed,
+        ResponseSplitRatio = Response.Pane.ResponseSplitRatio,
+        SideBySideResponseSplitRatio = Response.Pane.SideBySideResponseSplitRatio,
     };
+
+    /// <summary>Puts back what <see cref="ToSession"/> kept besides the request and the pin: the response pane.</summary>
+    public void RestoreSession(SessionTab saved) => Response.Pane.RestorePane(
+        saved.IsResponseCollapsed, saved.ResponseSplitRatio, saved.SideBySideResponseSplitRatio);
 
     public override string? CollectionName => Services.Workspace.Find(RequestId)?.Collection.Name;
 }

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _viewModel;
     private bool _quitConfirmed;
     private bool _confirmingQuit;
+    private bool _draftLossAccepted;
 
     // Header density breakpoint (window width). The trailing group (environment button with a 200px name)
     // needs ~343px, and each side group must fit its third of the header grid ((width - 24) / 3), so the
@@ -41,7 +42,12 @@ public partial class MainWindow : Window
         NewTabButton.SizeChanged += (_, _) => UpdateTabScrollerMaxWidth();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
-        _sessionTimer.Tick += (_, _) => _viewModel?.SaveSession();
+        _sessionTimer.Tick += (_, _) =>
+        {
+            if (!IsQuittingAfterBug && _viewModel is { } viewModel)
+                viewModel.SaveSessionCommand.Execute(null);
+        };
+        Closed += (_, _) => _viewModel?.OnWindowClosed();
         Opened += OnOpened;
         Closing += OnClosing;
     }
@@ -168,22 +174,55 @@ public partial class MainWindow : Window
         }
     }
 
+    // After a bug the app quits without prompts or a final session write; see UnexpectedErrorHandler.
+    private static bool IsQuittingAfterBug => App.Services?.GetService<UnexpectedErrorHandler>()?.IsQuitting == true;
+
     private async void OnOpened(object? sender, EventArgs e)
     {
-        _sessionTimer.Start();
-        var workspace = App.Services?.GetService<WorkspaceService>();
-        if (workspace?.LoadErrors is { Count: > 0 } errors)
+        try
         {
-            var dialogs = App.Services!.GetRequiredService<DialogService>();
-            await dialogs.ShowMessageAsync("Some files couldn't be loaded",
-                "These files are corrupted or not in the expected format and were skipped:\n\n" + string.Join("\n", errors));
+            _sessionTimer.Start();
+            _viewModel?.OnWindowOpened();
+            var workspace = App.Services?.GetService<WorkspaceService>();
+            if (workspace?.LoadErrors is { Count: > 0 } errors)
+            {
+                var dialogs = App.Services!.GetRequiredService<DialogService>();
+                await dialogs.ShowStorageErrorsAsync("Some files couldn't be loaded", errors);
+            }
         }
+        catch (Exception exception)
+        {
+            await ReportHandlerFailureAsync("Opening the window", exception);
+        }
+    }
+
+    private static async Task ReportHandlerFailureAsync(string action, Exception exception)
+    {
+        if (App.Services?.GetService<DialogService>() is { } dialogs)
+            await dialogs.ReportUnexpectedErrorAsync(action, exception);
     }
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        try
+        {
+            await HandleClosingAsync(e);
+        }
+        catch (Exception exception)
+        {
+            await ReportHandlerFailureAsync("Closing the window", exception);
+        }
+    }
+
+    private async Task HandleClosingAsync(WindowClosingEventArgs e)
+    {
         if (_viewModel is null)
             return;
+        if (IsQuittingAfterBug)
+        {
+            _sessionTimer.Stop();
+            return;
+        }
         // The OS won't wait for a prompt when it shuts down.
         if (_confirmingQuit)
         {
@@ -214,7 +253,31 @@ public partial class MainWindow : Window
         _sessionTimer.Stop();
         if (_viewModel.IsSidebarVisible && SidebarColumn.ActualWidth > 0)
             _viewModel.SidebarWidth = SidebarColumn.ActualWidth;
-        _viewModel.SaveSession();
+        if (_viewModel.SaveSessionBeforeQuit() is not { } error || _draftLossAccepted
+            || e.CloseReason == WindowCloseReason.OSShutdown)
+            return;
+
+        // Unsaved drafts live only in the session; without it they'd be lost without a word.
+        e.Cancel = true;
+        _confirmingQuit = true;
+        bool quitAnyway;
+        try
+        {
+            quitAnyway = await _viewModel.ConfirmQuitLosingDraftsAsync(error);
+        }
+        finally
+        {
+            _confirmingQuit = false;
+        }
+        if (!quitAnyway)
+        {
+            // Hermes stays open, so the next close asks about unsaved tabs again.
+            _quitConfirmed = false;
+            _sessionTimer.Start();
+            return;
+        }
+        _draftLossAccepted = true;
+        Close();
     }
 
     // ---- environment picker ----
@@ -320,6 +383,9 @@ public partial class MainWindow : Window
                 break;
             case Key.K:
                 Run(vm.OpenCommandPaletteCommand);
+                break;
+            case Key.J:
+                Run(vm.ToggleActiveResponseCommand);
                 break;
             case Key.E:
                 EnvironmentButton.Flyout?.ShowAt(EnvironmentButton);

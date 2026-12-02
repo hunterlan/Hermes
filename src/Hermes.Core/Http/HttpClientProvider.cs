@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 
 namespace Hermes.Core.Http;
 
@@ -8,14 +10,21 @@ namespace Hermes.Core.Http;
 /// so there's one client per combination; all of them share a single cookie jar (or none, with <c>useCookies: false</c>).
 /// Clients are never replaced while the provider lives, so requests in flight are never cut off.
 /// </summary>
-public sealed class HttpClientProvider(bool useCookies = true) : IDisposable
+public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connectTimeout = null) : IDisposable
 {
-    private readonly ConcurrentDictionary<(bool FollowRedirects, bool VerifySsl), HttpClient> _clients = new();
+    private static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(30);
+
+    private sealed record ClientKey(bool FollowRedirects, bool VerifySsl);
+
+    private readonly ConcurrentDictionary<ClientKey, HttpClient> _clients = new();
 
     public CookieContainer Cookies { get; } = new();
 
+    /// <summary>What failed certificate checks looked like, for the executor to explain a failed request.</summary>
+    public CertificateFailureLog CertificateFailures { get; } = new();
+
     public HttpClient Get(bool followRedirects, bool verifySsl) =>
-        _clients.GetOrAdd((followRedirects, verifySsl), key => new HttpClient(CreateHandler(key.FollowRedirects, key.VerifySsl))
+        _clients.GetOrAdd(new ClientKey(followRedirects, verifySsl), key => new HttpClient(CreateHandler(key.FollowRedirects, key.VerifySsl))
         {
             Timeout = Timeout.InfiniteTimeSpan,
         });
@@ -29,13 +38,34 @@ public sealed class HttpClientProvider(bool useCookies = true) : IDisposable
             AutomaticDecompression = DecompressionMethods.All,
             UseCookies = useCookies,
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            ConnectTimeout = TimeSpan.FromSeconds(30),
+            ConnectTimeout = connectTimeout ?? DefaultConnectTimeout,
         };
         if (useCookies)
             handler.CookieContainer = Cookies;
-        if (!verifySsl)
-            handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+        handler.SslOptions.RemoteCertificateValidationCallback = verifySsl ? ValidateAndRecord : (_, _, _, _) => true;
         return handler;
+    }
+
+    /// <summary>
+    /// Accepts exactly what the default validation accepts, and notes what the certificate looked like when it
+    /// doesn't, so a failed request can say why in words.
+    /// </summary>
+    private bool ValidateAndRecord(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors policyErrors)
+    {
+        var host = sender switch
+        {
+            SslStream stream => stream.TargetHostName,
+            HttpRequestMessage message => message.RequestUri?.IdnHost,
+            _ => null,
+        };
+        if (host is null)
+            return policyErrors == SslPolicyErrors.None;
+
+        if (policyErrors == SslPolicyErrors.None)
+            CertificateFailures.Clear(host);
+        else if (CertificateFacts.Capture(host, certificate, chain, policyErrors) is { } facts)
+            CertificateFailures.Record(facts);
+        return policyErrors == SslPolicyErrors.None;
     }
 
     /// <summary>Cookies in the jar, without those deleted or past their expiry.</summary>

@@ -3,6 +3,7 @@
              xmlns:vm="using:Hermes.App.ViewModels"
              xmlns:c="using:Hermes.App.Controls"
              xmlns:v="using:Hermes.App.Views"
+             xmlns:core="using:Hermes.Core.Models"
              x:Class="Hermes.App.Views.AuthEditorView"
              x:DataType="vm:AuthEditorViewModel">
   <UserControl.Styles>
@@ -13,28 +14,28 @@
 
   <Grid ColumnDefinitions="300,*">
     <!-- type selection and where auth comes from -->
-    <StackPanel Spacing="10" Margin="0,0,24,0">
+    <StackPanel Spacing="{StaticResource Spacing10}" Margin="0,0,24,0">
       <TextBlock Classes="section" Text="Auth Type" />
       <ListBox Classes="pills" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}">
         <ListBox.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="{StaticResource Spacing4}" LineSpacing="{StaticResource Spacing4}" /></ItemsPanelTemplate>
         </ListBox.ItemsPanel>
       </ListBox>
-      <TextBlock Classes="secondary" Text="{Binding TypeDescription}" TextWrapping="Wrap" FontSize="12" />
+      <TextBlock Classes="secondary" Text="{Binding TypeDescription}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeSmall}" />
 
-      <StackPanel Spacing="0" Margin="0,8,0,0" IsVisible="{Binding Chain.Count}">
+      <StackPanel Margin="0,8,0,0" IsVisible="{Binding Chain.Count}">
         <TextBlock Classes="section" Text="Where auth comes from" Margin="0,0,0,8" />
         <v:InheritanceChainView Nodes="{Binding Chain}" />
       </StackPanel>
 
-      <StackPanel Spacing="0" Margin="0,8,0,0" IsVisible="{Binding UsageSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Margin="0,8,0,0" IsVisible="{Binding UsageSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock Classes="section" Text="Overrides inside" Margin="0,0,0,6" IsVisible="{Binding HasOverrides}" />
         <ItemsControl ItemsSource="{Binding Overrides}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:AuthOverride">
               <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,7">
                 <Grid ColumnDefinitions="50,*,Auto">
-                  <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="10" IsVisible="{Binding !IsFolder}" VerticalAlignment="Center" />
+                  <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="{StaticResource FontSizeMicro}" IsVisible="{Binding !IsFolder}" VerticalAlignment="Center" />
                   <PathIcon Data="{StaticResource IconFolderOutline}" Width="13" Height="13" IsVisible="{Binding IsFolder}" HorizontalAlignment="Left"
                             Foreground="{DynamicResource TextSecondaryBrush}" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -44,7 +45,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="secondary" FontSize="12" Text="{Binding UsageSummary}" Margin="0,8,0,0" TextWrapping="Wrap" />
+        <TextBlock Classes="secondary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding UsageSummary}" Margin="0,8,0,0" TextWrapping="Wrap" />
       </StackPanel>
     </StackPanel>
 
@@ -80,8 +81,8 @@
 
         <!-- oauth2 -->
         <ScrollViewer IsVisible="{Binding IsOAuth2}">
-          <StackPanel Spacing="14" Margin="0,0,12,12">
-            <StackPanel Spacing="8">
+          <StackPanel Spacing="{StaticResource Spacing14}" Margin="0,0,12,12">
+            <StackPanel Spacing="{StaticResource Spacing8}">
               <TextBlock Classes="section" Text="Current Token" />
               <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto">
                 <TextBlock Classes="label" Text="Access Token" />
@@ -91,25 +92,25 @@
                 </Grid>
                 <TextBlock Grid.Row="1" Classes="label" Text="Header Prefix" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OAuthHeaderPrefix}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Classes="tertiary" FontSize="12" Text="{Binding TokenExpiry}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="tertiary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding TokenExpiry}" />
               </Grid>
             </StackPanel>
 
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource Spacing8}">
               <TextBlock Classes="section" Text="Configure New Token" />
               <Grid Classes="form" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Classes="label" Text="Grant Type" />
                 <ComboBox Grid.Column="1" ItemsSource="{Binding GrantTypes}" SelectedItem="{Binding SelectedGrantType}" HorizontalAlignment="Stretch" />
 
                 <TextBlock Grid.Row="1" Classes="label" Text="Callback URL" IsVisible="{Binding IsAuthCodeGrant}" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OAuthRedirectUri}" IsVisible="{Binding IsAuthCodeGrant}"
+                <TextBox Name="CallbackUrlBox" Grid.Row="1" Grid.Column="1" Text="{Binding OAuthRedirectUri}" IsVisible="{Binding IsAuthCodeGrant}"
                          ToolTip.Tip="Must be a loopback URL (http://localhost:PORT/...) so Hermes can receive the code." />
 
                 <TextBlock Grid.Row="2" Classes="label" Text="Auth URL" IsVisible="{Binding IsAuthCodeGrant}" />
                 <c:VariableTextBox Grid.Row="2" Grid.Column="1" IsVisible="{Binding IsAuthCodeGrant}" Classes="bordered" Text="{Binding OAuthAuthUrl}" PlaceholderText="https://example.com/oauth/authorize" />
 
                 <TextBlock Grid.Row="3" Classes="label" Text="Access Token URL" />
-                <c:VariableTextBox Grid.Row="3" Grid.Column="1" Classes="bordered" Text="{Binding OAuthTokenUrl}" PlaceholderText="https://example.com/oauth/token" />
+                <c:VariableTextBox Name="AccessTokenUrlBox" Grid.Row="3" Grid.Column="1" Classes="bordered" Text="{Binding OAuthTokenUrl}" PlaceholderText="https://example.com/oauth/token" />
 
                 <TextBlock Grid.Row="4" Classes="label" Text="Client ID" />
                 <c:VariableTextBox Grid.Row="4" Grid.Column="1" Classes="bordered" Text="{Binding OAuthClientId}" PlaceholderText="Client ID" />
@@ -134,7 +135,7 @@
                 <TextBlock Grid.Row="11" Classes="label" Text="Client Authentication" />
                 <ComboBox Grid.Row="11" Grid.Column="1" ItemsSource="{Binding ClientAuthOptions}" SelectedItem="{Binding SelectedClientAuth}" HorizontalAlignment="Stretch" />
               </Grid>
-              <StackPanel Orientation="Horizontal" Spacing="12" Margin="140,6,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing12}" Margin="140,6,0,0">
                 <Button Classes="accent" Command="{Binding TokenButtonCommand}">
                   <Panel>
                     <TextBlock Text="Get New Access Token" IsVisible="{Binding !IsFetchingToken}" />
@@ -143,9 +144,55 @@
                 </Button>
                 <TextBlock Text="{Binding TokenStatus}" VerticalAlignment="Center" TextWrapping="Wrap" Classes="secondary" MaxWidth="460" />
               </StackPanel>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="140,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+              <!-- why getting a token failed: the same four parts as the response pane's failure, compact -->
+              <StackPanel Name="TokenFailurePanel" Margin="140,6,0,0" MaxWidth="{StaticResource WidthFailureMax}" HorizontalAlignment="Left"
+                          Spacing="{StaticResource Spacing8}" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing8}">
+                  <PathIcon Width="{StaticResource SizeFailureIconInline}" Height="{StaticResource SizeFailureIconInline}" VerticalAlignment="Top"
+                            Data="{Binding Failure.IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+                  <StackPanel Grid.Column="1" Spacing="{StaticResource Spacing2}">
+                    <SelectableTextBlock Name="TokenFailureHeadlineText" Text="{Binding Failure.Headline}" FontSize="{StaticResource FontSizeSubtitle}"
+                                         FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <SelectableTextBlock Name="TokenFailureFactsText" Text="{Binding Failure.Facts}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel IsVisible="{Binding Failure.HasActions}" Spacing="{StaticResource Spacing6}">
+                  <Button Name="TokenFailureActionButton" Classes="outline" HorizontalAlignment="Left" Content="{Binding FailureActionLabel}"
+                          Command="{Binding RunFailureActionCommand}" />
+                  <TextBlock Name="TokenFailureActionCaptionText" Classes="secondary" FontSize="{StaticResource FontSizeSmall}" TextWrapping="Wrap"
+                             Text="{Binding Failure.ActionCaption}" IsVisible="{Binding Failure.HasActionCaption}" />
+                </StackPanel>
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding Failure.HasDetails}">
+                  <c:CollapsibleSection Name="TokenFailureDetailsSection" Header="Details" IsExpanded="{Binding Failure.IsDetailsExpanded}">
+                    <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,4">
+                      <ItemsControl ItemsSource="{Binding Failure.Details}" Grid.IsSharedSizeScope="True">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="core:FailureDetail">
+                            <Grid ColumnSpacing="{StaticResource Spacing12}" Margin="0,2">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="TokenFailureDetailLabel" />
+                                <ColumnDefinition Width="*" />
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Classes="tertiary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Label}" />
+                              <SelectableTextBlock Grid.Column="1" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Value}" TextWrapping="Wrap" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Border IsVisible="{Binding Failure.HasOriginalMessage}" Background="{DynamicResource BgCodeBrush}"
+                              CornerRadius="{StaticResource RadiusMedium}" Padding="10,8">
+                        <SelectableTextBlock Name="TokenFailureOriginalMessageText" Classes="mono" Text="{Binding Failure.OriginalMessage}"
+                                             FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                      </Border>
+                      <Button Name="CopyTokenFailureDetailsButton" Classes="ghost" HorizontalAlignment="Left" Content="Copy details"
+                              FontSize="{StaticResource FontSizeSmall}" Command="{Binding Failure.CopyDetailsCommand}" />
+                    </StackPanel>
+                  </c:CollapsibleSection>
+                </Border>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Spacing8}" Margin="140,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
                     IsVisible="{Binding AuthorizationUrl, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <SelectableTextBlock Text="{Binding AuthorizationUrl}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
+                <SelectableTextBlock Text="{Binding AuthorizationUrl}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Classes="ghost" Content="Copy" Command="{Binding CopyAuthorizationUrlCommand}" VerticalAlignment="Top" />
               </Grid>
             </StackPanel>

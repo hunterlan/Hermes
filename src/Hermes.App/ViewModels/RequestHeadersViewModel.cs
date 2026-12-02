@@ -133,12 +133,12 @@ public sealed class RequestHeadersViewModel : ObservableObject
         Headers.SetRowTags(model.Headers.Select(row =>
         {
             if (!resolvedByRow.TryGetValue(row, out var header))
-                return ("", "");
+                return new RowTag("", "");
             // The nearest level that sets the name is the last inherited row of it (outermost first).
             var overridden = header.OverridesOuter
                 ? effective.Inherited.LastOrDefault(inherited => string.Equals(inherited.Key, header.Key, StringComparison.OrdinalIgnoreCase))
                 : null;
-            return (overridden is null ? "" : $"{OverridesTagPrefix} {overridden.Source.Name}",
+            return new RowTag(overridden is null ? "" : $"{OverridesTagPrefix} {overridden.Source.Name}",
                 header.ReplacesAuthHeader ? ReplacesAuthTag : "");
         }).ToList());
     }

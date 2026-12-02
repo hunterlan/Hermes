@@ -7,7 +7,7 @@
   <UserControl.Styles>
     <Style Selector="Border.historyRow">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusXSmall}" />
       <Setter Property="Padding" Value="8,0" />
     </Style>
     <Style Selector="Border.historyRow:pointerover">
@@ -26,33 +26,38 @@
     <TextBlock Grid.Row="1" IsVisible="{Binding IsEmpty}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" Margin="24,40"
                Text="Requests you send will appear here." />
 
-    <ScrollViewer Grid.Row="1" IsVisible="{Binding !IsEmpty}">
-      <ItemsControl ItemsSource="{Binding Groups}" Margin="4,0,4,8">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="sb:HistoryGroupViewModel">
-            <StackPanel>
-              <TextBlock Classes="section" Text="{Binding Title}" Margin="8,10,8,4" />
-              <ItemsControl ItemsSource="{Binding Items}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="sb:HistoryItemViewModel">
-                    <Border Classes="historyRow rowHost" Tapped="OnItemTapped" ToolTip.Tip="{Binding Tooltip}" ContextRequested="OnContextRequested">
-                      <Grid ColumnDefinitions="44,*,Auto,Auto" MinHeight="30">
-                        <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="10" HorizontalAlignment="Left" />
-                        <TextBlock Grid.Column="1" Text="{Binding Url}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,5" />
-                        <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"
-                                   Classes.success="{Binding IsSuccess}" Classes.error="{Binding IsError}" />
-                        <Button Grid.Column="3" Classes="icon rowMenu" Width="22" Height="22" Padding="3" Click="OnDeleteClick" ToolTip.Tip="Delete">
-                          <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11" />
-                        </Button>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+    <!-- The ItemsControl's own ScrollViewer lets the VirtualizingStackPanel realize only the visible rows. -->
+    <ItemsControl x:Name="HistoryList" Grid.Row="1" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl.Template>
+        <ControlTemplate>
+          <ScrollViewer>
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="4,0,4,8" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </ItemsControl.Template>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.DataTemplates>
+        <DataTemplate x:DataType="sb:HistoryDayHeaderViewModel">
+          <TextBlock Classes="section" Text="{Binding Title}" Margin="8,10,8,4" />
+        </DataTemplate>
+        <DataTemplate x:DataType="sb:HistoryItemViewModel">
+          <Border Classes="historyRow rowHost" Tapped="OnItemTapped" ToolTip.Tip="{Binding Tooltip}" ContextRequested="OnContextRequested">
+            <Grid ColumnDefinitions="44,*,Auto,Auto" MinHeight="30">
+              <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="{StaticResource FontSizeMicro}" HorizontalAlignment="Left" />
+              <TextBlock Grid.Column="1" Text="{Binding Url}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,5" />
+              <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" Margin="6,0,0,0"
+                         Classes.success="{Binding IsSuccess}" Classes.error="{Binding IsError}" />
+              <Button Grid.Column="3" Classes="icon rowMenu" Width="22" Height="22" Padding="3" Click="OnDeleteClick" ToolTip.Tip="Delete">
+                <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11" />
+              </Button>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.DataTemplates>
+    </ItemsControl>
   </Grid>
 </UserControl>

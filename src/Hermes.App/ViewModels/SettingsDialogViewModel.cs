@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
@@ -14,6 +15,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
 
     /// <summary>A tab view with a large response can take tens of megabytes, so a few are plenty.</summary>
     public const int MaxTabViewPoolSize = 10;
+
+    // Whole numbers typed into a text box mean the same under every UI culture.
+    private const NumberStyles WholeNumber = NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
 
     private readonly SettingsService _settings;
     private readonly DialogService _dialogs;
@@ -73,6 +77,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     public bool ManualRequested { get; private set; }
     [ObservableProperty] public partial string CookieStatus { get; set; } = "";
 
+    /// <summary>Why the settings couldn't be written, shown in the dialog, which stays open; null when there is no problem.</summary>
+    [ObservableProperty] public partial string? SaveError { get; set; }
+
     /// <summary>Why <see cref="HistoryRetentionText"/> can't be saved, or null when it can.</summary>
     public string? HistoryRetentionError => ValidateHistoryRetention(HistoryRetentionText, out _);
 
@@ -104,7 +111,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     private static string? ValidateTabViewPoolSize(string text, out int tabs)
     {
         tabs = 0;
-        if (!int.TryParse(text, out tabs) || tabs < 1 || tabs > MaxTabViewPoolSize)
+        if (!int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out tabs) || tabs < 1 || tabs > MaxTabViewPoolSize)
             return $"Enter a whole number from 1 to {MaxTabViewPoolSize}.";
         return null;
     }
@@ -114,7 +121,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         days = 0;
         if (string.IsNullOrWhiteSpace(text))
             return "Enter a number of days. 0 keeps history forever.";
-        if (!int.TryParse(text, out days))
+        if (!int.TryParse(text, WholeNumber | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out days))
             return "Enter a whole number of days.";
         if (days < 0)
             return "Days can't be negative.";
@@ -124,7 +131,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task Save()
     {
-        static int Parse(string text, int fallback, int min) => int.TryParse(text, out var v) && v >= min ? v : fallback;
+        static int Parse(string text, int fallback, int min) => int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out var v) && v >= min ? v : fallback;
 
         if (ValidateHistoryRetention(HistoryRetentionText, out var historyRetentionDays) is not null
             || ValidateTabViewPoolSize(TabViewPoolSizeText, out var tabViewPoolSize) is not null)
@@ -138,7 +145,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         }
 
         var current = _settings.Current;
-        _settings.Update(new AppSettings
+        var error = await _settings.UpdateAsync(new AppSettings
         {
             Theme = SelectedTheme.Value,
             Layout = SelectedLayout.Value,
@@ -151,6 +158,12 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             TabViewPoolSize = tabViewPoolSize,
             DataDirectory = DataDirectory == AppPaths.DefaultDataDirectory ? null : DataDirectory,
         });
+        if (error is not null)
+        {
+            SaveError = error.Message;
+            return;
+        }
+        SaveError = null;
         CloseRequested?.Invoke(true);
     }
 

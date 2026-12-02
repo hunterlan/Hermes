@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using Hermes.Core.Models;
 using Hermes.Core.Requests;
 using Hermes.Core.Secrets;
@@ -6,101 +5,96 @@ using Hermes.Core.Storage;
 
 namespace Hermes.App.Services;
 
-/// <summary>In-memory workspace (collections, environments, globals, history) backed by <see cref="WorkspaceRepository"/>.</summary>
+/// <summary>
+/// In-memory workspace (collections, environments, globals, history) backed by <see cref="WorkspaceRepository"/>.
+/// The entry point the app uses: each area lives in a part of its own (<see cref="WorkspaceCollections"/>,
+/// <see cref="WorkspaceEnvironments"/>, <see cref="WorkspaceHistory"/>, <see cref="WorkspaceSession"/>,
+/// <see cref="WorkspaceResponses"/>), and every storage problem is reported by <see cref="WorkspaceStorage"/>.
+/// </summary>
 public sealed class WorkspaceService : IDisposable
 {
-    // Fires a little after midnight so the new day has certainly started.
-    private static readonly TimeSpan MidnightMargin = TimeSpan.FromSeconds(1);
-
     private readonly WorkspaceRepository _repository;
-    private readonly TimeProvider _timeProvider;
-    private readonly ITimer _dayChangeTimer;
-
-    // History is written in the background, in order, so a clear always lands after the appends before it.
-    private readonly BackgroundWriter _historyWriter = new();
-
-    private EnvironmentModel? _activeEnvironment;
-    private bool _disposed;
+    private readonly WorkspaceStorage _storage = new();
+    private readonly WorkspaceResponses _responses;
+    private readonly WorkspaceCollections _collections;
+    private readonly WorkspaceEnvironments _environments;
+    private readonly WorkspaceHistory _history;
+    private readonly WorkspaceSession _session;
 
     public WorkspaceService(WorkspaceRepository repository, SettingsService settings, TimeProvider timeProvider)
     {
         _repository = repository;
-        _timeProvider = timeProvider;
-        _historyWriter.Failed += ex => StorageProblem?.Invoke($"History couldn't be saved: {ex.Message}");
         Settings = settings;
-        Collections = repository.LoadCollections();
-        Environments = repository.LoadEnvironments();
-        Globals = repository.LoadGlobals();
-        History = new HistoryCollection(repository.LoadHistory());
-        ApplyHistoryRetention();
-        Settings.Changed += ApplyHistoryRetention;
-        _dayChangeTimer = timeProvider.CreateTimer(_ => OnDayChanged(), null, UntilNextMidnight(), Timeout.InfiniteTimeSpan);
+        _responses = new WorkspaceResponses(repository, _storage);
+        _collections = new WorkspaceCollections(repository, _storage, _responses);
+        _environments = new WorkspaceEnvironments(repository, _storage);
+        _history = new WorkspaceHistory(repository, _storage, settings, timeProvider);
+        _session = new WorkspaceSession(repository, _storage);
     }
 
     public SettingsService Settings { get; }
-    public List<CollectionModel> Collections { get; }
-    public List<EnvironmentModel> Environments { get; }
-    public EnvironmentModel Globals { get; }
-    public HistoryCollection History { get; }
-    public IReadOnlyList<string> LoadErrors => _repository.LoadErrors;
+    public List<CollectionModel> Collections => _collections.Items;
+    public List<EnvironmentModel> Environments => _environments.Items;
+    public EnvironmentModel Globals => _environments.Globals;
+    public HistoryCollection History => _history.Entries;
+    public IReadOnlyList<StorageError> LoadErrors => _repository.LoadErrors;
     public string DataDirectory => _repository.Root;
     public SecretStore Secrets => _repository.Secrets;
 
     public EnvironmentModel? ActiveEnvironment
     {
-        get => _activeEnvironment;
-        set
-        {
-            if (_activeEnvironment == value)
-                return;
-            _activeEnvironment = value;
-            VariablesChanged?.Invoke();
-        }
+        get => _environments.Active;
+        set => _environments.Active = value;
     }
 
     /// <summary>A collection's structure or settings changed (rename, add, delete, move, save).</summary>
-    public event Action<CollectionModel>? CollectionChanged;
-    public event Action? CollectionsListChanged;
-    public event Action? EnvironmentsChanged;
+    public event Action<CollectionModel>? CollectionChanged
+    {
+        add => _collections.CollectionChanged += value;
+        remove => _collections.CollectionChanged -= value;
+    }
+
+    public event Action? CollectionsListChanged
+    {
+        add => _collections.CollectionsListChanged += value;
+        remove => _collections.CollectionsListChanged -= value;
+    }
+
+    public event Action? EnvironmentsChanged
+    {
+        add => _environments.EnvironmentsChanged += value;
+        remove => _environments.EnvironmentsChanged -= value;
+    }
 
     /// <summary>Anything that can change variable resolution: environment selection, env / globals / collection variables.</summary>
-    public event Action? VariablesChanged;
+    public event Action? VariablesChanged
+    {
+        add
+        {
+            _collections.VariablesChanged += value;
+            _environments.VariablesChanged += value;
+        }
+        remove
+        {
+            _collections.VariablesChanged -= value;
+            _environments.VariablesChanged -= value;
+        }
+    }
 
     /// <summary>Something couldn't be read or written. May be raised on a background thread.</summary>
-    public event Action<string>? StorageProblem;
+    public event Action<StorageError>? StorageProblem
+    {
+        add => _storage.StorageProblem += value;
+        remove => _storage.StorageProblem -= value;
+    }
 
     // ---- lookup ----
 
-    public NodeLocation? Find(Guid nodeId)
-    {
-        foreach (var collection in Collections)
-            if (Find(collection, collection.Items, [], nodeId) is { } location)
-                return location;
-        return null;
-    }
+    public NodeLocation? Find(Guid nodeId) => _collections.Find(nodeId);
 
-    private static NodeLocation? Find(CollectionModel collection, List<CollectionNode> items, List<FolderModel> ancestors, Guid id)
-    {
-        foreach (var node in items)
-        {
-            if (node.Id == id)
-                return new NodeLocation(collection, ancestors.ToList(), items, node);
-            if (node is FolderModel folder)
-            {
-                ancestors.Add(folder);
-                var found = Find(collection, folder.Items, ancestors, id);
-                ancestors.RemoveAt(ancestors.Count - 1);
-                if (found is not null)
-                    return found;
-            }
-        }
-        return null;
-    }
+    public CollectionModel? FindCollection(Guid id) => _collections.FindCollection(id);
 
-    public CollectionModel? FindCollection(Guid id) => Collections.FirstOrDefault(c => c.Id == id);
-
-    public EnvironmentModel? FindEnvironment(Guid id) =>
-        id == Globals.Id ? Globals : Environments.FirstOrDefault(e => e.Id == id);
+    public EnvironmentModel? FindEnvironment(Guid id) => _environments.Find(id);
 
     /// <summary>Builds the context for sending a request (persisted or not).</summary>
     public RequestContext CreateContext(Guid? requestId)
@@ -133,222 +127,128 @@ public sealed class WorkspaceService : IDisposable
     }
 
     // ---- collections ----
+    //
+    // Every write below runs off the UI thread, in order, from a copy of the model taken when it is called; the
+    // returned task completes back on the caller's thread once the write is done. Call them from the UI thread,
+    // which owns the models and the lists.
 
-    public CollectionModel CreateCollection(string name)
-    {
-        var collection = new CollectionModel { Name = name };
-        AddCollection(collection);
-        return collection;
-    }
+    /// <summary>
+    /// Creates a collection and saves it. When it can't be written the failure is reported and the collection is not
+    /// in <see cref="Collections"/>; use <see cref="AddCollectionAsync"/> when the caller must know.
+    /// </summary>
+    public Task<CollectionModel> CreateCollectionAsync(string name) => _collections.CreateAsync(name);
 
-    public void AddCollection(CollectionModel collection)
-    {
-        Collections.Add(collection);
-        Collections.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
-        _repository.SaveCollection(collection);
-        CollectionsListChanged?.Invoke();
-    }
+    /// <summary>Saves <paramref name="collection"/> and adds it to the list. False, after reporting it, when it couldn't be written.</summary>
+    public Task<bool> AddCollectionAsync(CollectionModel collection) => _collections.AddAsync(collection);
 
-    public void SaveCollection(CollectionModel collection)
-    {
-        _repository.SaveCollection(collection);
-        CollectionChanged?.Invoke(collection);
-        VariablesChanged?.Invoke();
-    }
+    /// <summary>Like <see cref="AddCollectionAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TryAddCollectionAsync(CollectionModel collection) => _collections.TryAddAsync(collection);
 
-    public void DeleteCollection(CollectionModel collection)
-    {
-        Collections.Remove(collection);
-        _repository.DeleteCollection(collection.Id);
-        DeleteResponsesFor(collection.Items);
-        CollectionsListChanged?.Invoke();
-    }
+    /// <summary>Writes <paramref name="collection"/>. False, after reporting it, when it couldn't be written.</summary>
+    /// <param name="failure">How to word a failure when the save is part of something else, such as a rename; null for the plain wording.</param>
+    public Task<bool> SaveCollectionAsync(CollectionModel collection, SaveFailureWording? failure = null) =>
+        _collections.SaveAsync(collection, failure);
 
-    /// <summary>Adds <paramref name="node"/> to a collection root or a folder.</summary>
-    public void AddNode(CollectionModel collection, FolderModel? folder, CollectionNode node, int index = -1)
-    {
-        var items = folder?.Items ?? collection.Items;
-        if (index < 0 || index > items.Count)
-            items.Add(node);
-        else
-            items.Insert(index, node);
-        SaveCollection(collection);
-    }
+    /// <summary>Like <see cref="SaveCollectionAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TrySaveCollectionAsync(CollectionModel collection, SaveFailureWording? failure = null) =>
+        _collections.TrySaveAsync(collection, failure);
 
-    public void DeleteNode(Guid nodeId)
-    {
-        if (Find(nodeId) is not { } location)
-            return;
-        location.Container.Remove(location.Node);
-        SaveCollection(location.Collection);
-        DeleteResponsesFor([location.Node]);
-    }
+    /// <summary>Deletes a collection. False, after reporting it, when its file couldn't be deleted; it stays in the list.</summary>
+    public Task<bool> DeleteCollectionAsync(CollectionModel collection) => _collections.DeleteAsync(collection);
 
-    private void DeleteResponsesFor(IEnumerable<CollectionNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            if (node is HttpRequestModel request)
-                _repository.DeleteResponses(request.Id);
-            else if (node is FolderModel folder)
-                DeleteResponsesFor(folder.Items);
-        }
-    }
+    /// <summary>Adds <paramref name="node"/> to a collection root or a folder. False, after reporting it, when it couldn't be saved.</summary>
+    public Task<bool> AddNodeAsync(CollectionModel collection, FolderModel? folder, CollectionNode node, int index = -1) =>
+        _collections.AddNodeAsync(collection, folder, node, index);
+
+    /// <summary>Like <see cref="AddNodeAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TryAddNodeAsync(CollectionModel collection, FolderModel? folder, CollectionNode node, int index = -1) =>
+        _collections.TryAddNodeAsync(collection, folder, node, index);
+
+    /// <summary>Deletes a node. False, after reporting it, when the collection couldn't be saved; the node stays.</summary>
+    public Task<bool> DeleteNodeAsync(Guid nodeId) => _collections.DeleteNodeAsync(nodeId);
 
     /// <summary>
     /// Moves a node into <paramref name="targetFolder"/> (or the collection root) at <paramref name="index"/>.
-    /// Refuses to move a folder into itself or its descendants.
+    /// Refuses to move a folder into itself or its descendants. False when refused, or when the move couldn't be
+    /// saved (reported, and the node is back where it was).
     /// </summary>
-    public bool MoveNode(Guid nodeId, CollectionModel targetCollection, FolderModel? targetFolder, int index)
-    {
-        if (Find(nodeId) is not { } source)
-            return false;
-        if (source.Node is FolderModel movingFolder && targetFolder is not null &&
-            (targetFolder == movingFolder || IsDescendant(movingFolder, targetFolder)))
-            return false;
-
-        var targetItems = targetFolder?.Items ?? targetCollection.Items;
-        var oldIndex = source.Container.IndexOf(source.Node);
-        source.Container.RemoveAt(oldIndex);
-        if (ReferenceEquals(source.Container, targetItems) && oldIndex < index)
-            index--;
-        index = Math.Clamp(index, 0, targetItems.Count);
-        targetItems.Insert(index, source.Node);
-
-        SaveCollection(targetCollection);
-        if (source.Collection != targetCollection)
-            SaveCollection(source.Collection);
-        return true;
-    }
-
-    private static bool IsDescendant(FolderModel ancestor, FolderModel candidate) =>
-        ancestor.Items.OfType<FolderModel>().Any(f => f == candidate || IsDescendant(f, candidate));
+    public Task<bool> MoveNodeAsync(Guid nodeId, CollectionModel targetCollection, FolderModel? targetFolder, int index) =>
+        _collections.MoveNodeAsync(nodeId, targetCollection, targetFolder, index);
 
     // ---- environments ----
 
-    public EnvironmentModel CreateEnvironment(string name)
-    {
-        var env = new EnvironmentModel { Name = name };
-        AddEnvironment(env);
-        return env;
-    }
+    /// <summary>
+    /// Creates an environment and saves it. When it can't be written the failure is reported and the environment is not
+    /// in <see cref="Environments"/>; use <see cref="AddEnvironmentAsync"/> when the caller must know.
+    /// </summary>
+    public Task<EnvironmentModel> CreateEnvironmentAsync(string name) => _environments.CreateAsync(name);
 
-    public void AddEnvironment(EnvironmentModel environment)
-    {
-        Environments.Add(environment);
-        Environments.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
-        _repository.SaveEnvironment(environment);
-        EnvironmentsChanged?.Invoke();
-    }
+    /// <summary>Saves <paramref name="environment"/> and adds it to the list. False, after reporting it, when it couldn't be written.</summary>
+    public Task<bool> AddEnvironmentAsync(EnvironmentModel environment) => _environments.AddAsync(environment);
 
-    public void SaveEnvironment(EnvironmentModel environment)
-    {
-        if (environment == Globals)
-            _repository.SaveGlobals(environment);
-        else
-            _repository.SaveEnvironment(environment);
-        EnvironmentsChanged?.Invoke();
-        VariablesChanged?.Invoke();
-    }
+    /// <summary>Like <see cref="AddEnvironmentAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TryAddEnvironmentAsync(EnvironmentModel environment) => _environments.TryAddAsync(environment);
 
-    public void DeleteEnvironment(EnvironmentModel environment)
-    {
-        Environments.Remove(environment);
-        _repository.DeleteEnvironment(environment.Id);
-        if (ActiveEnvironment == environment)
-            ActiveEnvironment = null;
-        EnvironmentsChanged?.Invoke();
-    }
+    /// <summary>Writes <paramref name="environment"/> (or the globals). False, after reporting it, when it couldn't be written.</summary>
+    public Task<bool> SaveEnvironmentAsync(EnvironmentModel environment) => _environments.SaveAsync(environment);
+
+    /// <summary>Like <see cref="SaveEnvironmentAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TrySaveEnvironmentAsync(EnvironmentModel environment) => _environments.TrySaveAsync(environment);
+
+    /// <summary>Deletes an environment. False, after reporting it, when its file couldn't be deleted; it stays in the list.</summary>
+    public Task<bool> DeleteEnvironmentAsync(EnvironmentModel environment) => _environments.DeleteAsync(environment);
 
     // ---- history ----
 
-    public void AddHistory(HistoryEntry entry)
-    {
-        History.Insert(0, entry);
-        _historyWriter.Enqueue(() => _repository.AppendHistory(entry));
-    }
+    public void AddHistory(HistoryEntry entry) => _history.Add(entry);
 
-    public void DeleteHistory(HistoryEntry entry)
-    {
-        History.Remove(entry);
-        _historyWriter.Enqueue(() => _repository.DeleteHistoryEntry(entry));
-    }
+    public void DeleteHistory(HistoryEntry entry) => _history.Delete(entry);
 
-    public void ClearHistory()
-    {
-        History.Clear();
-        _historyWriter.Enqueue(_repository.ClearHistory);
-    }
-
-    /// <summary>
-    /// Drops history older than the retention setting from the sidebar now and deletes its files on the history
-    /// writer, after the appends already queued. Must run on the UI thread, which owns <see cref="History"/>.
-    /// </summary>
-    private void ApplyHistoryRetention()
-    {
-        var retentionDays = Settings.Current.HistoryRetentionDays;
-        var today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
-        var oldestKeptDay = HistoryRetention.OldestKeptDay(retentionDays, today);
-        History.RemoveWhere(entry => HistoryRetention.IsExpired(entry.Timestamp, oldestKeptDay));
-        _historyWriter.Enqueue(() => _repository.PruneHistory(retentionDays));
-    }
-
-    private TimeSpan UntilNextMidnight()
-    {
-        var now = _timeProvider.GetLocalNow().DateTime;
-        return now.Date.AddDays(1) - now + MidnightMargin;
-    }
-
-    // The timer fires on a thread-pool thread; History belongs to the UI thread.
-    private void OnDayChanged()
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (_disposed)
-                return;
-            ApplyHistoryRetention();
-            _dayChangeTimer.Change(UntilNextMidnight(), Timeout.InfiniteTimeSpan);
-        });
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
-        Settings.Changed -= ApplyHistoryRetention;
-        _dayChangeTimer.Dispose();
-    }
+    public void ClearHistory() => _history.Clear();
 
     /// <summary>Completes when queued history writes are on disk (or have failed).</summary>
-    public Task FlushHistoryAsync() => _historyWriter.FlushAsync();
+    public Task FlushHistoryAsync() => _history.FlushAsync();
 
     // ---- saved responses ----
 
-    /// <summary>Saved responses for a request, newest first. Files that can't be read are reported and skipped.</summary>
-    public IReadOnlyList<SavedResponse> LoadResponses(Guid requestId)
-    {
-        var loaded = _repository.LoadResponses(requestId);
-        foreach (var error in loaded.Errors)
-            StorageProblem?.Invoke($"A saved response couldn't be read and was skipped: {error}");
-        return loaded.Items;
-    }
+    /// <summary>
+    /// Saved responses for a request, newest first, read off the UI thread on the write queue (so a response saved
+    /// before is in it). Files that can't be read are reported and skipped.
+    /// </summary>
+    public Task<IReadOnlyList<SavedResponse>> LoadResponsesAsync(Guid requestId) => _responses.LoadAsync(requestId);
 
-    /// <summary>Saves a response with its request; returns what was stored, or null (after reporting it) if it couldn't be written.</summary>
-    public SavedResponse? SaveResponse(Guid requestId, SavedResponse saved)
-    {
-        try
-        {
-            return _repository.SaveResponse(requestId, saved);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StorageProblem?.Invoke($"The response couldn't be saved: {ex.Message}");
-            return null;
-        }
-    }
+    /// <summary>
+    /// Saves a response with its request, off the UI thread; returns what was stored, or null (after reporting it)
+    /// if it couldn't be written. <paramref name="saved"/> must not be changed afterwards.
+    /// </summary>
+    public Task<SavedResponse?> SaveResponseAsync(Guid requestId, SavedResponse saved) =>
+        _responses.SaveAsync(requestId, saved);
 
     // ---- session ----
 
-    public SessionState LoadSession() => _repository.LoadSession();
+    public SessionState LoadSession() => _session.Load();
 
-    public void SaveSession(SessionState session) => _repository.SaveSession(session);
+    /// <summary>
+    /// Saves the session, off the UI thread like the other writes. It runs on a timer, so a failure is reported once
+    /// and stays quiet until a save has worked again; the session is only a convenience and never worth interrupting
+    /// the user every few seconds.
+    /// </summary>
+    public Task SaveSessionAsync(SessionState session) => _session.SaveAsync(session);
+
+    /// <summary>Like <see cref="SaveSessionAsync"/>, but returns the error instead of reporting it. Null when it worked.</summary>
+    public Task<StorageError?> TrySaveSessionAsync(SessionState session) => _session.TrySaveAsync(session);
+
+    /// <summary>Completes when the writes queued so far (collections, environments, session) are done.</summary>
+    public Task FlushWritesAsync() => _storage.FlushAsync();
+
+    /// <summary>
+    /// Stops the history timer and waits for the queued writes, so nothing asked for is lost. Blocking is deliberate:
+    /// it runs as the app exits, when the process may end as soon as this returns. The writes never need the UI
+    /// thread, so waiting on it can't deadlock.
+    /// </summary>
+    public void Dispose()
+    {
+        _history.Dispose();
+        _storage.FlushAsync().Wait();
+    }
 }
