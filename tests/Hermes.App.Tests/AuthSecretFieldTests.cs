@@ -24,14 +24,16 @@ public class AuthSecretFieldTests
 
     private static AuthConfig Bearer(string token) => new() { Type = AuthType.Bearer, Bearer = { Token = token } };
 
-    private static (Window Window, SecretVariableField Field) ShowBearerField(AuthEditorViewModel editor)
+    private sealed record ShownBearerField(Window Window, SecretVariableField Field);
+
+    private static ShownBearerField ShowBearerField(AuthEditorViewModel editor)
     {
         var view = new AuthEditorView { DataContext = editor };
         var window = new Window { Content = view, Width = 900, Height = 300 };
         window.Show();
         UiTestHelpers.Pump();
         var field = view.GetVisualDescendants().OfType<SecretVariableField>().Single(field => field.IsEffectivelyVisible);
-        return (window, field);
+        return new ShownBearerField(window, field);
     }
 
     private static TextBlock Dots(SecretVariableField field) =>

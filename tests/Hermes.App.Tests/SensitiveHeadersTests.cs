@@ -255,9 +255,11 @@ public class SensitiveHeadersTests
         return new EditableTableFixture(window, table, list, copied);
     }
 
-    private static List<(TextBlock Dots, VariableTextBox Box)> ValueCells(KeyValueTable table) =>
+    private sealed record ValueCell(TextBlock Dots, VariableTextBox Box);
+
+    private static List<ValueCell> ValueCells(KeyValueTable table) =>
         table.GetVisualDescendants().OfType<Panel>().Where(panel => panel.Classes.Contains("valueCell"))
-            .Select(panel => (panel.Children.OfType<TextBlock>().Single(), panel.Children.OfType<VariableTextBox>().Single())).ToList();
+            .Select(panel => new ValueCell(panel.Children.OfType<TextBlock>().Single(), panel.Children.OfType<VariableTextBox>().Single())).ToList();
 
     [AvaloniaFact]
     public void An_authorization_row_in_the_editable_table_shows_dots_and_reveals_while_focused()

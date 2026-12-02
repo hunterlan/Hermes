@@ -61,18 +61,18 @@ public sealed partial class CommandPaletteViewModel(Func<IEnumerable<PaletteItem
     }
 
     /// <summary>Every saved request with its location, for the palette.</summary>
-    public static IEnumerable<(HttpRequestModel Request, string Path)> Requests(IEnumerable<CollectionModel> collections)
+    public static IEnumerable<PaletteRequest> Requests(IEnumerable<CollectionModel> collections)
     {
         foreach (var collection in collections)
             foreach (var item in Walk(collection.Items, collection.Name))
                 yield return item;
 
-        static IEnumerable<(HttpRequestModel, string)> Walk(IEnumerable<CollectionNode> nodes, string path)
+        static IEnumerable<PaletteRequest> Walk(IEnumerable<CollectionNode> nodes, string path)
         {
             foreach (var node in nodes)
             {
                 if (node is HttpRequestModel request)
-                    yield return (request, path);
+                    yield return new PaletteRequest(request, path);
                 else if (node is FolderModel folder)
                     foreach (var inner in Walk(folder.Items, $"{path} / {folder.Name}"))
                         yield return inner;

@@ -12,13 +12,15 @@ namespace Hermes.App.Tests;
 
 public class ExportHeaderNoticeTests
 {
+    private sealed record OpenedNotice(Window Window, MessageDialog Dialog, Task<bool> Answer);
+
     /// <summary>Opens the notice over a fresh window and returns its dialog and the pending answer.</summary>
-    private static (Window Window, MessageDialog Dialog, Task<bool> Answer) OpenNotice()
+    private static OpenedNotice OpenNotice()
     {
         var (window, _) = UiTestHelpers.ShowMainWindow();
         var answer = App.Services.GetRequiredService<DialogService>().ConfirmExportWithInheritedHeadersAsync();
         UiTestHelpers.Pump();
-        return (window, Assert.IsType<MessageDialog>(Assert.Single(window.OwnedWindows)), answer);
+        return new OpenedNotice(window, Assert.IsType<MessageDialog>(Assert.Single(window.OwnedWindows)), answer);
     }
 
     [AvaloniaFact]

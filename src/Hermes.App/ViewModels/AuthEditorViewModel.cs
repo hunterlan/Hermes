@@ -89,13 +89,13 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     public Func<EffectiveAuth>? InheritedAuthProvider { get; set; }
 
     /// <summary>Supplies the levels above the edited item (outermost first) plus its own kind and name, for "where does auth come from".</summary>
-    public Func<(IReadOnlyList<(string Kind, string Name, AuthConfig Auth)> Outer, string Kind, string Name)>? ChainProvider { get; set; }
+    public Func<AuthChainSource>? ChainProvider { get; set; }
 
     /// <summary>For collections and folders: the items whose auth this one supplies.</summary>
     public Func<IEnumerable<CollectionNode>>? ContainedItemsProvider { get; set; }
 
     public IReadOnlyList<InheritanceChainNode> Chain =>
-        ChainProvider?.Invoke() is var (outer, kind, name) ? AuthInheritance.Chain(outer, (kind, name, ToModel())) : [];
+        ChainProvider?.Invoke() is { } source ? AuthInheritance.Chain(source.OuterLevels, new AuthLevel(source.Kind, source.Name, ToModel())) : [];
 
     public IReadOnlyList<AuthOverride> Overrides =>
         ContainedItemsProvider is { } items ? AuthInheritance.Usage(items()).Overrides : [];

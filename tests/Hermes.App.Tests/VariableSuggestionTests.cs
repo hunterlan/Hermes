@@ -10,7 +10,9 @@ namespace Hermes.App.Tests;
 
 public class VariableSuggestionTests
 {
-    private static (Window Window, VariableTextBox Box) ShowBox(string text = "")
+    private sealed record ShownBox(Window Window, VariableTextBox Box);
+
+    private static ShownBox ShowBox(string text = "")
     {
         var box = new VariableTextBox
         {
@@ -21,7 +23,7 @@ public class VariableSuggestionTests
         window.Show();
         box.FocusEditor();
         UiTestHelpers.Pump();
-        return (window, box);
+        return new ShownBox(window, box);
     }
 
     [AvaloniaFact]

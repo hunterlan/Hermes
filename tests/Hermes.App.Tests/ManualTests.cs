@@ -12,12 +12,14 @@ public partial class ManualTests
 {
     private static ManualService Manual => App.Services.GetRequiredService<ManualService>();
 
-    private static (Views.MainWindow Window, MainWindowViewModel ViewModel) ShowEmptyWindow()
+    private sealed record EmptyWindow(Views.MainWindow Window, MainWindowViewModel ViewModel);
+
+    private static EmptyWindow ShowEmptyWindow()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         foreach (var tab in vm.Tabs.ToList())
             vm.RemoveTab(tab);
-        return (window, vm);
+        return new EmptyWindow(window, vm);
     }
 
     [AvaloniaFact]

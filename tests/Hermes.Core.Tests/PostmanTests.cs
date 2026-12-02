@@ -7,6 +7,8 @@ namespace Hermes.Core.Tests;
 
 public class PostmanTests
 {
+    private sealed record PostmanHeader(string Key, string Value, bool Disabled);
+
     private static string Sample => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "sample.postman_collection.json"));
 
     [Fact]
@@ -104,18 +106,18 @@ public class PostmanTests
 
         var json = JsonNode.Parse(PostmanCollectionExporter.Export(collection))!;
 
-        static List<(string Key, string Value, bool Disabled)> Headers(JsonNode item) =>
+        static List<PostmanHeader> Headers(JsonNode item) =>
             item["request"]!["header"]!.AsArray()
-                .Select(h => (h!["key"]!.GetValue<string>(), h["value"]!.GetValue<string>(), h["disabled"]?.GetValue<bool>() ?? false))
+                .Select(h => new PostmanHeader(h!["key"]!.GetValue<string>(), h["value"]!.GetValue<string>(), h["disabled"]?.GetValue<bool>() ?? false))
                 .ToList();
 
         var nestedItem = json["item"]![0]!["item"]![0]!["item"]![0]!;
         Assert.Equal(
         [
-            ("X-Own", "1", false), ("X-Off", "0", true), ("x-level", "request", false),
-            ("X-Collection", "c", false), ("X-Outer", "o", false), ("X-Tenant", "{{tenantId}}", false),
+            new PostmanHeader("X-Own", "1", false), new PostmanHeader("X-Off", "0", true), new PostmanHeader("x-level", "request", false),
+            new PostmanHeader("X-Collection", "c", false), new PostmanHeader("X-Outer", "o", false), new PostmanHeader("X-Tenant", "{{tenantId}}", false),
         ], Headers(nestedItem));
-        Assert.Equal([("X-Collection", "c", false), ("X-Outer", "collection", false)], Headers(json["item"]![1]!));
+        Assert.Equal([new PostmanHeader("X-Collection", "c", false), new PostmanHeader("X-Outer", "collection", false)], Headers(json["item"]![1]!));
         // Postman has no folder headers: they only reach the requests.
         Assert.Null(json["item"]![0]!["header"]);
         Assert.Null(json["header"]);

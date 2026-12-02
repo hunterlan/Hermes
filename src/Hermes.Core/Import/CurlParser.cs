@@ -225,11 +225,13 @@ public static class CurlParser
         public string? FilePath => ReadsFile && Value.Length > 1 && Value[0] == '@' && Value != "@-" ? ExpandHome(Value[1..]) : null;
     }
 
+    private sealed record CurlOption(string? Flag, string? Value);
+
     /// <summary>
     /// Splits arguments into options with their values, and bare words (flag null). Handles <c>--flag=value</c>,
     /// values attached to short flags (<c>-XPOST</c>) and combined short flags (<c>-sSL</c>, <c>-sXPOST</c>).
     /// </summary>
-    private static IEnumerable<(string? Flag, string? Value)> Options(List<string> args)
+    private static IEnumerable<CurlOption> Options(List<string> args)
     {
         for (var i = 0; i < args.Count; i++)
         {
@@ -240,13 +242,13 @@ public static class CurlParser
             {
                 var eq = arg.IndexOf('=');
                 if (eq > 0 && FlagsWithValue.Contains(arg[..eq]))
-                    yield return (arg[..eq], arg[(eq + 1)..]);
+                    yield return new CurlOption(arg[..eq], arg[(eq + 1)..]);
                 else if (FlagsWithValue.Contains(arg))
                 {
-                    yield return (arg, Next() ?? throw MissingValue(arg));
+                    yield return new CurlOption(arg, Next() ?? throw MissingValue(arg));
                 }
                 else
-                    yield return (arg, null);
+                    yield return new CurlOption(arg, null);
             }
             else if (arg.Length > 1 && arg[0] == '-')
             {
@@ -255,16 +257,16 @@ public static class CurlParser
                     var flag = "-" + arg[j];
                     if (!FlagsWithValue.Contains(flag))
                     {
-                        yield return (flag, null);
+                        yield return new CurlOption(flag, null);
                         continue;
                     }
-                    yield return (flag, j + 1 < arg.Length ? arg[(j + 1)..] : Next() ?? throw MissingValue(flag));
+                    yield return new CurlOption(flag, j + 1 < arg.Length ? arg[(j + 1)..] : Next() ?? throw MissingValue(flag));
                     break;
                 }
             }
             else
             {
-                yield return (null, arg);
+                yield return new CurlOption(null, arg);
             }
         }
     }

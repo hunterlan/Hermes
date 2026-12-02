@@ -14,7 +14,9 @@ public class RequestFailureViewTests
     private static T Find<T>(Control root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
-    private static async Task<(MainWindow Window, RequestTabViewModel Tab)> SendAsync(string url, Action<RequestTabViewModel>? configure = null)
+    private sealed record SentRequest(MainWindow Window, RequestTabViewModel Tab);
+
+    private static async Task<SentRequest> SendAsync(string url, Action<RequestTabViewModel>? configure = null)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
@@ -22,7 +24,7 @@ public class RequestFailureViewTests
         configure?.Invoke(tab);
         await tab.Sending.SendCommand.ExecuteAsync(null);
         UiTestHelpers.Pump();
-        return (window, tab);
+        return new SentRequest(window, tab);
     }
 
     /// <summary>Presses a failure button the way the view does, with the action it was bound to.</summary>

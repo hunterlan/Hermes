@@ -8,7 +8,9 @@ namespace Hermes.App.Tests;
 
 public class CollapsibleSectionTests
 {
-    private static (Window Window, CollapsibleSection Section, Button Action, Border Body) Show(bool isExpanded)
+    private sealed record ShownSection(Window Window, CollapsibleSection Section, Button Action, Border Body);
+
+    private static ShownSection Show(bool isExpanded)
     {
         var action = new Button { Content = "Format" };
         var body = new Border { Height = 20 };
@@ -23,7 +25,7 @@ public class CollapsibleSectionTests
         var window = new Window { Width = 400, Height = 300, Content = section };
         window.Show();
         UiTestHelpers.Pump();
-        return (window, section, action, body);
+        return new ShownSection(window, section, action, body);
     }
 
     [AvaloniaFact]

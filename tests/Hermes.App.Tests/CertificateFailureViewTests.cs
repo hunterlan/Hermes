@@ -18,14 +18,16 @@ public class CertificateFailureViewTests
     private static T Find<T>(Control root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
-    private static async Task<(MainWindow Window, RequestTabViewModel Tab)> SendToSelfSignedServerAsync(LocalHttpsServer server)
+    private sealed record SentRequest(MainWindow Window, RequestTabViewModel Tab);
+
+    private static async Task<SentRequest> SendToSelfSignedServerAsync(LocalHttpsServer server)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
         tab.UrlEditor.Url = server.Url;
         await tab.Sending.SendCommand.ExecuteAsync(null);
         UiTestHelpers.Pump();
-        return (window, tab);
+        return new SentRequest(window, tab);
     }
 
     [AvaloniaFact]

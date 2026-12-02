@@ -134,13 +134,15 @@ public class TabViewHostTests
         Close(window, vm);
     }
 
-    private static (MainWindow Window, MainWindowViewModel ViewModel, TabViewHost Host) ShowWindow(int poolSize)
+    private sealed record ShownWindow(MainWindow Window, MainWindowViewModel ViewModel, TabViewHost Host);
+
+    private static ShownWindow ShowWindow(int poolSize)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var host = window.FindControl<TabViewHost>("TabViews")!;
         host.MaxLiveViews = poolSize;
         UiTestHelpers.Pump();
-        return (window, vm, host);
+        return new ShownWindow(window, vm, host);
     }
 
     private static RequestTabView ActiveView(TabViewHost host) =>
