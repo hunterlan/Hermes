@@ -13,21 +13,25 @@ internal static class PostmanFormat
 {
     // ---- names ----
 
-    private static readonly (OAuth2GrantType Grant, bool Pkce, string Name)[] GrantTypes =
+    private sealed record GrantTypeEntry(OAuth2GrantType Grant, bool Pkce, string Name);
+
+    private sealed record RawLanguageEntry(RawLanguage Language, string Name);
+
+    private static readonly GrantTypeEntry[] GrantTypes =
     [
-        (OAuth2GrantType.AuthorizationCode, false, "authorization_code"),
-        (OAuth2GrantType.AuthorizationCode, true, "authorization_code_with_pkce"),
-        (OAuth2GrantType.ClientCredentials, false, "client_credentials"),
-        (OAuth2GrantType.Password, false, "password_credentials"),
+        new(OAuth2GrantType.AuthorizationCode, false, "authorization_code"),
+        new(OAuth2GrantType.AuthorizationCode, true, "authorization_code_with_pkce"),
+        new(OAuth2GrantType.ClientCredentials, false, "client_credentials"),
+        new(OAuth2GrantType.Password, false, "password_credentials"),
     ];
 
-    private static readonly (RawLanguage Language, string Name)[] RawLanguages =
+    private static readonly RawLanguageEntry[] RawLanguages =
     [
-        (RawLanguage.Text, "text"),
-        (RawLanguage.Json, "json"),
-        (RawLanguage.Xml, "xml"),
-        (RawLanguage.Html, "html"),
-        (RawLanguage.JavaScript, "javascript"),
+        new(RawLanguage.Text, "text"),
+        new(RawLanguage.Json, "json"),
+        new(RawLanguage.Xml, "xml"),
+        new(RawLanguage.Html, "html"),
+        new(RawLanguage.JavaScript, "javascript"),
     ];
 
     public static string GrantTypeName(OAuth2GrantType grant, bool pkce) =>

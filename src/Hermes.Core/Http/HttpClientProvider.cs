@@ -14,7 +14,9 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
 {
     private static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentDictionary<(bool FollowRedirects, bool VerifySsl), HttpClient> _clients = new();
+    private sealed record ClientKey(bool FollowRedirects, bool VerifySsl);
+
+    private readonly ConcurrentDictionary<ClientKey, HttpClient> _clients = new();
 
     public CookieContainer Cookies { get; } = new();
 
@@ -22,7 +24,7 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
     public CertificateFailureLog CertificateFailures { get; } = new();
 
     public HttpClient Get(bool followRedirects, bool verifySsl) =>
-        _clients.GetOrAdd((followRedirects, verifySsl), key => new HttpClient(CreateHandler(key.FollowRedirects, key.VerifySsl))
+        _clients.GetOrAdd(new ClientKey(followRedirects, verifySsl), key => new HttpClient(CreateHandler(key.FollowRedirects, key.VerifySsl))
         {
             Timeout = Timeout.InfiniteTimeSpan,
         });

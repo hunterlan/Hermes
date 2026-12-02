@@ -92,7 +92,7 @@ public partial class StorageErrorDialog : Window
         try
         {
             var notice = new MessageDialog("Folder picker failed",
-                $"Hermes couldn't open the folder picker: {exception.Message}", [("OK", "ok", "accent")]);
+                $"Hermes couldn't open the folder picker: {exception.Message}", [new DialogButton("OK", "ok", "accent")]);
             await notice.ShowDialog<string?>(this);
         }
         catch (Exception)

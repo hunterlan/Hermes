@@ -13,11 +13,13 @@ public sealed class CertificateFailureLog
     /// <summary>More hosts than this and the oldest entries are dropped, so the log can't grow without limit.</summary>
     private const int MaxHosts = 64;
 
-    private readonly ConcurrentDictionary<string, (CertificateFacts Facts, long Timestamp)> _byHost = new(StringComparer.OrdinalIgnoreCase);
+    private sealed record RecordedFailure(CertificateFacts Facts, long Timestamp);
+
+    private readonly ConcurrentDictionary<string, RecordedFailure> _byHost = new(StringComparer.OrdinalIgnoreCase);
 
     public void Record(CertificateFacts facts)
     {
-        _byHost[facts.Host] = (facts, Stopwatch.GetTimestamp());
+        _byHost[facts.Host] = new RecordedFailure(facts, Stopwatch.GetTimestamp());
         if (_byHost.Count <= MaxHosts)
             return;
 

@@ -20,6 +20,8 @@ namespace Hermes.App.Tests;
 /// </summary>
 public class ResponseHeaderNarrowTests
 {
+    private sealed record NarrowStep(double Width, List<string> Items, int Step);
+
     private const double Wide = 1000;
     private const double Narrowest = 60;
 
@@ -370,11 +372,11 @@ public class ResponseHeaderNarrowTests
         try
         {
             var widths = new double[] { Wide, 450, 350, 250, 150, Narrowest };
-            var goingDown = new List<(double Width, List<string> Items, int Step)>();
+            var goingDown = new List<NarrowStep>();
             foreach (var width in widths)
             {
                 Resize(shown, width);
-                goingDown.Add((width, ShownItems(shown), shown.Header.Step));
+                goingDown.Add(new NarrowStep(width, ShownItems(shown), shown.Header.Step));
             }
 
             foreach (var (width, items, step) in goingDown.AsEnumerable().Reverse())

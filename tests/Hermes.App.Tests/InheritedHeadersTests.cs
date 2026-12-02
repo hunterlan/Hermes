@@ -21,6 +21,8 @@ namespace Hermes.App.Tests;
 /// <summary>The Headers section of a request: own rows, rows inherited from folders and the collection, automatic ones.</summary>
 public class InheritedHeadersTests
 {
+    private sealed record SentToggle(string Key, bool IsSent);
+
     private static WorkspaceService Workspace => App.Services.GetRequiredService<WorkspaceService>();
 
     /// <summary>
@@ -434,14 +436,14 @@ public class InheritedHeadersTests
     public void Header_list_shows_the_source_chip_the_skip_checkbox_and_the_overridden_state(string themeName)
     {
         var opened = new List<string>();
-        var toggled = new List<(string Key, bool IsSent)>();
+        var toggled = new List<SentToggle>();
         List<HeaderRowViewModel> rows =
         [
             new("User-Agent", "Hermes", "added automatically"),
             new("X-Api-Version", "1", "")
             {
                 SourceName = "Shop", IsSourceCollection = true, OpenSource = () => opened.Add("Shop"), CanSkip = true,
-                SentChanged = (row, isSent) => toggled.Add((row.Key, isSent)),
+                SentChanged = (row, isSent) => toggled.Add(new SentToggle(row.Key, isSent)),
             },
             new("X-Skipped", "2", "") { SourceName = "Users", CanSkip = true, InitiallySent = false },
             new("X-Tenant", "shop", "") { SourceName = "Shop", CanSkip = true, IsOverridden = true },
@@ -468,7 +470,7 @@ public class InheritedHeadersTests
         Assert.Equal(["Shop"], opened);
 
         checkBoxes[0].IsChecked = false;
-        Assert.Equal([("X-Api-Version", false)], toggled);
+        Assert.Equal([new SentToggle("X-Api-Version", false)], toggled);
 
         var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToList();
         Assert.Contains("added automatically", texts);

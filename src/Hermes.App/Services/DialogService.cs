@@ -39,7 +39,8 @@ public sealed class DialogService
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText = "Delete", bool destructive = true)
     {
-        var dialog = new MessageDialog(title, message, [(confirmText, "confirm", destructive ? "danger" : "accent"), ("Cancel", "cancel", "")]);
+        var dialog = new MessageDialog(title, message,
+            [new DialogButton(confirmText, "confirm", destructive ? "danger" : "accent"), new DialogButton("Cancel", "cancel", "")]);
         return await ShowDialogAsync<string>(dialog) == "confirm";
     }
 
@@ -48,7 +49,7 @@ public sealed class DialogService
     {
         var dialog = new MessageDialog("Include secret values?",
             "This export contains secret variables or credentials. Left out, they are exported blank and the file is safe to share.",
-            [("Include secrets", "include", "accent"), ("Leave out", "omit", "")]);
+            [new DialogButton("Include secrets", "include", "accent"), new DialogButton("Leave out", "omit", "")]);
         return await ShowDialogAsync<string>(dialog) == "include";
     }
 
@@ -57,13 +58,13 @@ public sealed class DialogService
     {
         var dialog = new MessageDialog("Export headers to Postman?",
             "Postman has no folder headers, so collection and folder headers will be copied into each request and will not come back as folder headers when imported.",
-            [("Export", "export", "accent"), ("Cancel", "cancel", "")]);
+            [new DialogButton("Export", "export", "accent"), new DialogButton("Cancel", "cancel", "")]);
         return await ShowDialogAsync<string>(dialog) == "export";
     }
 
     public async Task ShowMessageAsync(string title, string message)
     {
-        var dialog = new MessageDialog(title, message, [("OK", "ok", "accent")]);
+        var dialog = new MessageDialog(title, message, [new DialogButton("OK", "ok", "accent")]);
         await ShowDialogAsync<string>(dialog);
     }
 
@@ -94,7 +95,7 @@ public sealed class DialogService
     {
         var dialog = new MessageDialog("Unsaved changes",
             $"\"{name}\" has unsaved changes. Do you want to save them before closing?",
-            [("Don't save", "discard", ""), ("Cancel", "cancel", ""), ("Save changes", "save", "accent")]);
+            [new DialogButton("Don't save", "discard", ""), new DialogButton("Cancel", "cancel", ""), new DialogButton("Save changes", "save", "accent")]);
         return await ShowDialogAsync<string>(dialog) switch
         {
             "save" => SaveChangesResult.Save,
