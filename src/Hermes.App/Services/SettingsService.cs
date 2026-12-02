@@ -19,7 +19,7 @@ public sealed class SettingsService : IDisposable
 
     public event Action? Changed;
 
-    /// <summary>Settings couldn't be written by <see cref="SaveCurrentAsync"/>; raised once until a write works again.</summary>
+    /// <summary>Settings couldn't be written by <see cref="SaveChangedAsync"/>; raised once until a write works again.</summary>
     public event Action<StorageError>? StorageProblem;
 
     /// <summary>
@@ -50,13 +50,16 @@ public sealed class SettingsService : IDisposable
     }
 
     /// <summary>
-    /// Writes <see cref="Current"/> after a one-setting change made in place (theme, layout). The change takes effect
+    /// Makes <paramref name="changedSettings"/> current and writes it. It is a copy of <see cref="Current"/> with a
+    /// one-setting change (theme, layout), so listeners never see a half-updated object. The change takes effect
     /// (and <see cref="Changed"/> is raised) before this returns, and stays for this session even if it can't be
     /// written; that is reported through <see cref="StorageProblem"/>, once. The task completes once it is written.
+    /// <paramref name="changedSettings"/> must not be changed afterwards.
     /// </summary>
-    public async Task SaveCurrentAsync()
+    public async Task SaveChangedAsync(AppSettings changedSettings)
     {
-        var snapshot = Current.Copy();
+        Current = changedSettings;
+        var snapshot = changedSettings.Copy();
         ApplyTheme();
         Changed?.Invoke();
         if (await TryWriteAsync(snapshot) is { } error)
@@ -118,7 +121,8 @@ public sealed class SettingsService : IDisposable
     public Task ToggleThemeAsync()
     {
         var isDark = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
-        Current.Theme = isDark ? ThemePreference.Light : ThemePreference.Dark;
-        return SaveCurrentAsync();
+        var changedSettings = Current.Copy();
+        changedSettings.Theme = isDark ? ThemePreference.Light : ThemePreference.Dark;
+        return SaveChangedAsync(changedSettings);
     }
 }

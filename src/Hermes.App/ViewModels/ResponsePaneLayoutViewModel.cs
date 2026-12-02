@@ -54,9 +54,10 @@ public sealed partial class ResponsePaneLayoutViewModel : ObservableObject, IDis
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task SetLayout(ResponseLayout layout)
     {
-        _settings.Current.Layout = layout;
+        var changedSettings = _settings.Current.Copy();
+        changedSettings.Layout = layout;
         // Raises Changed, which updates IsSideBySide here and in the other tabs.
-        return _settings.SaveCurrentAsync();
+        return _settings.SaveChangedAsync(changedSettings);
     }
 
     /// <summary>Opens the pane, for when a result arrives: a result is never hidden.</summary>

@@ -46,45 +46,40 @@ public class SettingsWriteFailureTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task An_in_place_change_that_cannot_be_written_is_reported_once()
+    public async Task A_change_that_cannot_be_written_is_reported_once()
     {
         var problems = new List<StorageError>();
         _settings.StorageProblem += problems.Add;
 
-        _settings.Current.Layout = ResponseLayout.Horizontal;
-        await _settings.SaveCurrentAsync();
-        await _settings.SaveCurrentAsync();
-        await _settings.SaveCurrentAsync();
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
 
         Assert.Single(problems);
         Assert.Equal(ResponseLayout.Horizontal, _settings.Current.Layout);
 
         // Once a write works the next failure is news again.
         RestoreWritableFile();
-        await _settings.SaveCurrentAsync();
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         File.Delete(AppPaths.SettingsFile);
         Directory.CreateDirectory(AppPaths.SettingsFile);
-        await _settings.SaveCurrentAsync();
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
         Assert.Equal(2, problems.Count);
     }
 
     [AvaloniaFact]
-    public async Task An_in_place_change_takes_effect_at_once_and_is_written_from_a_copy()
+    public async Task A_changed_copy_takes_effect_at_once_and_is_written()
     {
         RestoreWritableFile();
         var changes = 0;
         _settings.Changed += () => changes++;
 
-        _settings.Current.RequestTimeoutMs = 2468;
-        var saving = _settings.SaveCurrentAsync();
-        // A change after the call isn't in what is written: the write has its own copy.
-        _settings.Current.RequestTimeoutMs = 4321;
+        var saving = _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.RequestTimeoutMs = 2468));
 
+        Assert.Equal(2468, _settings.Current.RequestTimeoutMs);
         Assert.Equal(1, changes);
         await saving;
-        var written = File.ReadAllText(AppPaths.SettingsFile);
-        Assert.Contains("2468", written);
-        Assert.DoesNotContain("4321", written);
+        Assert.Contains("2468", File.ReadAllText(AppPaths.SettingsFile));
     }
 
     [AvaloniaFact]
@@ -92,8 +87,7 @@ public class SettingsWriteFailureTests : IDisposable
     {
         RestoreWritableFile();
 
-        _settings.Current.RequestTimeoutMs = 1234;
-        await _settings.SaveCurrentAsync();
+        await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, settings => settings.RequestTimeoutMs = 1234));
         _settings.Dispose();
 
         Assert.Contains("1234", File.ReadAllText(AppPaths.SettingsFile));

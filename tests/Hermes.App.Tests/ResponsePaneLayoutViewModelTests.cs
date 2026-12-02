@@ -14,8 +14,7 @@ public class ResponsePaneLayoutViewModelTests
         using var pane = new ResponsePaneLayoutViewModel(temp.Settings);
         try
         {
-            temp.Settings.Current.Layout = ResponseLayout.Horizontal;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
 
             Assert.True(pane.IsSideBySide);
             Assert.True(pane.ToggleCollapsedCommand.CanExecute(null));
@@ -27,8 +26,7 @@ public class ResponsePaneLayoutViewModelTests
         }
         finally
         {
-            temp.Settings.Current.Layout = ResponseLayout.Vertical;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         }
     }
 
@@ -78,15 +76,13 @@ public class ResponsePaneLayoutViewModelTests
         pane.Dispose();
         try
         {
-            temp.Settings.Current.Layout = ResponseLayout.Horizontal;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
 
             Assert.Empty(changed);
         }
         finally
         {
-            temp.Settings.Current.Layout = ResponseLayout.Vertical;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         }
     }
 }

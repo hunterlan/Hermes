@@ -101,8 +101,7 @@ public class ResponseCollapseViewModelTests
         }
         finally
         {
-            temp.Settings.Current.Layout = ResponseLayout.Vertical;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         }
     }
 
@@ -129,8 +128,7 @@ public class ResponseCollapseViewModelTests
         }
         finally
         {
-            temp.Settings.Current.Layout = ResponseLayout.Vertical;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         }
     }
 
@@ -143,16 +141,14 @@ public class ResponseCollapseViewModelTests
         response.Pane.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         try
         {
-            temp.Settings.Current.Layout = ResponseLayout.Horizontal;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Horizontal));
 
             Assert.Contains(nameof(ResponsePaneLayoutViewModel.IsSideBySide), changed);
             Assert.True(response.Pane.IsSideBySide);
         }
         finally
         {
-            temp.Settings.Current.Layout = ResponseLayout.Vertical;
-            await temp.Settings.SaveCurrentAsync();
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, settings => settings.Layout = ResponseLayout.Vertical));
         }
     }
 }
