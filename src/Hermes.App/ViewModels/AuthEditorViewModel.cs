@@ -117,7 +117,17 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
 
     public event Action? Changed;
 
-    [ObservableProperty] public partial Option<AuthType> SelectedType { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInherit))]
+    [NotifyPropertyChangedFor(nameof(IsNone))]
+    [NotifyPropertyChangedFor(nameof(IsBasic))]
+    [NotifyPropertyChangedFor(nameof(IsBearer))]
+    [NotifyPropertyChangedFor(nameof(IsApiKey))]
+    [NotifyPropertyChangedFor(nameof(IsOAuth2))]
+    [NotifyPropertyChangedFor(nameof(TypeDescription))]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Chain))]
+    public partial Option<AuthType> SelectedType { get; set; }
 
     [ObservableProperty] public partial string BasicUsername { get; set; } = "";
     [ObservableProperty] public partial string BasicPassword { get; set; } = "";
@@ -126,7 +136,11 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string ApiKeyValue { get; set; } = "";
     [ObservableProperty] public partial Option<ApiKeyLocation> SelectedApiKeyLocation { get; set; }
 
-    [ObservableProperty] public partial Option<OAuth2GrantType> SelectedGrantType { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAuthCodeGrant))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordGrant))]
+    public partial Option<OAuth2GrantType> SelectedGrantType { get; set; }
+
     [ObservableProperty] public partial string OAuthAuthUrl { get; set; } = "";
     [ObservableProperty] public partial string OAuthTokenUrl { get; set; } = "";
     [ObservableProperty] public partial string OAuthClientId { get; set; } = "";
@@ -155,10 +169,14 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     /// <summary>The sign-in address, shown while waiting for authorization when no browser could be opened.</summary>
     [ObservableProperty] public partial string? AuthorizationUrl { get; set; }
 
-    [ObservableProperty] public partial bool IsFetchingToken { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenButtonCommand))]
+    public partial bool IsFetchingToken { get; set; }
 
     /// <summary>Why the last attempt to get a token failed; null while there is no failure to show.</summary>
-    [ObservableProperty] public partial RequestFailureViewModel? Failure { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FailureActionLabel))]
+    public partial RequestFailureViewModel? Failure { get; set; }
 
     /// <summary>The label of the one next step the failure offers.</summary>
     public string FailureActionLabel => Failure?.Model.Actions.FirstOrDefault() switch
@@ -231,38 +249,29 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UsageSummary));
     }
 
+    /// <summary>
+    /// Whether a change to the named property is an edit the user would save. Everything else (derived values, token
+    /// progress, failures) is display state and leaves the owning tab's dirty flag alone.
+    /// </summary>
+    private static bool IsEditProperty(string? propertyName) => propertyName is
+        nameof(SelectedType) or nameof(BasicUsername) or nameof(BasicPassword) or nameof(BearerToken)
+        or nameof(ApiKeyKey) or nameof(ApiKeyValue) or nameof(SelectedApiKeyLocation)
+        or nameof(SelectedGrantType) or nameof(OAuthAuthUrl) or nameof(OAuthTokenUrl) or nameof(OAuthClientId)
+        or nameof(OAuthClientSecret) or nameof(OAuthScope) or nameof(OAuthRedirectUri) or nameof(OAuthState)
+        or nameof(OAuthUsePkce) or nameof(OAuthUsername) or nameof(OAuthPassword) or nameof(SelectedClientAuth)
+        or nameof(OAuthHeaderPrefix) or nameof(OAuthAccessToken) or nameof(TokenExpiry);
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        switch (e.PropertyName)
-        {
-            case nameof(SelectedType):
-                OnPropertyChanged(nameof(IsInherit));
-                OnPropertyChanged(nameof(IsNone));
-                OnPropertyChanged(nameof(IsBasic));
-                OnPropertyChanged(nameof(IsBearer));
-                OnPropertyChanged(nameof(IsApiKey));
-                OnPropertyChanged(nameof(IsOAuth2));
-                OnPropertyChanged(nameof(TypeDescription));
-                OnPropertyChanged(nameof(Summary));
-                OnPropertyChanged(nameof(Chain));
-                // A token failure belongs to the OAuth settings it came from, not to whatever is picked next.
-                Failure = null;
-                break;
-            case nameof(SelectedGrantType):
-                OnPropertyChanged(nameof(IsAuthCodeGrant));
-                OnPropertyChanged(nameof(IsPasswordGrant));
-                Failure = null;
-                break;
-            case nameof(Failure):
-                OnPropertyChanged(nameof(FailureActionLabel));
-                break;
-        }
-
-        if (!_loading && e.PropertyName is not (nameof(TokenStatus) or nameof(Failure) or nameof(AuthorizationUrl) or nameof(IsFetchingToken) or nameof(TokenButtonCommand) or nameof(TypeDescription) or nameof(Summary) or nameof(Chain) or nameof(Overrides) or nameof(HasOverrides) or nameof(UsageSummary))
-            && !e.PropertyName!.StartsWith("Is", StringComparison.Ordinal) && !e.PropertyName.StartsWith("Failure", StringComparison.Ordinal))
+        if (!_loading && IsEditProperty(e.PropertyName))
             Changed?.Invoke();
     }
+
+    // A token failure belongs to the OAuth settings it came from, not to whatever is picked next.
+    partial void OnSelectedTypeChanged(Option<AuthType> value) => Failure = null;
+
+    partial void OnSelectedGrantTypeChanged(Option<OAuth2GrantType> value) => Failure = null;
 
     public void Load(AuthConfig auth)
     {
@@ -326,8 +335,6 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
 
     /// <summary>What the token button does: fetch a token, or cancel the fetch in progress.</summary>
     public ICommand TokenButtonCommand => IsFetchingToken ? CancelTokenCommand : GetNewAccessTokenCommand;
-
-    partial void OnIsFetchingTokenChanged(bool value) => OnPropertyChanged(nameof(TokenButtonCommand));
 
     partial void OnBearerTokenChanged(string value) => UpdateSecret(BearerTokenSecret, value);
 

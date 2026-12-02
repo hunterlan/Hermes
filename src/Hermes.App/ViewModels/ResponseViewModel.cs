@@ -39,13 +39,28 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     /// <summary>The responses saved with the request.</summary>
     public SavedResponsesViewModel Saved { get; }
 
-    [ObservableProperty] public partial bool IsLoading { get; set; }
-    [ObservableProperty] public partial bool HasResponse { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial bool HasResponse { get; set; }
 
     /// <summary>Why there is no response; null while there is one, or none was asked for yet.</summary>
-    [ObservableProperty] public partial RequestFailureViewModel? Failure { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial RequestFailureViewModel? Failure { get; set; }
 
-    [ObservableProperty] public partial ResponseViewMode ViewMode { get; set; } = ResponseViewMode.Pretty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPretty))]
+    [NotifyPropertyChangedFor(nameof(IsRaw))]
+    [NotifyPropertyChangedFor(nameof(IsPreview))]
+    [NotifyPropertyChangedFor(nameof(IsTextView))]
+    [NotifyPropertyChangedFor(nameof(DisplayText))]
+    [NotifyPropertyChangedFor(nameof(DisplayLanguage))]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial ResponseViewMode ViewMode { get; set; } = ResponseViewMode.Pretty;
 
     [ObservableProperty] public partial string StatusText { get; set; } = "";
 
@@ -66,16 +81,28 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial EnvironmentColor SentWithEnvironmentColor { get; set; }
 
     // Timing bar: time to first byte vs download.
-    [ObservableProperty] public partial double WaitMs { get; set; }
-    [ObservableProperty] public partial double DownloadMs { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitText))]
+    [NotifyPropertyChangedFor(nameof(DownloadText))]
+    public partial double WaitMs { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaitText))]
+    [NotifyPropertyChangedFor(nameof(DownloadText))]
+    public partial double DownloadMs { get; set; }
     public string WaitText => $"Wait {WaitMs:0} ms";
     public string DownloadText => $"Download {DownloadMs:0} ms";
 
     [ObservableProperty] public partial string PrettyText { get; set; } = "";
-    [ObservableProperty] public partial string RawText { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial string RawText { get; set; } = "";
     [ObservableProperty] public partial string Language { get; set; } = "text";
     [ObservableProperty] public partial bool IsTooLargeForPretty { get; set; }
-    [ObservableProperty] public partial Bitmap? PreviewImage { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreviewImage))]
+    [NotifyPropertyChangedFor(nameof(PreviewText))]
+    public partial Bitmap? PreviewImage { get; set; }
 
     public List<KeyValueItem> Headers { get; private set; } = [];
     public List<ResponseCookie> Cookies { get; private set; } = [];
@@ -106,40 +133,6 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     /// <summary>Syntax highlighting for the current view mode; Raw is plain text like in Postman.</summary>
     public string DisplayLanguage => ViewMode == ResponseViewMode.Pretty && !IsTooLargeForPretty ? Language : "text";
-
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        switch (e.PropertyName)
-        {
-            case nameof(ViewMode):
-                OnPropertyChanged(nameof(IsPretty));
-                OnPropertyChanged(nameof(IsRaw));
-                OnPropertyChanged(nameof(IsPreview));
-                OnPropertyChanged(nameof(IsTextView));
-                OnPropertyChanged(nameof(DisplayText));
-                OnPropertyChanged(nameof(DisplayLanguage));
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(RawText):
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(HasResponse) or nameof(IsLoading):
-                OnPropertyChanged(nameof(IsEmpty));
-                break;
-            case nameof(Failure):
-                OnPropertyChanged(nameof(IsEmpty));
-                break;
-            case nameof(PreviewImage):
-                OnPropertyChanged(nameof(HasPreviewImage));
-                OnPropertyChanged(nameof(PreviewText));
-                break;
-            case nameof(WaitMs) or nameof(DownloadMs):
-                OnPropertyChanged(nameof(WaitText));
-                OnPropertyChanged(nameof(DownloadText));
-                break;
-        }
-    }
 
     [RelayCommand]
     private void SetViewMode(ResponseViewMode mode) => ViewMode = mode;
