@@ -72,24 +72,33 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
                 response.SetCancelled();
                 return;
             }
-            // Shown first, so a problem while recording can't keep the response off screen.
+            // Shown first, so a problem while recording can't keep the response off screen. The body is decoded
+            // while the send is recorded: waiting for it first would let a Cancel pressed meanwhile drop the record.
             var result = outcome.Result;
+            var shown = Task.CompletedTask;
             if (result.Response is { } received)
-                response.SetResponse(received, sentWith: context.Environment);
+                shown = response.SetResponseAsync(received, sentWith: context.Environment);
             else
                 response.SetFailure(result.Failure ?? RequestFailure.FromMessage("Unknown error"));
 
-            // The request this tab is now: Save As during the send made it a new one, and the response goes with that.
-            var saved = await services.Sender.RecordAsync(new CompletedSend
+            try
             {
-                Model = model,
-                MaskedRequest = pair.Masked,
-                Result = result,
-                KeepResponseWith = request.IsPersisted ? request.RequestId : null,
-            }, _sendCts.Token);
-            // The response is on disk either way; a tab closed while it was written has no list to add it to.
-            if (saved is not null && !_isClosed)
-                response.Saved.AddSaved(saved);
+                // The request this tab is now: Save As during the send made it a new one, and the response goes with that.
+                var saved = await services.Sender.RecordAsync(new CompletedSend
+                {
+                    Model = model,
+                    MaskedRequest = pair.Masked,
+                    Result = result,
+                    KeepResponseWith = request.IsPersisted ? request.RequestId : null,
+                }, _sendCts.Token);
+                // The response is on disk either way; a tab closed while it was written has no list to add it to.
+                if (saved is not null && !_isClosed)
+                    response.Saved.AddSaved(saved);
+            }
+            finally
+            {
+                await shown;
+            }
         }
         finally
         {

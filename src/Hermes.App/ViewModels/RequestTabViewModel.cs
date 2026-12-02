@@ -229,8 +229,9 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         // A response sent and saved while the read ran was put in front of the list meanwhile; the read, queued
         // before its write, doesn't have it, so it stays in front.
         var savedMeanwhile = Response.Saved.Items.Take(Response.Saved.Items.Count - listedBefore).Select(item => item.Saved);
-        Response.Saved.SetSaved([.. savedMeanwhile.Concat(saved).Take(WorkspaceRepository.MaxSavedResponses)],
-            show: Response.IsEmpty);
+        Response.Saved.SetSaved([.. savedMeanwhile.Concat(saved).Take(WorkspaceRepository.MaxSavedResponses)]);
+        if (Response.IsEmpty)
+            await Response.Saved.ShowNewestAsync();
     }
 
     [RelayCommand]

@@ -33,7 +33,7 @@ public class ResponseCollapseViewModelTests
         using var response = new ResponseViewModel(new DialogService(), temp.Settings);
         response.Pane.IsResponseCollapsed = true;
 
-        response.SetResponse(Ok());
+        response.ShowNow(Ok());
 
         Assert.False(response.Pane.IsResponseCollapsed);
     }
@@ -92,7 +92,7 @@ public class ResponseCollapseViewModelTests
             response.Pane.ToggleCollapsedCommand.Execute(null);
             Assert.True(response.Pane.ShowsCollapsedStrip);
 
-            response.SetResponse(Ok());
+            response.ShowNow(Ok());
 
             Assert.False(response.Pane.IsResponseCollapsed);
             Assert.False(response.Pane.ShowsCollapsedStrip);

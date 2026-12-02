@@ -16,14 +16,18 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     private readonly SettingsService _settings;
     private ResponseModel? _response;
 
+    // Goes up each time the pane is asked to show something: a response, a failure, loading or nothing. A body
+    // decoded for an older generation than the current one is dropped.
+    private int _displayGeneration;
+    private bool _isDisposed;
+
     public ResponseViewModel(DialogService dialogs, SettingsService settings)
     {
         _dialogs = dialogs;
         _settings = settings;
         Pane = new ResponsePaneLayoutViewModel(settings);
         Sent = new SentRequestViewModel(dialogs);
-        Saved = new SavedResponsesViewModel();
-        Saved.ShowRequested += OnSavedResponseShowRequested;
+        Saved = new SavedResponsesViewModel(ShowSavedResponseAsync);
     }
 
     /// <summary>How the pane is laid out: stacked or side by side, collapsed, and its split.</summary>
@@ -66,15 +70,6 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial double DownloadMs { get; set; }
     public string WaitText => $"Wait {WaitMs:0} ms";
     public string DownloadText => $"Download {DownloadMs:0} ms";
-
-    private void OnSavedResponseShowRequested(object? sender, SavedResponse saved)
-    {
-        SetResponse(saved.Response);
-        Sent.SetSavedRequest(saved.SentRequest);
-        if (saved.BodyOmitted)
-            RawText = PrettyText = "[Body not saved: larger than 2 MB. Send again to see it.]";
-        OnPropertyChanged(nameof(DisplayText));
-    }
 
     [ObservableProperty] public partial string PrettyText { get; set; } = "";
     [ObservableProperty] public partial string RawText { get; set; } = "";
@@ -151,6 +146,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     public void BeginLoading()
     {
+        _displayGeneration++;
         IsLoading = true;
         Failure = null;
     }
@@ -162,6 +158,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     public void SetFailure(RequestFailure failure)
     {
+        _displayGeneration++;
         IsLoading = false;
         HasResponse = false;
         _response = null;
@@ -171,14 +168,47 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         Pane.Expand();
     }
 
+    /// <summary>
+    /// Shows <paramref name="response"/>. The body is decoded and prettified off the UI thread; until that finishes
+    /// the pane shows the loading state over what it showed before. Completes once the response is on screen.
+    /// </summary>
     /// <param name="sentWith">The environment the request was resolved with; null for none or a saved response, which doesn't record it.</param>
-    public void SetResponse(ResponseModel response, EnvironmentModel? sentWith = null)
+    public Task SetResponseAsync(ResponseModel response, EnvironmentModel? sentWith = null) =>
+        ShowAsync(response, sentWith, bodyNotice: null);
+
+    private async Task<bool> ShowSavedResponseAsync(SavedResponse saved)
     {
-        _response = response;
-        IsLoading = false;
+        var bodyNotice = saved.BodyOmitted ? "[Body not saved: larger than 2 MB. Send again to see it.]" : null;
+        if (!await ShowAsync(saved.Response, sentWith: null, bodyNotice))
+            return false;
+        Sent.SetSavedRequest(saved.SentRequest);
+        return true;
+    }
+
+    /// <summary>True once the response is on screen; false when the pane was asked to show something else meanwhile.</summary>
+    private async Task<bool> ShowAsync(ResponseModel response, EnvironmentModel? sentWith, string? bodyNotice)
+    {
+        var generation = ++_displayGeneration;
+        IsLoading = true;
         Failure = null;
         // Showing a saved earlier response sets the tag again after this, in SavedResponsesViewModel.ShowSaved.
         Saved.ViewingEarlier = null;
+
+        var maxPrettyBytes = _settings.Current.MaxPrettyResponseSizeMb * ByteSizeText.BytesPerMegabyte;
+        var body = await Task.Run(() => ResponseContentDecoder.DecodeForDisplay(response, maxPrettyBytes, bodyNotice));
+        if (generation != _displayGeneration || _isDisposed)
+        {
+            body.PreviewImage?.Dispose();
+            return false;
+        }
+        Apply(response, sentWith, body);
+        return true;
+    }
+
+    private void Apply(ResponseModel response, EnvironmentModel? sentWith, DecodedResponseBody body)
+    {
+        _response = response;
+        IsLoading = false;
         SentWithEnvironmentName = sentWith?.Name;
         SentWithEnvironmentColor = sentWith?.Color ?? EnvironmentColor.None;
 
@@ -193,8 +223,8 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         DownloadMs = Math.Max(0, (response.TotalTime - response.TimeToFirstByte).TotalMilliseconds);
         TimeText = FormatDuration(response.TotalTime);
         TimingDetails = $"Time to first byte: {FormatDuration(response.TimeToFirstByte)}\nDownload: {FormatDuration(response.TotalTime - response.TimeToFirstByte)}\nTotal: {FormatDuration(response.TotalTime)}";
-        SizeText = FormatSize(response.TotalSize);
-        SizeDetails = $"Headers: {FormatSize(response.HeadersSize)}\nBody: {FormatSize(response.BodySize)}\n{response.HttpVersion}";
+        SizeText = ByteSizeText.Format(response.TotalSize);
+        SizeDetails = $"Headers: {ByteSizeText.Format(response.HeadersSize)}\nBody: {ByteSizeText.Format(response.BodySize)}\n{response.HttpVersion}";
 
         Headers = response.Headers.ToList();
         Cookies = response.Cookies.ToList();
@@ -203,18 +233,16 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HeadersBadge));
         OnPropertyChanged(nameof(CookiesBadge));
 
-        var contentType = response.ContentType ?? "";
-        var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) && !contentType.Contains("svg");
         var oldPreview = PreviewImage;
-        PreviewImage = isImage ? ResponseContentDecoder.TryDecodeImage(response.Body) : null;
+        PreviewImage = body.PreviewImage;
         oldPreview?.Dispose();
 
-        IsTooLargeForPretty = response.BodySize > _settings.Current.MaxPrettyResponseSizeMb * 1024L * 1024L;
-        RawText = isImage ? $"[{contentType} image, {FormatSize(response.BodySize)}. Use Preview to view it.]" : ResponseContentDecoder.Decode(response);
-        Language = ResponseContentDecoder.DetectLanguage(contentType, RawText);
-        PrettyText = IsTooLargeForPretty || isImage ? RawText : ResponseContentDecoder.Prettify(RawText, Language);
+        IsTooLargeForPretty = body.IsTooLargeForPretty;
+        RawText = body.RawText;
+        Language = body.Language;
+        PrettyText = body.PrettyText;
 
-        if (isImage)
+        if (body.IsImage)
             ViewMode = ResponseViewMode.Preview;
         else if (ViewMode == ResponseViewMode.Preview)
             ViewMode = ResponseViewMode.Pretty;
@@ -228,6 +256,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     public void Clear()
     {
+        _displayGeneration++;
         _response = null;
         HasResponse = false;
         IsLoading = false;
@@ -243,6 +272,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     /// <summary>Releases the preview image; the view model is not used afterwards.</summary>
     public void Dispose()
     {
+        _isDisposed = true;
         Pane.Dispose();
         var oldPreview = PreviewImage;
         PreviewImage = null;
@@ -284,11 +314,4 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     public static string FormatDuration(TimeSpan time) =>
         time.TotalMilliseconds < 1000 ? $"{time.TotalMilliseconds:0} ms" : $"{time.TotalSeconds:0.00} s";
-
-    public static string FormatSize(long bytes) => bytes switch
-    {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.##} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.##} MB",
-    };
 }

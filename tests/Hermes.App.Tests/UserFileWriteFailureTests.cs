@@ -51,7 +51,7 @@ public class UserFileWriteFailureTests : IDisposable
     public async Task A_response_that_cannot_be_written_is_reported_with_the_file_named()
     {
         var response = new ResponseViewModel(_dialogs, _temp.Settings);
-        response.SetResponse(new ResponseModel { StatusCode = 200, Body = "hello"u8.ToArray(), ContentType = "text/plain" });
+        response.ShowNow(new ResponseModel { StatusCode = 200, Body = "hello"u8.ToArray(), ContentType = "text/plain" });
         var path = UnwritableFile;
 
         var write = response.WriteToFileAsync(path);

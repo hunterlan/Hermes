@@ -46,7 +46,7 @@ public class ResponseHeaderNarrowTests
         var main = UiTestHelpers.ShowMainWindow();
         var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.ActiveTab).Response;
         response.Pane.SetLayoutCommand.Execute(ResponseLayout.Horizontal);
-        response.SetResponse(Created(), new EnvironmentModel { Name = "Production environment", Color = EnvironmentColor.Teal });
+        response.ShowNow(Created(), new EnvironmentModel { Name = "Production environment", Color = EnvironmentColor.Teal });
         prepare?.Invoke(response);
         var view = new ResponseView { DataContext = response };
         var host = new Window { Width = width, Height = 300, Content = view };
@@ -81,11 +81,10 @@ public class ResponseHeaderNarrowTests
 
     private static void SaveThreeResponses(ResponseViewModel response) =>
         response.Saved.SetSaved(
-            [.. Enumerable.Range(0, 3).Select(_ => new SavedResponse { Response = new ResponseModel { StatusCode = 201, ReasonPhrase = "Created" } })],
-            show: false);
+            [.. Enumerable.Range(0, 3).Select(_ => new SavedResponse { Response = new ResponseModel { StatusCode = 201, ReasonPhrase = "Created" } })]);
 
     private static void ViewAnEarlierResponse(ResponseViewModel response) =>
-        response.Saved.ShowSavedCommand.Execute(response.Saved.Items[1]);
+        UiTestHelpers.WaitFor(response.Saved.ShowSavedCommand.ExecuteAsync(response.Saved.Items[1]));
 
     private static Control Item(Shown shown, string name) => name switch
     {
@@ -429,7 +428,7 @@ public class ResponseHeaderNarrowTests
     [AvaloniaFact]
     public void A_long_environment_name_is_trimmed_before_it_is_dropped()
     {
-        var shown = Show(Wide, response => response.SetResponse(Created(), new EnvironmentModel { Name = new string('E', 80) }));
+        var shown = Show(Wide, response => response.ShowNow(Created(), new EnvironmentModel { Name = new string('E', 80) }));
         try
         {
             var environment = Item(shown, "SentWithEnvironment");
@@ -671,7 +670,7 @@ public class ResponseHeaderNarrowTests
     [AvaloniaFact]
     public void The_collapsed_bars_dropped_items_are_past_the_edge_and_draw_nothing_over_the_chevron()
     {
-        var shown = ShowBar(1000, response => response.SetResponse(Created()));
+        var shown = ShowBar(1000, response => response.ShowNow(Created()));
         try
         {
             var chevron = BarItem(shown, "ExpandResponseButton");
@@ -700,7 +699,7 @@ public class ResponseHeaderNarrowTests
     [AvaloniaFact]
     public void Sweeping_the_collapsed_bar_never_lets_the_hint_touch_the_items()
     {
-        var shown = ShowBar(1000, response => response.SetResponse(Created()));
+        var shown = ShowBar(1000, response => response.ShowNow(Created()));
         try
         {
             for (var width = 1000.0; width >= 100; width -= 3)
@@ -719,7 +718,7 @@ public class ResponseHeaderNarrowTests
     [AvaloniaFact]
     public void The_collapsed_bar_drops_the_hint_then_size_then_time_then_the_label_and_never_overlaps()
     {
-        var shown = ShowBar(1000, response => response.SetResponse(Created()));
+        var shown = ShowBar(1000, response => response.ShowNow(Created()));
         try
         {
             Assert.Equal(["ExpandResponseButton", "ResponseLabel", "TimeText", "SizeText", "ShortcutHint"], ShownBarItems(shown));
