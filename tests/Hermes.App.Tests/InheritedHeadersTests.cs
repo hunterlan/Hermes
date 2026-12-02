@@ -397,6 +397,7 @@ public class InheritedHeadersTests
 
             tab.Auth.SelectedType = tab.Auth.Types.Single(t => t.Value == AuthType.Bearer);
             tab.Auth.BearerToken = "own";
+            tab.ApplyPendingEdits();
             Assert.Equal("from auth", TagOf("Authorization"));
         }
         finally

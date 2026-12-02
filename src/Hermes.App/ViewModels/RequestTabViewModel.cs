@@ -14,6 +14,7 @@ namespace Hermes.App.ViewModels;
 public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, IRequestSource
 {
     private readonly RequestChangeTracker _changes = new();
+    private readonly EditDebouncer _editsSettling = new();
 
     // Started the first time the tab is shown; null until then.
     private Task? _savedResponsesLoad;
@@ -61,6 +62,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         Auth.FailureActionRequested += FailureActions.OnFailureActionRequested;
         Response.FailureActionRequested += FailureActions.OnFailureActionRequested;
 
+        _editsSettling.Settled += OnEditsSettled;
         Load(model);
         _changes.MarkSaved(savedSnapshot ?? CurrentSnapshot());
         UpdateDirty();
@@ -151,14 +153,28 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         AfterEdit();
     }
 
-    /// <summary>Runs after each edit: updates the preview, then whether the tab has unsaved edits.</summary>
+    /// <summary>
+    /// Runs after each edit. Both the preview and the dirty check read the whole request, so they wait until typing
+    /// pauses (<see cref="OnEditsSettled"/>). A clean tab is checked at once, though: its first edit marks it unsaved
+    /// straight away, so closing right after it still asks, and the session keeps the draft.
+    /// </summary>
     private void AfterEdit()
     {
         if (_changes.IsLoading)
             return;
+        if (!IsDirty)
+            UpdateDirty();
+        _editsSettling.Restart();
+    }
+
+    private void OnEditsSettled(object? sender, EventArgs e)
+    {
         Preview.Refresh();
         UpdateDirty();
     }
+
+    /// <summary>Updates the preview and the dirty state now for edits still waiting for typing to pause.</summary>
+    public void ApplyPendingEdits() => _editsSettling.Flush();
 
     private void UpdateDirty()
     {
@@ -207,6 +223,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     public override void Dispose()
     {
         _isDisposed = true;
+        _editsSettling.Dispose();
         Sending.Dispose();
         Auth.Dispose();
         Response.Dispose();
@@ -310,6 +327,8 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     /// <summary>The request was renamed from the sidebar. A clean tab stays clean.</summary>
     public void ApplyExternalRename(string name)
     {
+        // An edit reverted just before still counts as one until typing pauses.
+        ApplyPendingEdits();
         var wasDirty = IsDirty;
         Name = name;
         if (!wasDirty)

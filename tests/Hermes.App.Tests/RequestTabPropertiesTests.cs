@@ -14,7 +14,7 @@ public class RequestTabPropertiesTests
         new(RequestTabTestServices.Create(temp), new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe" });
 
     [AvaloniaFact]
-    public void Renaming_marks_the_tab_dirty_and_the_old_name_makes_it_clean_again()
+    public async Task Renaming_marks_the_tab_dirty_and_the_old_name_makes_it_clean_again()
     {
         using var temp = new TempWorkspace();
         using var tab = OpenTab(temp);
@@ -25,8 +25,9 @@ public class RequestTabPropertiesTests
         Assert.Equal("Renamed", tab.Title);
 
         tab.Name = "Probe";
-        Assert.False(tab.IsDirty);
         Assert.Equal("Probe", tab.Title);
+        // Back to clean once typing pauses: only the first edit of a clean tab is checked at once.
+        await UiTestHelpers.WaitUntil(() => !tab.IsDirty);
     }
 
     [AvaloniaFact]
@@ -44,6 +45,7 @@ public class RequestTabPropertiesTests
         Assert.Contains(nameof(RequestTabViewModel.Method), announced);
 
         tab.SelectedMethod = "GET";
+        tab.ApplyPendingEdits();
         Assert.False(tab.IsDirty);
         Assert.Equal("GET", tab.Sections.Method);
     }

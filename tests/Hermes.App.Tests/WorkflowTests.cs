@@ -177,6 +177,7 @@ public class WorkflowTests
             vm.NewRequestCommand.Execute(null);
             var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
             tab.UrlEditor.Url = "https://example.com/items/{{$guid}}";
+            tab.ApplyPendingEdits();
 
             Assert.Equal("https://example.com/items/{{$guid}}", tab.Preview.ResolvedUrl);
         }
