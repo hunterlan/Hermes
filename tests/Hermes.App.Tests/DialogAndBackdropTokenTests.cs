@@ -17,7 +17,7 @@ public class DialogAndBackdropTokenTests
     [AvaloniaFact]
     public void Message_dialog_width_and_padding_come_from_the_tokens()
     {
-        var dialog = new MessageDialog("Delete?", "This can't be undone.", [("Cancel", "cancel", ""), ("Delete", "delete", "danger")]);
+        var dialog = new MessageDialog("Delete?", "This can't be undone.", [new DialogButton("Cancel", "cancel", ""), new DialogButton("Delete", "delete", "danger")]);
 
         Assert.Equal(DoubleToken("WidthMessageDialog"), dialog.Width);
         var layout = Assert.IsType<StackPanel>(dialog.Content);

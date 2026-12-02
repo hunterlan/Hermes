@@ -8,10 +8,10 @@ namespace Hermes.App.Views.Dialogs;
 /// <summary>Simple modal with a message and buttons; returns the id of the clicked button.</summary>
 public sealed class MessageDialog : Window
 {
-    public MessageDialog() : this("", "", [("OK", "ok", "accent")]) { }
+    public MessageDialog() : this("", "", [new DialogButton("OK", "ok", "accent")]) { }
 
-    /// <param name="buttons">(label, result id, style class)</param>
-    public MessageDialog(string title, string message, IEnumerable<(string Label, string Id, string Class)> buttons)
+    /// <param name="buttons">The buttons, in order; each one's <see cref="DialogButton.Id"/> is the result when it is clicked.</param>
+    public MessageDialog(string title, string message, IEnumerable<DialogButton> buttons)
     {
         Title = title;
         Width = (double)this.FindResource("WidthMessageDialog")!;

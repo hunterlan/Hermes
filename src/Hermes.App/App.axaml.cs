@@ -58,7 +58,7 @@ public partial class App : Application
         if (_dataFolderLock is null)
         {
             var message = $"Another Hermes window is using the data folder {dataDirectory}. Switch to that window, or close it and start Hermes again.";
-            SetMainWindow(desktop, new MessageDialog("Hermes can't start", message, [("OK", "ok", "accent")]), showWindow);
+            SetMainWindow(desktop, new MessageDialog("Hermes can't start", message, [new DialogButton("OK", "ok", "accent")]), showWindow);
             return;
         }
 

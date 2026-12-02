@@ -23,21 +23,23 @@ public static class OAuth2FailureDescriber
     private const int MaxServerTextLength = 300;
     private const string UnknownErrorHeadline = "The token server refused the request";
 
-    private static readonly Dictionary<string, (string Headline, string Facts, RequestFailureAction? Action)> KnownErrors = new(StringComparer.Ordinal)
+    private sealed record KnownError(string Headline, string Facts, RequestFailureAction? Action);
+
+    private static readonly Dictionary<string, KnownError> KnownErrors = new(StringComparer.Ordinal)
     {
-        ["invalid_client"] = ("The token server doesn't accept this client",
+        ["invalid_client"] = new("The token server doesn't accept this client",
             "The Client ID or Client Secret is wrong, or is sent the wrong way. Check them and Client Authentication.", null),
-        ["invalid_grant"] = ("The token server rejected the authorization",
+        ["invalid_grant"] = new("The token server rejected the authorization",
             "The authorization code, refresh token or user credentials are invalid, expired or already used. Try again.", RequestFailureAction.Retry),
-        ["invalid_request"] = ("The token server rejected the request",
+        ["invalid_request"] = new("The token server rejected the request",
             "A required value is missing or wrong. Check the fields above.", null),
-        ["unauthorized_client"] = ("This client isn't allowed to get a token this way",
+        ["unauthorized_client"] = new("This client isn't allowed to get a token this way",
             "The token server doesn't allow this client to use the selected grant type.", null),
-        ["unsupported_grant_type"] = ("The token server doesn't support this grant type",
+        ["unsupported_grant_type"] = new("The token server doesn't support this grant type",
             "Choose another grant type.", null),
-        ["invalid_scope"] = ("The token server rejected the scope",
+        ["invalid_scope"] = new("The token server rejected the scope",
             "The scope is invalid, unknown or not allowed for this client. Check the Scope field.", null),
-        ["access_denied"] = ("Access was denied",
+        ["access_denied"] = new("Access was denied",
             "The authorization was not granted.", RequestFailureAction.Retry),
     };
 
@@ -53,9 +55,9 @@ public static class OAuth2FailureDescriber
     /// <summary>The server answered with an OAuth <c>error</c>. The description is the server's text and never becomes a headline.</summary>
     public static RequestFailure FromServerError(string error, string? description, HttpStatusCode? status = null)
     {
-        var known = KnownErrors.GetValueOrDefault(error);
-        var headline = known.Headline ?? UnknownErrorHeadline;
-        var facts = known.Facts is null
+        KnownError? known = KnownErrors.GetValueOrDefault(error);
+        var headline = known?.Headline ?? UnknownErrorHeadline;
+        var facts = known is null
             ? DescribeUnknownError(error, description)
             : string.IsNullOrWhiteSpace(description) ? known.Facts : $"{known.Facts} The server said: {Truncate(description)}";
 
@@ -71,7 +73,7 @@ public static class OAuth2FailureDescriber
             Headline = headline,
             Facts = facts,
             Details = details,
-            Actions = known.Action is { } action ? [action] : [],
+            Actions = known?.Action is { } action ? [action] : [],
         };
     }
 

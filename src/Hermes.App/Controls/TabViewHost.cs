@@ -23,8 +23,10 @@ public sealed class TabViewHost : Panel
     public static readonly StyledProperty<int> MaxLiveViewsProperty =
         AvaloniaProperty.Register<TabViewHost, int>(nameof(MaxLiveViews), 3, coerce: (_, value) => Math.Max(1, value));
 
+    private sealed record LiveView(object Tab, ContentControl Host);
+
     // Most recently used first; each entry hosts one tab's view.
-    private readonly List<(object Tab, ContentControl Host)> _liveViews = [];
+    private readonly List<LiveView> _liveViews = [];
     private INotifyCollectionChanged? _observedTabs;
 
     public object? ActiveTab
@@ -104,7 +106,7 @@ public sealed class TabViewHost : Panel
             activeHost = new ContentControl { Content = activeTab };
             Children.Add(activeHost);
         }
-        _liveViews.Insert(0, (activeTab, activeHost));
+        _liveViews.Insert(0, new LiveView(activeTab, activeHost));
 
         // Show the new view before hiding the old one, so focus has somewhere to go.
         activeHost.IsVisible = true;

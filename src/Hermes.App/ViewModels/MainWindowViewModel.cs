@@ -19,8 +19,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private bool _windowClosed;
     private bool _syncingEnvironment;
 
+    private sealed record HistoryDraft(RequestTabViewModel Tab, string OpenedContent);
+
     /// <summary>The last History draft opened and its content then; with tabs off an untouched one is replaced without asking.</summary>
-    private (RequestTabViewModel Tab, string OpenedContent)? _historyDraft;
+    private HistoryDraft? _historyDraft;
 
     public MainWindowViewModel(TabServices services)
     {
@@ -301,7 +303,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         RequestTabViewModel? draft = null;
         if (await OpenNewTabAsync(() => draft = DraftTab(model)) && draft is not null)
-            _historyDraft = (draft, ContentOf(draft));
+            _historyDraft = new HistoryDraft(draft, ContentOf(draft));
     }
 
     /// <summary>A tab for an unsaved request, compared against a blank one so it shows as modified.</summary>
