@@ -3,7 +3,7 @@ using Hermes.Core.Models;
 
 namespace Hermes.App.ViewModels.Sidebar;
 
-public sealed class HistoryItemViewModel(HistoryEntry entry)
+public sealed class HistoryItemViewModel(HistoryEntry entry) : HistoryRowViewModel
 {
     public HistoryEntry Entry { get; } = entry;
     public string Method => Entry.Request.Method;
