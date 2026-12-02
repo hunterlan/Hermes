@@ -25,18 +25,6 @@ public class DialogAndBackdropTokenTests
     }
 
     [AvaloniaFact]
-    public void Prompt_dialog_width_padding_and_button_gap_come_from_the_tokens()
-    {
-        var dialog = new PromptDialog("Rename", "Name", "Users", "Rename");
-
-        Assert.Equal(DoubleToken("WidthPromptDialog"), dialog.Width);
-        var layout = Assert.IsType<StackPanel>(dialog.Content);
-        Assert.Equal(ThicknessToken("DialogPadding"), layout.Margin);
-        var buttons = Assert.IsType<StackPanel>(layout.Children[^1]);
-        Assert.Equal(ThicknessToken("PromptButtonsMargin"), buttons.Margin);
-    }
-
-    [AvaloniaFact]
     public void Command_palette_backdrop_uses_the_palette_brush()
     {
         var (window, _) = UiTestHelpers.ShowMainWindow();

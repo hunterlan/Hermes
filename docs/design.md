@@ -169,14 +169,12 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 
 ### Dialogs
 
-Message and prompt dialogs. They size to their content in height, so only the width is set.
+Message dialogs (title, text and buttons). They size to their content in height, so only the width is set.
 
 | Token | Value | Use for |
 |---|---|---|
-| `WidthMessageDialog` | 440 | The width of a message dialog (title, text and buttons) |
-| `WidthPromptDialog` | 420 | The width of a prompt dialog (title, label, text box and buttons) |
+| `WidthMessageDialog` | 440 | The width of a message dialog |
 | `DialogPadding` | 20 on every side | The space between a dialog's edge and its content |
-| `PromptButtonsMargin` | 6 above | The gap between a prompt's text box and its buttons |
 
 ### Narrow response header
 

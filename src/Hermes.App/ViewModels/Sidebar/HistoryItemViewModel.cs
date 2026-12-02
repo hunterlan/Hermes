@@ -8,7 +8,6 @@ public sealed class HistoryItemViewModel(HistoryEntry entry) : HistoryRowViewMod
     public HistoryEntry Entry { get; } = entry;
     public string Method => Entry.Request.Method;
     public string Url => Entry.Request.Url.Length == 0 ? "(no URL)" : Entry.Request.Url;
-    public string Time => Entry.Timestamp.LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
     public string Status => Entry.StatusCode?.ToString(CultureInfo.InvariantCulture) ?? "ERR";
     public bool IsSuccess => Entry.StatusCode is >= 200 and < 400;
     public bool IsError => !IsSuccess;

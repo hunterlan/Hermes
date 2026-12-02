@@ -104,12 +104,6 @@ public sealed class DialogService
         };
     }
 
-    public async Task<string?> PromptAsync(string title, string label, string initial = "", string okText = "Create")
-    {
-        var dialog = new PromptDialog(title, label, initial, okText);
-        return await ShowDialogAsync<string>(dialog);
-    }
-
     public async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool allowMultiple, params FilePickerFileType[] types)
     {
         var files = await Top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
