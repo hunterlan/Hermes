@@ -177,6 +177,7 @@ public class RequestTabUrlSyncTests
         Assert.True(tab.IsDirty);
 
         tab.UrlEditor.Url = "https://example.com/users/:id?x=1";
+        tab.ApplyPendingEdits();
         Assert.False(tab.IsDirty);
         Assert.Equal(["x=1"], Pairs(tab.UrlEditor.Params));
     }

@@ -42,6 +42,22 @@ public class EditorTests
     }
 
     [AvaloniaFact]
+    public void Typing_hands_over_the_documents_text_without_building_it_again()
+    {
+        var editor = new CodeEditor { Text = "{}" };
+        var window = new Window { Content = editor, Width = 400, Height = 300 };
+        window.Show();
+        var inner = Assert.IsType<TextEditor>(editor.Content);
+
+        inner.Document.Insert(1, "\"a\": 1");
+
+        // The document builds its text once per change and keeps it; the bound value is that same string.
+        Assert.Equal("{\"a\": 1}", editor.Text);
+        Assert.Same(inner.Document.Text, editor.Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Preview_text_is_only_filled_in_preview_mode()
     {
         var response = new ResponseViewModel(App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<SettingsService>());
