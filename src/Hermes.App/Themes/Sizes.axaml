@@ -58,9 +58,7 @@
   <x:Double x:Key="ImportErrorsMaxHeight">60</x:Double>
   <x:Double x:Key="ImportPasteMinHeight">80</x:Double>
 
-  <!-- Message and prompt dialogs: their widths, the padding around their content, and the gap above the buttons of a prompt -->
+  <!-- Message dialogs: their width, and the padding around their content -->
   <x:Double x:Key="WidthMessageDialog">440</x:Double>
-  <x:Double x:Key="WidthPromptDialog">420</x:Double>
   <Thickness x:Key="DialogPadding">20</Thickness>
-  <Thickness x:Key="PromptButtonsMargin">0,6,0,0</Thickness>
 </ResourceDictionary>
