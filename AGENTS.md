@@ -13,6 +13,7 @@ If avalonia-docs MCP is available, use it when you need additional information r
 - Each class, record, enum must have own file, unless they are private and used by other class.
 - Fields of the class/record must be above methods.
 - Prefer to return class over tuples.
+- Prefer constant variables over magic numbers.
 - Avoid using Func<T> since it is hard to read and maintain.
 
 ## UI instructions
