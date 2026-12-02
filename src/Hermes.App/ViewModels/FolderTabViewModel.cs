@@ -23,7 +23,7 @@ public sealed partial class FolderTabViewModel : TabViewModelBase
         Auth.FailureActionRequested += OnAuthFailureActionRequested;
         Auth.ScopeProvider = BuildScope;
         Auth.InheritedAuthProvider = () => CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new Core.Auth.EffectiveAuth(AuthConfig.NoAuth(), null);
-        Auth.ChainProvider = () => (AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
+        Auth.ChainProvider = () => new AuthChainSource(AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
         Auth.ContainedItemsProvider = () => _folder.Items;
         HeadersEditor = new ContainerHeadersViewModel(services, folder.Id, isFolder: true);
         HeadersEditor.Headers.Changed += UpdateDirty;

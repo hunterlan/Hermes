@@ -6,18 +6,18 @@ namespace Hermes.App.ViewModels;
 public static class AuthInheritance
 {
     /// <summary>The collection and folders above an item, outermost first.</summary>
-    public static IReadOnlyList<(string Kind, string Name, AuthConfig Auth)> OuterLevels(Core.Requests.RequestContext? context)
+    public static IReadOnlyList<AuthLevel> OuterLevels(Core.Requests.RequestContext? context)
     {
         if (context?.Collection is not { } collection)
             return [];
-        return [("Collection", collection.Name, collection.Auth), .. context.Folders.Select(f => ("Folder", f.Name, f.Auth))];
+        return [new AuthLevel("Collection", collection.Name, collection.Auth), .. context.Folders.Select(folder => new AuthLevel("Folder", folder.Name, folder.Auth))];
     }
 
     public static string Label(AuthType type) =>
         AuthEditorViewModel.BaseTypes.FirstOrDefault(t => t.Value == type)?.Label ?? type.ToString();
 
     /// <summary>Levels from the outermost (collection) to <paramref name="self"/>; the nearest level that sets auth is the source.</summary>
-    public static List<InheritanceChainNode> Chain(IReadOnlyList<(string Kind, string Name, AuthConfig Auth)> outerLevels, (string Kind, string Name, AuthConfig Auth) self)
+    public static List<InheritanceChainNode> Chain(IReadOnlyList<AuthLevel> outerLevels, AuthLevel self)
     {
         var levels = outerLevels.Append(self).ToList();
         var source = levels.FindLastIndex(l => l.Auth.Type != AuthType.Inherit);

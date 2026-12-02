@@ -29,13 +29,15 @@ public class TokenFailureViewTests
     private static OAuth2Auth ClientCredentials(string tokenUrl) =>
         new() { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = tokenUrl, ClientId = "client" };
 
-    private static (Window Window, AuthEditorView View) Show(AuthEditorViewModel editor)
+    private sealed record ShownAuthEditor(Window Window, AuthEditorView View);
+
+    private static ShownAuthEditor Show(AuthEditorViewModel editor)
     {
         var view = new AuthEditorView { DataContext = editor };
         var window = new Window { Content = view, Width = 1000, Height = 800 };
         window.Show();
         UiTestHelpers.Pump();
-        return (window, view);
+        return new ShownAuthEditor(window, view);
     }
 
     private static T Find<T>(Control root, string name) where T : Control =>

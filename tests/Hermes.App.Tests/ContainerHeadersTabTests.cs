@@ -23,7 +23,9 @@ public class ContainerHeadersTabTests
         row.Enabled = enabled;
     }
 
-    private static async Task<(CollectionModel Collection, FolderModel Outer, FolderModel Inner, HttpRequestModel Request)> CreateTreeAsync()
+    private sealed record FolderTree(CollectionModel Collection, FolderModel Outer, FolderModel Inner, HttpRequestModel Request);
+
+    private static async Task<FolderTree> CreateTreeAsync()
     {
         var collection = await Workspace.CreateCollectionAsync("Headers " + Guid.NewGuid());
         collection.Headers = [new KeyValueItem("X-Api-Version", "1"), new KeyValueItem("Accept", "*/*")];
@@ -34,7 +36,7 @@ public class ContainerHeadersTabTests
         await Workspace.AddNodeAsync(collection, outer, inner);
         await Workspace.AddNodeAsync(collection, inner, request);
         await Workspace.SaveCollectionAsync(collection);
-        return (collection, outer, inner, request);
+        return new FolderTree(collection, outer, inner, request);
     }
 
     [AvaloniaFact]

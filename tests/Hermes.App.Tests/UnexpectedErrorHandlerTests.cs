@@ -13,14 +13,16 @@ public class UnexpectedErrorHandlerTests
     private static StorageErrorDialog? DialogOf(Window owner) =>
         owner.OwnedWindows.OfType<StorageErrorDialog>().SingleOrDefault();
 
-    private static (Window Window, UnexpectedErrorHandler Handler, Func<int> Quits) Create(bool withWindow = true)
+    private sealed record CreatedHandler(Window Window, UnexpectedErrorHandler Handler, Func<int> Quits);
+
+    private static CreatedHandler Create(bool withWindow = true)
     {
         var window = new Window { Width = 800, Height = 600 };
         if (withWindow)
             window.Show();
         var quits = 0;
         var handler = new UnexpectedErrorHandler(withWindow ? new DialogService { Owner = window } : new DialogService(), () => quits++);
-        return (window, handler, () => quits);
+        return new CreatedHandler(window, handler, () => quits);
     }
 
     [AvaloniaFact]

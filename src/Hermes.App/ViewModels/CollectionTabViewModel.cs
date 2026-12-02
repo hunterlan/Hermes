@@ -20,7 +20,7 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase
         Auth = services.CreateAuthEditor(allowInherit: false);
         Auth.FailureActionRequested += OnAuthFailureActionRequested;
         Auth.ScopeProvider = BuildScope;
-        Auth.ChainProvider = () => ([], "Collection", Name);
+        Auth.ChainProvider = () => new AuthChainSource([], "Collection", Name);
         Auth.ContainedItemsProvider = () => _collection.Items;
         Auth.Changed += UpdateDirty;
         Variables.Changed += UpdateDirty;

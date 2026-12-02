@@ -105,18 +105,20 @@ public class TabStripTests
         }
     }
 
+    private sealed record WindowWithTabs(Window Window, MainWindowViewModel ViewModel);
+
     /// <summary>
     /// Shows a window with exactly <paramref name="tabCount"/> request tabs. The saved session is restored on
     /// startup, so the leftover tabs are removed first.
     /// </summary>
-    private static (Window Window, MainWindowViewModel ViewModel) OpenWindowWithTabs(int tabCount)
+    private static WindowWithTabs OpenWindowWithTabs(int tabCount)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         RemoveAllTabs(vm);
         for (var i = 0; i < tabCount; i++)
             vm.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
-        return (window, vm);
+        return new WindowWithTabs(window, vm);
     }
 
     private static void CloseWindow(Window window, MainWindowViewModel vm)

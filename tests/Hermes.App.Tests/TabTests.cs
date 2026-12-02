@@ -19,23 +19,27 @@ public class TabTests
     private static WorkspaceService Workspace => App.Services.GetRequiredService<WorkspaceService>();
     private static SettingsService Settings => App.Services.GetRequiredService<SettingsService>();
 
+    private sealed record EmptyWindow(Views.MainWindow Window, MainWindowViewModel ViewModel);
+
+    private sealed record CreatedRequests(CollectionModel Collection, HttpRequestModel First, HttpRequestModel Second);
+
     /// <summary>The session is shared across tests, so start from an empty strip.</summary>
-    private static (Views.MainWindow, MainWindowViewModel) ShowEmptyWindow()
+    private static EmptyWindow ShowEmptyWindow()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         foreach (var tab in vm.Tabs.ToList())
             vm.RemoveTab(tab);
-        return (window, vm);
+        return new EmptyWindow(window, vm);
     }
 
-    private static async Task<(CollectionModel Collection, HttpRequestModel First, HttpRequestModel Second)> CreateRequestsAsync(string name, string requestName = "")
+    private static async Task<CreatedRequests> CreateRequestsAsync(string name, string requestName = "")
     {
         var collection = await Workspace.CreateCollectionAsync(name + " " + Guid.NewGuid());
         var first = new HttpRequestModel { Name = requestName.Length > 0 ? requestName : "First " + Guid.NewGuid() };
         var second = new HttpRequestModel { Name = "Second " + Guid.NewGuid() };
         await Workspace.AddNodeAsync(collection, null, first);
         await Workspace.AddNodeAsync(collection, null, second);
-        return (collection, first, second);
+        return new CreatedRequests(collection, first, second);
     }
 
     [AvaloniaFact]

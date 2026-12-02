@@ -50,7 +50,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         Auth.VerifySslProvider = () => Settings.VerifySsl;
         Auth.SslSourceProvider = () => Settings.VerifySslOverride is null ? SslSettingSource.AppWide : SslSettingSource.Request;
         Auth.InheritedAuthProvider = () => CreateContext().ResolveAuth(AuthConfig.Inherit());
-        Auth.ChainProvider = () => (AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
+        Auth.ChainProvider = () => new AuthChainSource(AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
 
         // Saved responses are read once the tab is shown (LoadSavedResponsesAsync), not here: a tab made only for its
         // snapshot, or restored behind another, never touches the disk.
