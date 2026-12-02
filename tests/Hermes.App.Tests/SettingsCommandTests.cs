@@ -71,6 +71,33 @@ public class SettingsCommandTests : IDisposable
         Assert.Equal(temp.Settings.Current.Theme, SettingsStore.Load().Theme);
     }
 
+    [AvaloniaFact]
+    public async Task A_theme_or_layout_change_replaces_the_current_settings_with_a_new_complete_object()
+    {
+        using var temp = new TempWorkspace();
+        using var pane = new ResponsePaneLayoutViewModel(temp.Settings);
+        var before = temp.Settings.Current;
+        var themeBefore = before.Theme;
+        var seenWhenChanged = new List<AppSettings>();
+        temp.Settings.Changed += () => seenWhenChanged.Add(temp.Settings.Current);
+
+        await temp.Settings.ToggleThemeAsync();
+
+        var afterTheme = temp.Settings.Current;
+        Assert.NotSame(before, afterTheme);
+        Assert.Equal(ResponseLayout.Vertical, afterTheme.Layout);
+        Assert.Equal(themeBefore, before.Theme);
+        Assert.Same(afterTheme, seenWhenChanged.Single());
+
+        await pane.SetLayoutCommand.ExecuteAsync(ResponseLayout.Horizontal);
+
+        Assert.NotSame(afterTheme, temp.Settings.Current);
+        Assert.Equal(ResponseLayout.Horizontal, temp.Settings.Current.Layout);
+        Assert.Equal(afterTheme.Theme, temp.Settings.Current.Theme);
+        Assert.Equal(ResponseLayout.Vertical, afterTheme.Layout);
+        Assert.Equal(ResponseLayout.Horizontal, SettingsStore.Load().Layout);
+    }
+
     [AvaloniaFact(Timeout = 30_000)]
     public void Updating_settings_while_waiting_on_the_UI_thread_does_not_deadlock()
     {

@@ -22,22 +22,24 @@ public class RequestSettingsViewModelTests : IAsyncDisposable
         return new RequestSettingsViewModel(_appSettings);
     }
 
-    /// <summary>Changes the app settings in place, the way the app does for a one-setting change.</summary>
-    private async Task SetAppSettings(bool followRedirects, bool verifySsl)
-    {
-        _appSettings.Current.FollowRedirects = followRedirects;
-        _appSettings.Current.VerifySsl = verifySsl;
-        await _appSettings.SaveCurrentAsync();
-    }
+    /// <summary>Saves the app settings with the given values, the way the app does for a change.</summary>
+    private async Task SetAppSettings(bool followRedirects, bool verifySsl) =>
+        await _appSettings.SaveChangedAsync(SettingsCopy.With(_appSettings.Current, settings =>
+        {
+            settings.FollowRedirects = followRedirects;
+            settings.VerifySsl = verifySsl;
+        }));
 
     // The app settings are shared, so they are put back, waiting until that is written.
     public async ValueTask DisposeAsync()
     {
         if (_appSettings is null)
             return;
-        _appSettings.Current.FollowRedirects = _originalFollowRedirects;
-        _appSettings.Current.VerifySsl = _originalVerifySsl;
-        await _appSettings.SaveCurrentAsync();
+        await _appSettings.SaveChangedAsync(SettingsCopy.With(_appSettings.Current, settings =>
+        {
+            settings.FollowRedirects = _originalFollowRedirects;
+            settings.VerifySsl = _originalVerifySsl;
+        }));
     }
 
     private static string Serialized(RequestSettings settings) =>
