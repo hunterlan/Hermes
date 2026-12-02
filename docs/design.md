@@ -52,6 +52,7 @@ Use resources, never literal values. Colours are `{DynamicResource …}` (they c
 | `VarResolvedBgBrush` | `#172A44` | `#E1ECFB` | Behind resolved variables; sidebar drop-target highlight while dragging |
 | `VarUnresolvedBrush` | `#F0B84A` | `#7D5200` | Unresolved variables; Hermes asks before sending |
 | `VarUnresolvedBgBrush` | `#3A2F14` | `#FBEFD4` | Behind unresolved variables |
+| `CommandPaletteBackdropBrush` | `#66000000` | `#66000000` | The scrim behind the command palette (Ctrl+K) |
 
 Every text colour passes 4.5:1 on the surfaces it's used on, in both themes.
 
@@ -165,6 +166,17 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 | `ResponseStripWidth` | 44 | The response pane collapsed to a vertical strip in side-by-side layout; dragging the splitter this close to the right edge collapses it |
 | `SizeStatusDot` | 10 | The status dot (or the no-response icon) on the collapsed strip |
 | `WidthSentWithMinimum` | 64 | The least the response header's "sent with" environment is squeezed to; below that the header drops it (see below) |
+
+### Dialogs
+
+Message and prompt dialogs. They size to their content in height, so only the width is set.
+
+| Token | Value | Use for |
+|---|---|---|
+| `WidthMessageDialog` | 440 | The width of a message dialog (title, text and buttons) |
+| `WidthPromptDialog` | 420 | The width of a prompt dialog (title, label, text box and buttons) |
+| `DialogPadding` | 20 on every side | The space between a dialog's edge and its content |
+| `PromptButtonsMargin` | 6 above | The gap between a prompt's text box and its buttons |
 
 ### Narrow response header
 
