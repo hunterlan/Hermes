@@ -23,8 +23,9 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     ];
 
     private readonly OAuth2Service _oauth;
-    private readonly Func<Uri, Task<bool>> _openBrowser;
-    private readonly Func<string, Task> _copyText;
+    private readonly BrowserOpener _openBrowser;
+    private readonly TextCopier _copyText;
+    private readonly IAuthEditorContext _context;
     private readonly TimeProvider _timeProvider;
     private bool _loading;
     private CancellationTokenSource? _tokenCts;
@@ -32,13 +33,15 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     private DateTimeOffset? _expiresAt;
 
     /// <param name="openBrowser">Opens a URL in the system browser; false when none could be launched.</param>
-    public AuthEditorViewModel(OAuth2Service oauth, Func<Uri, Task<bool>> openBrowser, Func<string, Task> copyText, bool allowInherit,
-        TimeProvider? timeProvider = null)
+    /// <param name="context">The tab that owns the editor. Asked for its values only when they are needed, so it may still be under construction.</param>
+    public AuthEditorViewModel(OAuth2Service oauth, BrowserOpener openBrowser, TextCopier copyText, IAuthEditorContext context,
+        bool allowInherit, TimeProvider? timeProvider = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
         _oauth = oauth;
         _openBrowser = openBrowser;
         _copyText = copyText;
+        _context = context;
         Types = allowInherit ? [InheritOption, .. BaseTypes] : BaseTypes;
         SelectedType = allowInherit ? InheritOption : BaseTypes[0];
         SelectedApiKeyLocation = ApiKeyLocations[0];
@@ -64,15 +67,6 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         new("Send client credentials in body", OAuth2ClientAuthentication.Body),
     ];
 
-    /// <summary>Supplies the variables in effect, for resolving OAuth fields when fetching a token.</summary>
-    public Func<VariableScope>? ScopeProvider { get; set; }
-
-    /// <summary>Whether token requests verify SSL certificates: the setting in effect where the auth is edited.</summary>
-    public Func<bool> VerifySslProvider { get; set; } = () => true;
-
-    /// <summary>Where the setting from <see cref="VerifySslProvider"/> comes from: the request's own override, or the app-wide setting.</summary>
-    public Func<SslSettingSource> SslSourceProvider { get; set; } = () => SslSettingSource.AppWide;
-
     /// <summary>
     /// Raised for a next step this editor can't carry out itself: opening the request's settings or the app's. The tab
     /// that owns the editor handles it, in the same place as the next steps of a response.
@@ -85,20 +79,17 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     /// <summary>Asks the view to put the cursor in <paramref name="field"/>.</summary>
     public void RequestFocus(AuthEditorField field) => FocusRequested?.Invoke(field);
 
-    /// <summary>Supplies the effective auth when "inherit" is selected, for the explanatory text.</summary>
-    public Func<EffectiveAuth>? InheritedAuthProvider { get; set; }
-
-    /// <summary>Supplies the levels above the edited item (outermost first) plus its own kind and name, for "where does auth come from".</summary>
-    public Func<AuthChainSource>? ChainProvider { get; set; }
-
-    /// <summary>For collections and folders: the items whose auth this one supplies.</summary>
-    public Func<IEnumerable<CollectionNode>>? ContainedItemsProvider { get; set; }
-
-    public IReadOnlyList<InheritanceChainNode> Chain =>
-        ChainProvider?.Invoke() is { } source ? AuthInheritance.Chain(source.OuterLevels, new AuthLevel(source.Kind, source.Name, ToModel())) : [];
+    public IReadOnlyList<InheritanceChainNode> Chain
+    {
+        get
+        {
+            var source = _context.ChainSource();
+            return AuthInheritance.Chain(source.OuterLevels, new AuthLevel(source.Kind, source.Name, ToModel()));
+        }
+    }
 
     public IReadOnlyList<AuthOverride> Overrides =>
-        ContainedItemsProvider is { } items ? AuthInheritance.Usage(items()).Overrides : [];
+        _context.ContainedItems() is { } items ? AuthInheritance.Usage(items).Overrides : [];
 
     public bool HasOverrides => Overrides.Count > 0;
 
@@ -106,9 +97,9 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (ContainedItemsProvider is not { } items)
+            if (_context.ContainedItems() is not { } items)
                 return null;
-            var usage = AuthInheritance.Usage(items());
+            var usage = AuthInheritance.Usage(items);
             var used = usage.Inheriting == 1 ? "Used by 1 request" : $"Used by {usage.Inheriting} requests";
             var overrideCount = usage.Overrides.Count;
             return overrideCount == 0 ? $"{used}." : $"{used}. {overrideCount} {(overrideCount == 1 ? "overrides" : "override")}.";
@@ -213,7 +204,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (InheritedAuthProvider?.Invoke() is not { } effective)
+            if (_context.ResolveInheritedAuth() is not { } effective)
                 return "This request is using the authorization of its parent.";
             var source = effective.InheritedFrom is null ? "its parent" : $"\"{effective.InheritedFrom}\"";
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
@@ -232,7 +223,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         {
             if (!IsInherit)
                 return SelectedType.Label;
-            if (InheritedAuthProvider?.Invoke() is not { } effective)
+            if (_context.ResolveInheritedAuth() is not { } effective)
                 return "Inherited";
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
             return effective.InheritedFrom is null ? $"Inherited · {label}" : $"Inherited · {label} from {effective.InheritedFrom}";
@@ -377,8 +368,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         _tokenCts = new CancellationTokenSource();
         try
         {
-            var scope = ScopeProvider?.Invoke() ?? VariableScope.Empty;
-            var result = await _oauth.GetTokenAsync(ToModel().OAuth2, scope, OpenBrowserAsync, VerifySslProvider(), _tokenCts.Token, SslSourceProvider());
+            var result = await _oauth.GetTokenAsync(ToModel().OAuth2, _context.BuildScope(), OpenBrowserAsync, _context.VerifySsl, _tokenCts.Token, _context.SslSource);
             if (result.IsSuccess)
             {
                 _refreshToken = result.RefreshToken;
@@ -413,7 +403,7 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     private void ShowFailure(RequestFailure failure)
     {
         TokenStatus = "";
-        Failure = new RequestFailureViewModel(failure, _copyText);
+        Failure = new RequestFailureViewModel(failure, text => _copyText(text));
         // The one thing to change is the callback port, so the cursor goes there.
         if (failure.Kind == RequestFailureKind.CallbackPortInUse)
             FocusRequested?.Invoke(AuthEditorField.CallbackUrl);

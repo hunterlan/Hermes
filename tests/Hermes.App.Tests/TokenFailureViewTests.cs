@@ -18,10 +18,11 @@ namespace Hermes.App.Tests;
 /// <summary>The Auth panel's failure block: what it shows when getting a token fails, and what its one action does.</summary>
 public class TokenFailureViewTests
 {
-    private static AuthEditorViewModel CreateEditor(OAuth2Service oauth, OAuth2Auth settings, Func<string, Task>? copyText = null,
-        Func<Uri, Task<bool>>? openBrowser = null)
+    private static AuthEditorViewModel CreateEditor(OAuth2Service oauth, OAuth2Auth settings, TextCopier? copyText = null,
+        BrowserOpener? openBrowser = null, TestAuthEditorContext? context = null)
     {
-        var editor = new AuthEditorViewModel(oauth, openBrowser ?? (_ => Task.FromResult(true)), copyText ?? (_ => Task.CompletedTask), allowInherit: false);
+        var editor = new AuthEditorViewModel(oauth, openBrowser ?? (_ => Task.FromResult(true)), copyText ?? (_ => Task.CompletedTask),
+            context ?? new TestAuthEditorContext(), allowInherit: false);
         editor.Load(new AuthConfig { Type = AuthType.OAuth2, OAuth2 = settings });
         return editor;
     }
@@ -108,9 +109,8 @@ public class TokenFailureViewTests
     {
         using var server = new LocalHttpsServer(TestCertificates.SelfSigned());
         using var oauth = new OAuth2Service();
-        var editor = CreateEditor(oauth, ClientCredentials(server.Url + "token"));
+        var editor = CreateEditor(oauth, ClientCredentials(server.Url + "token"), context: new TestAuthEditorContext { SslSource = SslSettingSource.Request });
         var openedRequestSettings = 0;
-        editor.SslSourceProvider = () => SslSettingSource.Request;
         editor.FailureActionRequested += (_, args) => openedRequestSettings += args.Action == RequestFailureAction.OpenRequestSettings ? 1 : 0;
         var (window, view) = Show(editor);
 
@@ -132,13 +132,14 @@ public class TokenFailureViewTests
         try
         {
             var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
-            Assert.Equal(SslSettingSource.AppWide, tab.Auth.SslSourceProvider());
+            IAuthEditorContext context = tab;
+            Assert.Equal(SslSettingSource.AppWide, context.SslSource);
 
             tab.Settings.VerifySslOverride = false;
-            Assert.Equal(SslSettingSource.Request, tab.Auth.SslSourceProvider());
+            Assert.Equal(SslSettingSource.Request, context.SslSource);
 
             tab.Settings.UseDefaultSettingsCommand.Execute(null);
-            Assert.Equal(SslSettingSource.AppWide, tab.Auth.SslSourceProvider());
+            Assert.Equal(SslSettingSource.AppWide, context.SslSource);
         }
         finally
         {

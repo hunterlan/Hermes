@@ -8,10 +8,11 @@ using Hermes.Core.Models.Auth;
 using Hermes.Core.Requests;
 using Hermes.Core.Serialization;
 using Hermes.Core.Storage;
+using Hermes.Core.Variables;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, IRequestSource
+public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, IRequestSource, IAuthEditorContext
 {
     private readonly RequestChangeTracker _changes = new();
     private readonly EditDebouncer _editsSettling = new();
@@ -44,13 +45,8 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         Settings.Changed += AfterEdit;
         Sections = new ComposerSectionsViewModel(UrlEditor, Body, Settings);
 
-        Auth = services.CreateAuthEditor(allowInherit: true);
+        Auth = services.CreateAuthEditor(allowInherit: true, this);
         Auth.Changed += AfterEdit;
-        Auth.ScopeProvider = () => CreateContext().BuildScope();
-        Auth.VerifySslProvider = () => Settings.VerifySsl;
-        Auth.SslSourceProvider = () => Settings.VerifySslOverride is null ? SslSettingSource.AppWide : SslSettingSource.Request;
-        Auth.InheritedAuthProvider = () => CreateContext().ResolveAuth(AuthConfig.Inherit());
-        Auth.ChainProvider = () => new AuthChainSource(AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
 
         // Saved responses are read once the tab is shown (LoadSavedResponsesAsync), not here: a tab made only for its
         // snapshot, or restored behind another, never touches the disk.
@@ -136,6 +132,20 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     private string CurrentSnapshot() => ModelCloner.Serialize(BuildModel());
 
     public RequestContext CreateContext() => Services.Workspace.CreateContext(RequestId);
+
+    // The auth editor asks for these when it needs them, so they are not set up in the constructor.
+    VariableScope IAuthEditorContext.BuildScope() => CreateContext().BuildScope();
+
+    bool IAuthEditorContext.VerifySsl => Settings.VerifySsl;
+
+    SslSettingSource IAuthEditorContext.SslSource =>
+        Settings.VerifySslOverride is null ? SslSettingSource.AppWide : SslSettingSource.Request;
+
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() => CreateContext().ResolveAuth(AuthConfig.Inherit());
+
+    AuthChainSource IAuthEditorContext.ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
+
+    IEnumerable<CollectionNode>? IAuthEditorContext.ContainedItems() => null;
 
     // ---- change tracking ----
     // Edits are what the URL, headers, body, settings and auth report through Changed, plus the name and the method.
