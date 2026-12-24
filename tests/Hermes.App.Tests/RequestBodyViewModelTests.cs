@@ -156,6 +156,20 @@ public class RequestBodyViewModelTests
     }
 
     [AvaloniaFact]
+    public void Beautify_leaves_an_xml_body_with_a_doctype_as_it_was()
+    {
+        var vm = CreateBody();
+        vm.SelectedBodyMode = Mode(BodyMode.Raw);
+        vm.SelectedRawLanguage = Language(RawLanguage.Xml);
+        const string body = "<!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/hosts\">]><r>&x;</r>";
+        vm.RawBody = body;
+
+        vm.BeautifyCommand.Execute(null);
+
+        Assert.Equal(body, vm.RawBody);
+    }
+
+    [AvaloniaFact]
     public void Beautify_leaves_text_alone()
     {
         var vm = CreateBody();
