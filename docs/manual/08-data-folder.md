@@ -24,6 +24,18 @@ If `workspace.json` is damaged or can't be read, Hermes can't find the folder's 
 plain text, shows "Secrets aren't protected" in the status bar and offers **Reveal file**. Repair the file and restart
 Hermes. Hermes doesn't offer to move this file aside, because a new id would cut the folder off from its secrets.
 
+## Who can read the files
+
+The files can hold response data, and secrets as plain text when no keychain is available. On Linux and macOS, Hermes
+creates its files so that only your account can read them (mode `0600`), and its folders likewise (`0700`). On Windows
+the permissions of the folder apply.
+
+Folders that already exist keep their permissions, including a data folder you picked. A file from an earlier version
+becomes private the next time Hermes rewrites it, but a history file that is only added to keeps its mode. To close
+off the whole data folder at once, run `chmod -R go= <data folder>`.
+
+Files you export or save through a file dialog are yours, and get your system's usual permissions.
+
 ## When a file can't be read
 
 A file that is damaged or locked is reported when Hermes starts, naming the collection or environment. You can

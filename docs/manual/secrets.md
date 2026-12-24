@@ -46,6 +46,9 @@ If the system has no usable keychain, or the keychain fails while Hermes is runn
 in the data folder. The status bar then shows "Secrets aren't protected". Click it to see the reason and what to do.
 The technical message is under **Details**, and **Copy details** copies it for a bug report.
 
+On Linux and macOS only your account can read the files Hermes creates; see
+[Who can read the files](08-data-folder.md#who-can-read-the-files).
+
 | System | What Hermes needs | What you see when it is missing |
 | --- | --- | --- |
 | Linux | libsecret and a running keyring service, such as GNOME Keyring or KWallet | "libsecret isn't installed", or "No keyring service seems to be running". Install or start one, then restart Hermes. |

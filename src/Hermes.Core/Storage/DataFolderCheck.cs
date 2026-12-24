@@ -58,7 +58,7 @@ public static class DataFolderCheck
         using var entries = Directory.EnumerateFileSystemEntries(folder).GetEnumerator();
         entries.MoveNext();
         var probeFile = Path.Combine(folder, $".probe-{Guid.NewGuid():N}");
-        File.WriteAllBytes(probeFile, []);
+        PrivateFiles.Open(probeFile, FileMode.CreateNew, FileAccess.Write).Dispose();
         File.Delete(probeFile);
     }
 
