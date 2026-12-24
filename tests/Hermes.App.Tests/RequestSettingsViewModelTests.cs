@@ -54,6 +54,7 @@ public class RequestSettingsViewModelTests : IAsyncDisposable
         { "verify SSL on", new RequestSettings { VerifySsl = true } },
         { "timeout", new RequestSettings { TimeoutMs = 2500 } },
         { "no timeout", new RequestSettings { TimeoutMs = 0 } },
+        { "don't save responses", new RequestSettings { DontSaveResponses = true } },
         { "all", new RequestSettings { FollowRedirects = false, VerifySsl = true, TimeoutMs = 10 } },
     };
 
@@ -192,5 +193,19 @@ public class RequestSettingsViewModelTests : IAsyncDisposable
 
         vm.TimeoutText = "";
         Assert.Equal(2, changes);
+    }
+
+    [AvaloniaFact]
+    public void Dont_save_responses_is_an_edit_that_use_default_settings_keeps()
+    {
+        var vm = CreateSettings();
+        var changes = 0;
+        vm.Changed += () => changes++;
+
+        vm.DontSaveResponses = true;
+        vm.UseDefaultSettingsCommand.Execute(null);
+
+        Assert.True(vm.ToModel().DontSaveResponses);
+        Assert.Equal(1, changes);
     }
 }

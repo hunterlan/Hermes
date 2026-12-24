@@ -25,6 +25,7 @@ public class RequestSendViewModelTests
     private sealed class SavedRequest(WorkspaceService workspace, HttpRequestModel model) : IRequestSource
     {
         public Guid RequestId { get; set; } = model.Id;
+        public HttpRequestModel Model => model;
         public bool IsPersisted => workspace.Find(RequestId) is not null;
         public HttpRequestModel BuildModel() => ModelCloner.Clone(model);
         public RequestContext CreateContext() => workspace.CreateContext(RequestId);
@@ -169,6 +170,34 @@ public class RequestSendViewModelTests
         Assert.Single(await temp.Workspace.LoadResponsesAsync(savedAs.Id));
         Assert.Empty(await temp.Workspace.LoadResponsesAsync(originalId));
         Assert.Single(response.Saved.Items);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task With_saving_off_nothing_is_written_under_responses(bool appSaves, bool requestSwitchOn)
+    {
+        using var temp = new TempWorkspace();
+        using var server = new JsonServer();
+        var (window, request, response, sending) = await OpenAsync(temp, server.Url);
+        var original = temp.Settings.Current.SaveResponses;
+        await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, s => s.SaveResponses = appSaves));
+        request.Model.Settings.DontSaveResponses = requestSwitchOn;
+
+        try
+        {
+            await sending.SendCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            await temp.Settings.SaveChangedAsync(SettingsCopy.With(temp.Settings.Current, s => s.SaveResponses = original));
+        }
+
+        Assert.True(response.HasResponse);
+        Assert.False(Directory.Exists(temp.Repository.ResponsesFolder(request.RequestId)));
+        Assert.Empty(response.Saved.Items);
+        Assert.Single(temp.Workspace.History);
         window.Close();
     }
 }

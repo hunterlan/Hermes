@@ -19,7 +19,7 @@ public sealed partial class ComposerSectionsViewModel : ObservableObject
     /// stays once the user edits the params.
     /// </param>
     /// <param name="body">The body; the section shows while it has content, and stays once the user changes its mode.</param>
-    /// <param name="settings">The settings; the section shows while any is overridden, and stays once edited.</param>
+    /// <param name="settings">The settings; the section shows while any differs from the default, and stays once edited.</param>
     public ComposerSectionsViewModel(RequestUrlEditorViewModel urlEditor, RequestBodyViewModel body, RequestSettingsViewModel settings)
     {
         _urlEditor = urlEditor;
@@ -75,7 +75,7 @@ public sealed partial class ComposerSectionsViewModel : ObservableObject
     public bool IsBodySectionVisible =>
         BodyAdded || _body.HasBody || _body.HasUnsupportedBody || Method is "POST" or "PUT" or "PATCH";
 
-    public bool IsSettingsSectionVisible => SettingsAdded || _settings.HasSettingsOverrides;
+    public bool IsSettingsSectionVisible => SettingsAdded || _settings.HasSettingsOverrides || _settings.DontSaveResponses;
 
     public bool HasUnusedSections => !IsParamsSectionVisible || !IsBodySectionVisible || !IsSettingsSectionVisible;
 
@@ -149,7 +149,8 @@ public sealed partial class ComposerSectionsViewModel : ObservableObject
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RequestSettingsViewModel.HasSettingsOverrides))
+        if (e.PropertyName is nameof(RequestSettingsViewModel.HasSettingsOverrides)
+            or nameof(RequestSettingsViewModel.DontSaveResponses))
         {
             OnPropertyChanged(nameof(IsSettingsSectionVisible));
             OnPropertyChanged(nameof(HasUnusedSections));

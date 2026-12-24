@@ -214,6 +214,8 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         var imported = args.Request;
         imported.Id = RequestId;
         imported.Name = Name;
+        // A cURL command says nothing about saving, so pasting one must not turn saving back on.
+        imported.Settings.DontSaveResponses = Settings.DontSaveResponses;
         Load(imported);
         UpdateDirty();
     }

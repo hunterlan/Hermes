@@ -1,6 +1,6 @@
 namespace Hermes.Core.Models;
 
-public sealed class ResponseModel
+public sealed record ResponseModel
 {
     public int StatusCode { get; init; }
     public string ReasonPhrase { get; init; } = "";

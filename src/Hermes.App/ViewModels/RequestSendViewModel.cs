@@ -98,7 +98,8 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
                     Model = model,
                     MaskedRequest = pair.Masked,
                     Result = result,
-                    KeepResponseWith = request.IsPersisted ? request.RequestId : null,
+                    SecretValues = pair.SecretValues,
+                    KeepResponseWith = SavesResponse(model) && request.IsPersisted ? request.RequestId : null,
                 }, _sendCts.Token);
                 // The response is on disk either way; a tab closed while it was written has no list to add it to.
                 if (saved is not null && !_isClosed)
@@ -116,6 +117,10 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
             _sendCts = null;
         }
     }
+
+    /// <summary>Neither the app setting nor the request's own switch keeps the response out of the data folder.</summary>
+    private bool SavesResponse(HttpRequestModel model) =>
+        services.Settings.Current.SaveResponses && !model.Settings.DontSaveResponses;
 
     /// <summary>Variables used by the request that resolve to nothing; they would be sent as literal {{name}} text.</summary>
     public IReadOnlyList<string> FindUnresolvedVariables() =>

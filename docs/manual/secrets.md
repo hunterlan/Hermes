@@ -36,9 +36,21 @@ written, and the value comes from the variable. That is why the data folder is s
   `Proxy-Authorization`, `Cookie` and `X-Api-Key` headers are always masked. Hermes also masks a secret wherever the
   same text shows up in the URL, headers or body (also URL-encoded), but only for secrets of 4 or more characters,
   because a shorter one would hide unrelated text.
-- History does not keep literal auth credentials.
+- Saved responses have the values of `Set-Cookie` headers, cookies and the headers above masked. Secret variables and
+  auth credentials of 4 or more characters are masked where they come back: in headers, the final address and text
+  bodies. The response on screen stays exact.
+- History does not keep literal auth credentials. It keeps no response data beyond the status code and duration.
 - When an export contains secrets, Hermes asks whether to include them. Closing the dialog leaves them out, and they
   are exported blank.
+
+## Responses are otherwise saved as received
+
+Hermes can only mask what it knows is a secret. Anything else in a response body or header is written to the data folder
+as the server sent it, for example a new token in the answer to a login request. Images and other binary bodies are
+never changed. Responses saved by earlier versions are not masked retroactively.
+
+For an endpoint that returns credentials, turn on **Don't save responses** in the request's Settings, or turn off
+**Save responses with requests** in [Settings](09-settings.md). Responses already saved are kept.
 
 ## No keychain available
 

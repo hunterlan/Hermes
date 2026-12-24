@@ -105,6 +105,8 @@ public static class PostmanCollectionExporter
             behavior["followRedirects"] = follow;
         if (r.Settings.VerifySsl is { } strict)
             behavior["strictSSL"] = strict;
+        if (r.Settings.DontSaveResponses)
+            behavior["hermesDontSaveResponses"] = true;
         if (behavior.Count > 0)
             item["protocolProfileBehavior"] = behavior;
 

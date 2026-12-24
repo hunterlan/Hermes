@@ -50,10 +50,20 @@ public static class RequestPreparer
         // Secret values that reached the request some other way (a copy typed in by hand) are masked by value.
         var scope = context.BuildScope();
         var secretValues = scope.Values.Where(v => scope.IsSecret(v.Key)).Select(v => v.Value)
-            .Concat(SecretFields.Values(auth).Select(v => VariableResolver.Resolve(v, scope)));
+            .Concat(SecretFields.Values(auth).Select(v => VariableResolver.Resolve(v, scope)))
+            .ToList();
         SecretMasker.MaskOccurrences(masked, secretValues);
-        return new PreparedRequestPair(prepared, masked);
+        return new PreparedRequestPair(prepared, masked) { SecretValues = [.. secretValues, .. SentCredentials(prepared)] };
     }
+
+    /// <summary>
+    /// The credentials in the headers as sent, without the scheme: Basic ones are encoded, and ones typed in by hand
+    /// are no secret variable, so a server that echoes them would otherwise get them saved.
+    /// </summary>
+    private static IEnumerable<string> SentCredentials(PreparedRequest request) =>
+        request.Headers
+            .Where(h => request.OriginOf(h) == PreparedHeaderOrigin.Auth || SensitiveHeaders.IsSensitiveName(h.Key))
+            .Select(h => SensitiveHeaders.HasAuthenticationScheme(h.Key) ? h.Value[(h.Value.IndexOf(' ') + 1)..] : h.Value);
 
     private static PreparedRequest Prepare(HttpRequestModel request, RequestContext context, VariableScope scope, AuthConfig auth,
         bool includeDefaultHeaders)

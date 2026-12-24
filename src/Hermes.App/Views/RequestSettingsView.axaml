@@ -15,6 +15,9 @@
                   Hint="Overrides the app-wide timeout for this request. Empty = use app setting, 0 = no timeout.">
       <TextBox Text="{Binding TimeoutText}" Width="120" PlaceholderText="Default" />
     </c:SettingRow>
+    <c:SettingRow Title="Don't save responses" Hint="Keep responses to this request out of the data folder, for endpoints that return credentials.">
+      <ToggleSwitch IsChecked="{Binding DontSaveResponses}" />
+    </c:SettingRow>
     <Button Classes="ghost" HorizontalAlignment="Left" Content="Use app defaults" Command="{Binding UseDefaultSettingsCommand}"
             IsVisible="{Binding HasSettingsOverrides}" />
   </StackPanel>

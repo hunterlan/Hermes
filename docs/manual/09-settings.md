@@ -32,6 +32,7 @@ Each kept tab uses memory: a few megabytes for small requests, about 60 MB with 
 | Setting | Meaning |
 | --- | --- |
 | History retention (days) | Number of days to keep, counting today. 0 keeps history forever. At most 36500 |
+| Save responses with requests | On by default. Keeps the latest responses of saved requests in the data folder. A request can turn it off for itself. See [Saved responses](06-responses.md#saved-responses) |
 | Data folder | Where the JSON files are stored. Restart Hermes after changing it |
 
 ### History retention

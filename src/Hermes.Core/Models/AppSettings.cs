@@ -18,6 +18,9 @@ public sealed class AppSettings
 
     public int HistoryRetentionDays { get; set; } = 30;
 
+    /// <summary>Whether responses are kept with saved requests. Turning it off keeps the ones already saved.</summary>
+    public bool SaveResponses { get; set; } = true;
+
     /// <summary>When off, only one tab is open and the strip is hidden; opening an item replaces it after asking to save changes.</summary>
     public bool ShowTabs { get; set; } = true;
 

@@ -39,7 +39,7 @@ public sealed class RequestSendService(WorkspaceService workspace, IRequestExecu
         {
             saved = await workspace.SaveResponseAsync(requestId, new SavedResponse
             {
-                Response = response,
+                Response = ResponseMasker.MaskForSaving(response, send.SecretValues),
                 SentRequest = SecretMasker.MaskCredentialHeaders(RawRequestFormatter.Format(send.MaskedRequest)),
             });
         }

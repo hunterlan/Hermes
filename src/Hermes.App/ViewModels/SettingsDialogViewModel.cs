@@ -46,6 +46,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         MaxPrettySizeText = s.MaxPrettyResponseSizeMb.ToString();
         HistoryRetentionText = s.HistoryRetentionDays.ToString();
         ShowTabs = s.ShowTabs;
+        SaveResponses = s.SaveResponses;
         TabViewPoolSizeText = s.TabViewPoolSize.ToString();
         DataDirectory = string.IsNullOrWhiteSpace(s.DataDirectory) ? AppPaths.DefaultDataDirectory : s.DataDirectory;
     }
@@ -68,6 +69,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     public partial string HistoryRetentionText { get; set; }
     [ObservableProperty] public partial string DataDirectory { get; set; }
     [ObservableProperty] public partial bool ShowTabs { get; set; }
+    [ObservableProperty] public partial bool SaveResponses { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TabViewPoolSizeError))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -155,6 +157,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             MaxPrettyResponseSizeMb = Parse(MaxPrettySizeText, current.MaxPrettyResponseSizeMb, 1),
             HistoryRetentionDays = historyRetentionDays,
             ShowTabs = ShowTabs,
+            SaveResponses = SaveResponses,
             TabViewPoolSize = tabViewPoolSize,
             DataDirectory = DataDirectory == AppPaths.DefaultDataDirectory ? null : DataDirectory,
         });

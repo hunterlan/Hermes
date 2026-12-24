@@ -254,6 +254,8 @@ public static partial class PostmanCollectionImporter
             model.Settings.FollowRedirects = follow;
         if (Flag(behavior["strictSSL"]) is { } strict)
             model.Settings.VerifySsl = strict;
+        if (Flag(behavior["hermesDontSaveResponses"]) is { } dontSave)
+            model.Settings.DontSaveResponses = dontSave;
     }
 
     internal static AuthConfig? ReadAuth(JsonNode? auth)

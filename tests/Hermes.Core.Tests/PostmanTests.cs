@@ -226,4 +226,18 @@ public class PostmanTests
         Assert.Equal("tok", back.OAuth2.AccessToken);
         Assert.Equal(OAuth2GrantType.ClientCredentials, back.OAuth2.GrantType);
     }
+
+    [Fact]
+    public void The_dont_save_responses_switch_survives_export_and_import()
+    {
+        var collection = new CollectionModel
+        {
+            Name = "Auth",
+            Items = [new HttpRequestModel { Name = "Login", Settings = { DontSaveResponses = true } }, new HttpRequestModel { Name = "List" }],
+        };
+
+        var again = PostmanCollectionImporter.Import(PostmanCollectionExporter.Export(collection));
+
+        Assert.Equal([true, false], again.Items.Cast<HttpRequestModel>().Select(r => r.Settings.DontSaveResponses));
+    }
 }
