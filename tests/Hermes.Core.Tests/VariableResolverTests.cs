@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Hermes.Core.Models;
 using Hermes.Core.Variables;
 
@@ -120,4 +121,108 @@ public class VariableResolverTests
         Assert.False(scope.TryGet("b", out _));
         Assert.Empty(VariableScope.Empty.Values);
     }
+
+    [Fact]
+    public void Resolves_several_levels_and_references_assembled_from_values()
+    {
+        var scope = new VariableScopeBuilder()
+            .Set("url", "{{base}}/{{path}}").Set("base", "{{scheme}}://{{host}}").Set("scheme", "https")
+            .Set("host", "{{{{stage}}_host}}").Set("stage", "dev").Set("dev_host", "dev.test").Set("path", "{{id}}/{{id}}")
+            .Set("id", "7")
+            .Build();
+
+        Assert.Equal("https://dev.test/7/7", VariableResolver.Resolve("{{url}}", scope));
+    }
+
+    [Theory]
+    [InlineData("{{a}}")]
+    [InlineData("x-{{a}}-y-{{b}}")]
+    [InlineData("{{self}}")]
+    [InlineData("{{one}} {{two}} {{three}}")]
+    [InlineData("{{twice}}")]
+    public void A_cyclic_reference_is_left_as_written(string text)
+    {
+        var scope = new VariableScopeBuilder()
+            .Set("a", "{{b}}").Set("b", "{{a}}").Set("self", "<{{self}}>")
+            .Set("one", "{{two}}").Set("two", "{{three}}").Set("three", "{{one}}")
+            .Set("twice", "{{twice}}{{twice}}")
+            .Build();
+
+        Assert.Equal(text, VariableResolver.Resolve(text, scope));
+    }
+
+    [Fact]
+    public void Only_the_cyclic_part_of_a_value_is_left()
+    {
+        var scope = new VariableScopeBuilder()
+            .Set("start", "{{ok}}/{{a}}").Set("ok", "1").Set("a", "{{b}}").Set("b", "{{a}}")
+            .Build();
+
+        Assert.Equal("1/{{a}}", VariableResolver.Resolve("{{start}}", scope));
+        Assert.True(VariableResolver.CanResolve("start", scope));
+        Assert.False(VariableResolver.CanResolve("a", scope));
+    }
+
+    [Fact]
+    public void A_masked_scope_leaves_the_same_cycles()
+    {
+        var scope = new VariableScopeBuilder()
+            .AddLayer([new Variable("secret", "{{plain}}") { Type = VariableType.Secret }, new Variable("plain", "{{secret}}")])
+            .Build();
+
+        Assert.Equal("{{plain}}", VariableResolver.Resolve("{{plain}}", scope.WithSecretsMasked()));
+    }
+
+    [Fact]
+    public void A_long_chain_does_not_overflow_the_stack()
+    {
+        const int Length = 50_000;
+        var builder = new VariableScopeBuilder();
+        for (var i = 0; i < Length; i++)
+            builder.Set($"v{i}", $"{{{{v{(i + 1) % Length}}}}}");
+
+        Assert.Equal("{{v0}}", VariableResolver.Resolve("{{v0}}", builder.Build()));
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("")]
+    public void An_explosive_set_of_variables_stays_within_the_limit_and_returns_quickly(string leaf)
+    {
+        const int References = 1000;
+        const int Levels = 8;
+        var builder = new VariableScopeBuilder().Set($"v{Levels}", leaf);
+        for (var level = 0; level < Levels; level++)
+            builder.Set($"v{level}", string.Concat(Enumerable.Repeat($"{{{{v{level + 1}}}}}", References)));
+        var scope = builder.Build();
+        const string Text = "{{v0}}";
+
+        var watch = Stopwatch.StartNew();
+        var result = VariableResolver.Resolve(Text, scope);
+
+        Assert.InRange(result.Length, 0, Text.Length + VariableResolver.MaxExpandedLength);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Took {watch.Elapsed}");
+    }
+
+    [Fact]
+    public void One_pass_cannot_multiply_a_large_text_past_the_limit()
+    {
+        var scope = new VariableScopeBuilder().Set("big", new string('x', VariableResolver.MaxExpandedLength / 4)).Build();
+        var text = string.Concat(Enumerable.Repeat("{{big}}", 100_000));
+
+        var result = VariableResolver.Resolve(text, scope);
+
+        Assert.InRange(result.Length, text.Length, text.Length + VariableResolver.MaxExpandedLength);
+        Assert.Contains("{{big}}", result);
+    }
+
+    [Fact]
+    public void A_large_literal_text_is_resolved_and_not_cut()
+    {
+        var filler = new string('x', 5 * VariableResolver.MaxExpandedLength);
+        var scope = new VariableScopeBuilder().Set("a", "value").Build();
+
+        Assert.Equal(filler + "value" + filler, VariableResolver.Resolve(filler + "{{a}}" + filler, scope));
+    }
 }
+

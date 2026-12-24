@@ -16,14 +16,16 @@ public sealed class VariableScope
     private readonly FrozenSet<string> _secretKeys;
     private readonly DynamicValueLog? _dynamicValues;
     private readonly bool _dynamicValuesUnresolved;
+    private readonly Lazy<FrozenSet<string>> _cyclicNames;
 
     internal VariableScope(FrozenDictionary<string, string> values, FrozenSet<string> secretKeys, DynamicValueLog? dynamicValues,
-        bool dynamicValuesUnresolved)
+        bool dynamicValuesUnresolved, Lazy<FrozenSet<string>>? cyclicNames = null)
     {
         _values = values;
         _secretKeys = secretKeys;
         _dynamicValues = dynamicValues;
         _dynamicValuesUnresolved = dynamicValuesUnresolved;
+        _cyclicNames = cyclicNames ?? new(() => VariableCycles.Find(values));
     }
 
     public static VariableScope Empty { get; } = new VariableScopeBuilder().Build();
@@ -34,22 +36,26 @@ public sealed class VariableScope
     [Pure]
     public VariableScope WithSecretsMasked() =>
         new(_values.ToFrozenDictionary(entry => entry.Key, entry => IsSecret(entry.Key) ? MaskedValue : entry.Value, StringComparer.Ordinal),
-            _secretKeys, _dynamicValues, _dynamicValuesUnresolved);
+            // The cycles of the real values: a masked one has lost its references.
+            _secretKeys, _dynamicValues, _dynamicValuesUnresolved, _cyclicNames);
 
     /// <summary>A copy that takes dynamic values (<c>{{$guid}}</c>, ...) from <paramref name="log"/> instead of generating them freely.</summary>
     [Pure]
-    public VariableScope WithDynamicValues(DynamicValueLog log) => new(_values, _secretKeys, log, dynamicValuesUnresolved: false);
+    public VariableScope WithDynamicValues(DynamicValueLog log) => new(_values, _secretKeys, log, dynamicValuesUnresolved: false, _cyclicNames);
 
     /// <summary>
     /// A copy that leaves dynamic variables (<c>{{$guid}}</c>, ...) as written, for a preview of a request that isn't
     /// sent: values generated for it would differ from the ones the request is sent with.
     /// </summary>
     [Pure]
-    public VariableScope WithDynamicValuesUnresolved() => new(_values, _secretKeys, dynamicValues: null, dynamicValuesUnresolved: true);
+    public VariableScope WithDynamicValuesUnresolved() => new(_values, _secretKeys, dynamicValues: null, dynamicValuesUnresolved: true, _cyclicNames);
 
     public bool TryGet(string key, out string value) => _values.TryGetValue(key, out value!);
 
     public bool IsSecret(string key) => _secretKeys.Contains(key);
+
+    /// <summary>Whether the value of <paramref name="key"/> leads back to itself, so it is never expanded.</summary>
+    public bool IsCyclic(string key) => _cyclicNames.Value.Contains(key);
 
     /// <summary>The value to show for <paramref name="key"/>: <see cref="MaskedValue"/> when it's a secret.</summary>
     public bool TryGetDisplay(string key, out string value)

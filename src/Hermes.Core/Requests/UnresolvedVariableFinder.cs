@@ -23,10 +23,19 @@ public static class UnresolvedVariableFinder
                 _ => [],
             },
         ];
-        return texts.SelectMany(VariableResolver.FindVariables)
+        return texts.SelectMany(text => FindInText(text, scope)).Distinct().ToList();
+    }
+
+    /// <summary>
+    /// The references written in <paramref name="text"/> that have no value, then those still there once it is
+    /// resolved: nested in a value, part of a cycle, or past the depth or size limit.
+    /// </summary>
+    private static IEnumerable<string> FindInText(string? text, VariableScope scope)
+    {
+        var written = VariableResolver.FindVariables(text)
             .Select(m => m.Name)
-            .Where(name => !VariableResolver.CanResolve(name, scope) || scope.TryGet(name, out var value) && value.Length == 0)
-            .Distinct()
-            .ToList();
+            .Where(name => !VariableResolver.CanResolve(name, scope) || scope.TryGet(name, out var value) && value.Length == 0);
+        var left = VariableResolver.FindVariables(VariableResolver.Resolve(text, scope)).Select(m => m.Name);
+        return written.Concat(left);
     }
 }

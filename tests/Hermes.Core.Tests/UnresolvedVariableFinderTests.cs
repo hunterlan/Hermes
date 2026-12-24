@@ -1,5 +1,6 @@
 using Hermes.Core.Models;
 using Hermes.Core.Requests;
+using Hermes.Core.Variables;
 
 namespace Hermes.Core.Tests;
 
@@ -30,6 +31,17 @@ public class UnresolvedVariableFinderTests
         var request = new HttpRequestModel { Url = "http://x/{{empty}}" };
 
         Assert.Equal(["empty"], UnresolvedVariableFinder.Find(request, ContextWith(new Variable("empty", ""))));
+    }
+
+    [Fact]
+    public void Finds_cyclic_nested_and_cut_off_references()
+    {
+        var request = new HttpRequestModel { Url = "http://x/{{a}}/{{outer}}/{{big}}{{big}}" };
+        var context = ContextWith(
+            new Variable("a", "{{b}}"), new Variable("b", "{{a}}"), new Variable("outer", "{{missing}}"),
+            new Variable("big", new string('x', VariableResolver.MaxExpandedLength)));
+
+        Assert.Equal(["a", "missing", "big"], UnresolvedVariableFinder.Find(request, context));
     }
 
     [Fact]

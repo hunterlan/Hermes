@@ -4,6 +4,12 @@ namespace Hermes.Core.Variables;
 
 public static partial class VariableResolver
 {
+    /// <summary>
+    /// How many characters expanding variables may add to a text. The text's own length doesn't count, so a large
+    /// body is never cut.
+    /// </summary>
+    public const int MaxExpandedLength = 1024 * 1024;
+
     private const int MaxDepth = 10;
 
     [GeneratedRegex(@"\{\{([^{}]+?)\}\}")]
@@ -27,29 +33,40 @@ public static partial class VariableResolver
 
     public static bool IsDynamic(string name) => name.StartsWith('$');
 
-    /// <summary>Whether <paramref name="name"/> can be resolved, either from the scope or as a dynamic variable.</summary>
+    /// <summary>
+    /// Whether <paramref name="name"/> can be resolved, either from the scope (unless it refers back to itself) or as
+    /// a dynamic variable.
+    /// </summary>
     public static bool CanResolve(string name, VariableScope scope) =>
-        scope.TryGet(name, out _) || (IsDynamic(name) && DynamicVariables.Exists(name));
+        scope.TryGet(name, out _) ? !scope.IsCyclic(name) : IsDynamic(name) && DynamicVariables.Exists(name);
 
-    /// <summary>Replaces <c>{{name}}</c> with values from the scope. Unknown variables are left untouched.</summary>
+    /// <summary>
+    /// Replaces <c>{{name}}</c> with values from the scope. Unknown variables are left untouched, and so are those
+    /// that refer back to themselves and those that would grow the text past <see cref="MaxExpandedLength"/>.
+    /// </summary>
     public static string Resolve(string? text, VariableScope scope)
     {
         if (string.IsNullOrEmpty(text) || !text.Contains("{{", StringComparison.Ordinal))
             return text ?? "";
 
         var current = text;
+        var maxLength = (long)text.Length + MaxExpandedLength;
         for (var depth = 0; depth < MaxDepth; depth++)
         {
             var changed = false;
+            // Checked at every replacement: one pass alone can multiply a text many times.
+            long length = current.Length;
             var next = VariablePattern().Replace(current, m =>
             {
                 var name = m.Groups[1].Value.Trim();
-                if (scope.TryGet(name, out var value) || (IsDynamic(name) && scope.TryResolveDynamic(name, out value)))
-                {
-                    changed = true;
-                    return value;
-                }
-                return m.Value;
+                var found = scope.TryGet(name, out var value)
+                    ? !scope.IsCyclic(name)
+                    : IsDynamic(name) && scope.TryResolveDynamic(name, out value);
+                if (!found || length + value.Length - m.Length > maxLength)
+                    return m.Value;
+                length += value.Length - m.Length;
+                changed = true;
+                return value;
             });
             current = next;
             if (!changed || !current.Contains("{{", StringComparison.Ordinal))
