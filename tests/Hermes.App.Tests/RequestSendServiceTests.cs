@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia.Headless.XUnit;
 using Hermes.App.Services;
 using Hermes.Core.Http;
@@ -70,6 +71,7 @@ public class RequestSendServiceTests : IDisposable
         {
             Model = request,
             MaskedRequest = pair.Masked,
+            SecretValues = pair.SecretValues,
             Result = outcome.Result,
             KeepResponseWith = keepResponseWith,
         }, TestContext.Current.CancellationToken);
@@ -194,6 +196,7 @@ public class RequestSendServiceTests : IDisposable
         {
             Model = request,
             MaskedRequest = pair.Masked,
+            SecretValues = pair.SecretValues,
             Result = outcome.Result,
             KeepResponseWith = request.Id,
         }, new CancellationToken(canceled: true));
@@ -201,5 +204,32 @@ public class RequestSendServiceTests : IDisposable
         Assert.Null(saved);
         Assert.Empty(_temp.Workspace.History);
         Assert.Empty(await _temp.Workspace.LoadResponsesAsync(request.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task The_saved_response_file_holds_no_cookie_or_secret_values_and_the_live_one_is_exact()
+    {
+        using var server = new LocalHttpServer(async (ctx, _) =>
+        {
+            ctx.Response.ContentType = "application/json";
+            ctx.Response.AppendHeader("Set-Cookie", "session=cookie-value-1; Path=/");
+            await ctx.Response.OutputStream.WriteAsync("{\"echo\":\"hunter2-token\"}"u8.ToArray());
+            ctx.Response.Close();
+        });
+        var request = await SavedRequestAsync(server.Url, r => r.Headers = [new("Authorization", "Bearer hunter2-token")]);
+
+        var sent = await SendAndRecordAsync(request, request.Id);
+
+        var file = Assert.Single(Directory.GetFiles(_temp.Repository.ResponsesFolder(request.Id), "*.json"));
+        var written = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("cookie-value-1", written);
+        Assert.DoesNotContain("hunter2-token", written);
+        var saved = Assert.Single(await _temp.Workspace.LoadResponsesAsync(request.Id)).Response;
+        Assert.DoesNotContain("hunter2-token", Encoding.UTF8.GetString(saved.Body));
+        Assert.All(saved.Cookies, cookie => Assert.Equal("••••••", cookie.Value));
+        var live = sent.Result.Response!;
+        Assert.Contains("hunter2-token", Encoding.UTF8.GetString(live.Body));
+        Assert.Equal("cookie-value-1", Assert.Single(live.Cookies).Value);
+        Assert.Contains(live.Headers, h => h.Value.Contains("cookie-value-1"));
     }
 }

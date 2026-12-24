@@ -47,18 +47,11 @@ public static class SecretMasker
     /// </summary>
     internal static void MaskOccurrences(PreparedRequest request, IEnumerable<string> secrets)
     {
-        var forms = secrets.Select(s => s.Trim()).Where(s => s.Length >= MinSecretLength)
-            .SelectMany(EncodedForms).Distinct().OrderByDescending(f => f.Length).ToList();
+        var forms = SearchForms(secrets);
         if (forms.Count == 0)
             return;
 
-        string M(string text)
-        {
-            var masked = new StringBuilder(text);
-            foreach (var form in forms)
-                masked.Replace(form, Mask);
-            return masked.ToString();
-        }
+        string M(string text) => ReplaceForms(text, forms);
 
         request.Url = M(request.Url);
         request.RawBody = M(request.RawBody);
@@ -66,6 +59,22 @@ public static class SecretMasker
             h.Value = M(h.Value);
         foreach (var f in request.FormFields)
             f.Value = M(f.Value);
+    }
+
+    /// <summary>
+    /// The texts to look for to mask <paramref name="secrets"/>: each one long enough, as is and encoded, longest first
+    /// so that a form containing another is replaced whole.
+    /// </summary>
+    internal static List<string> SearchForms(IEnumerable<string> secrets) =>
+        secrets.Select(s => s.Trim()).Where(s => s.Length >= MinSecretLength)
+            .SelectMany(EncodedForms).Distinct().OrderByDescending(f => f.Length).ToList();
+
+    internal static string ReplaceForms(string text, IReadOnlyList<string> forms)
+    {
+        var masked = new StringBuilder(text);
+        foreach (var form in forms)
+            masked.Replace(form, Mask);
+        return masked.ToString();
     }
 
     /// <summary>

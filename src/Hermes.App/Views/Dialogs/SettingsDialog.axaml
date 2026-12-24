@@ -61,6 +61,10 @@
           </c:SettingRow.Details>
           <TextBox Width="140" VerticalAlignment="Top" Text="{Binding HistoryRetentionText}" />
         </c:SettingRow>
+        <c:SettingRow Title="Save responses with requests"
+                      Hint="Keep the latest responses of saved requests in the data folder. Responses already saved stay.">
+          <ToggleSwitch IsChecked="{Binding SaveResponses}" />
+        </c:SettingRow>
         <c:SettingRow Title="Data folder" Hint="Collections, environments, history and session are stored here as JSON files." IsStacked="True">
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Text="{Binding DataDirectory}" />

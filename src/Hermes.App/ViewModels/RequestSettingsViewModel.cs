@@ -38,6 +38,10 @@ public sealed partial class RequestSettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSettingsOverrides))]
     public partial string TimeoutText { get; set; } = "";
 
+    /// <summary>Not an override of an app setting, so <see cref="UseDefaultSettingsCommand"/> leaves it on.</summary>
+    [ObservableProperty]
+    public partial bool DontSaveResponses { get; set; }
+
     /// <summary>The effective setting, shown by the toggle; turning the toggle makes it an override.</summary>
     public bool FollowRedirects
     {
@@ -62,6 +66,7 @@ public sealed partial class RequestSettingsViewModel : ObservableObject
         FollowRedirectsOverride = settings.FollowRedirects;
         VerifySslOverride = settings.VerifySsl;
         TimeoutText = settings.TimeoutMs?.ToString(CultureInfo.InvariantCulture) ?? "";
+        DontSaveResponses = settings.DontSaveResponses;
         _loading = false;
     }
 
@@ -70,6 +75,7 @@ public sealed partial class RequestSettingsViewModel : ObservableObject
         FollowRedirects = FollowRedirectsOverride,
         VerifySsl = VerifySslOverride,
         TimeoutMs = TimeoutMs,
+        DontSaveResponses = DontSaveResponses,
     };
 
     /// <summary>The app settings changed: the toggles that follow them show the new value.</summary>
@@ -84,6 +90,8 @@ public sealed partial class RequestSettingsViewModel : ObservableObject
     partial void OnVerifySslOverrideChanged(bool? value) => RaiseChanged();
 
     partial void OnTimeoutTextChanged(string value) => RaiseChanged();
+
+    partial void OnDontSaveResponsesChanged(bool value) => RaiseChanged();
 
     private void RaiseChanged()
     {

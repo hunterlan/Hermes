@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Hermes.Core.Models;
+using Hermes.Core.Serialization;
 
 namespace Hermes.Core.Tests;
 
@@ -19,6 +21,7 @@ public class AppSettingsTests
             HistoryRetentionDays = 7,
             ShowTabs = false,
             TabViewPoolSize = 5,
+            SaveResponses = false,
         };
 
         var copy = original.Copy();
@@ -36,6 +39,7 @@ public class AppSettingsTests
         Assert.Equal(original.MaxPrettyResponseSizeMb, copy.MaxPrettyResponseSizeMb);
         Assert.Equal(original.HistoryRetentionDays, copy.HistoryRetentionDays);
         Assert.Equal(original.TabViewPoolSize, copy.TabViewPoolSize);
+        Assert.False(copy.SaveResponses);
     }
 
     [Fact]
@@ -46,5 +50,27 @@ public class AppSettingsTests
             .Select(property => property.Name);
 
         Assert.Empty(reference);
+    }
+
+    [Fact]
+    public void Files_from_before_the_save_switches_still_save_responses()
+    {
+        var settings = JsonSerializer.Deserialize("{}", HermesJsonContext.Default.AppSettings)!;
+        var request = JsonSerializer.Deserialize("{\"settings\":{}}", HermesJsonContext.Default.HttpRequestModel)!;
+
+        Assert.True(settings.SaveResponses);
+        Assert.False(request.Settings.DontSaveResponses);
+    }
+
+    [Fact]
+    public void The_request_switch_is_written_only_when_on_and_is_copied()
+    {
+        var request = new HttpRequestModel();
+        Assert.DoesNotContain("dontSaveResponses", ModelCloner.Serialize(request));
+
+        request.Settings.DontSaveResponses = true;
+
+        Assert.True(ModelCloner.Clone(request).Settings.DontSaveResponses);
+        Assert.True(((HttpRequestModel)ModelCloner.Duplicate(request)).Settings.DontSaveResponses);
     }
 }

@@ -33,6 +33,14 @@ line; the expand button shows a long one in full. The same buttons are on the he
 The last responses of a saved request are kept in the data folder, in `responses/`. See
 [Data folder](08-data-folder.md).
 
+The saved copy has cookie values, credential headers and your secrets masked, so it can differ from what you saw right
+after sending. Everything else is saved as received, including tokens that Hermes doesn't know are secrets. See
+[Secrets](secrets.md#responses-are-otherwise-saved-as-received).
+
+To keep responses out of the data folder, turn on **Don't save responses** in the request's Settings (save the request to
+keep the switch), or turn off **Save responses with requests** in [Settings](09-settings.md) for all requests. Responses
+saved before stay, and reopening the request shows the newest of those.
+
 ## Cookies
 
 Hermes keeps cookies between requests. Open the cookies from the status bar. **Clear all cookies** in

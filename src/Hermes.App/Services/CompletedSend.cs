@@ -12,6 +12,9 @@ public sealed class CompletedSend
     /// <summary>The sent request with secrets masked, which is what gets saved with the response.</summary>
     public required PreparedRequest MaskedRequest { get; init; }
 
+    /// <summary>The secrets the request carried, masked in the saved copy of the response.</summary>
+    public required IReadOnlyList<string> SecretValues { get; init; }
+
     /// <summary>What the executor returned.</summary>
     public required ExecutionResult Result { get; init; }
 

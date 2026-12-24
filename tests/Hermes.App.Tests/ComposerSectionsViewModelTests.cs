@@ -320,4 +320,16 @@ public class ComposerSectionsViewModelTests
         Assert.True(sections.BodyExpanded);
         Assert.Equal(1, requests);
     }
+
+    [AvaloniaFact]
+    public void A_request_that_does_not_save_responses_shows_the_settings_section()
+    {
+        var composer = CreateComposer();
+        var changed = RecordChanges(composer.Sections);
+
+        composer.Settings.Load(new RequestSettings { DontSaveResponses = true });
+
+        Assert.True(composer.Sections.IsSettingsSectionVisible);
+        Assert.Contains(nameof(ComposerSectionsViewModel.IsSettingsSectionVisible), changed);
+    }
 }
