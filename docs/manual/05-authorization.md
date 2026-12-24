@@ -34,6 +34,9 @@ affected. See
 - **Client credentials**
 - **Password**
 
+The Auth URL and the Access Token URL must start with `http://` or `https://`. Hermes doesn't open or send to any
+other address, so a file or a custom scheme in an imported collection is refused.
+
 If getting a token fails, the Auth panel says why and what to try. See
 [OAuth 2.0 token errors](10-troubleshooting.md#oauth-20-token-errors).
 

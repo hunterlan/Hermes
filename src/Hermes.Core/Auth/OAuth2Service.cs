@@ -21,6 +21,8 @@ namespace Hermes.Core.Auth;
 public sealed class OAuth2Service : IDisposable
 {
     private static readonly TimeSpan AuthorizationTimeout = TimeSpan.FromMinutes(5);
+    private const string AccessTokenUrlSchemeMessage = "Access Token URL must start with http:// or https://";
+    private const string AuthUrlSchemeMessage = "Auth URL must start with http:// or https://";
 
     private readonly HttpClientProvider _clients = new(useCookies: false);
     private readonly TimeProvider _timeProvider;
@@ -37,6 +39,8 @@ public sealed class OAuth2Service : IDisposable
         var tokenUrl = R(config.AccessTokenUrl);
         if (!Uri.TryCreate(tokenUrl, UriKind.Absolute, out var tokenUri))
             return Fail(OAuth2FailureDescriber.FromMessage("Access Token URL is missing or invalid."));
+        if (!WebAddress.IsWeb(tokenUri))
+            return Fail(OAuth2FailureDescriber.FromMessage(AccessTokenUrlSchemeMessage));
 
         var fields = new List<KeyValuePair<string, string>>();
         var scopeValue = R(config.Scope);
@@ -159,6 +163,9 @@ public sealed class OAuth2Service : IDisposable
     {
         if (!Uri.TryCreate(resolve(config.AuthUrl), UriKind.Absolute, out var authUri))
             return new CodeResult(null, OAuth2FailureDescriber.FromMessage("Auth URL is missing or invalid."));
+        // Checked before the callback listener starts and before the browser is asked to open the address.
+        if (!WebAddress.IsWeb(authUri))
+            return new CodeResult(null, OAuth2FailureDescriber.FromMessage(AuthUrlSchemeMessage));
         if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var redirect) || redirect.Scheme != Uri.UriSchemeHttp || !redirect.IsLoopback)
             return new CodeResult(null, OAuth2FailureDescriber.FromMessage("Callback URL must be a loopback address such as http://localhost:5577/callback so Hermes can receive the authorization code."));
 
