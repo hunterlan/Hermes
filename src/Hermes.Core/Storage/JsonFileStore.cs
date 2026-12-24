@@ -91,8 +91,8 @@ public static class JsonFileStore
     /// <summary>Appends one value as a line, flushed to disk. A line cut short by a crash is skipped on the next read.</summary>
     public static void AppendLine<T>(string path, T value, JsonTypeInfo<T> typeInfo)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write);
+        PrivateFiles.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var stream = PrivateFiles.Open(path, FileMode.Append, FileAccess.Write);
         WriteLine(stream, value, typeInfo);
         stream.Flush(flushToDisk: true);
     }
@@ -117,11 +117,11 @@ public static class JsonFileStore
     {
         lock (WriteLockFor(path))
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            PrivateFiles.CreateDirectory(Path.GetDirectoryName(path)!);
             var temp = TempFileFor(path);
             try
             {
-                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+                using (var stream = PrivateFiles.Open(temp, FileMode.CreateNew, FileAccess.Write))
                 {
                     write(stream);
                     stream.Flush(flushToDisk: true);
