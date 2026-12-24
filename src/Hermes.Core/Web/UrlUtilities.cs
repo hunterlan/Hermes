@@ -1,5 +1,6 @@
 using System.Text;
 using Hermes.Core.Models;
+using Hermes.Core.Variables;
 
 namespace Hermes.Core.Web;
 
@@ -150,11 +151,17 @@ public static class UrlUtilities
             return url;
 
         var segments = parts.Base[start..].Split('/');
+        // A repeated name copies its value each time, so this is limited like {{variables}} are.
+        long added = 0;
         for (var i = 0; i < segments.Length; i++)
         {
             var s = segments[i];
-            if (s.Length > 1 && s[0] == ':' && values.TryGetValue(s[1..], out var v))
+            if (s.Length > 1 && s[0] == ':' && values.TryGetValue(s[1..], out var v)
+                && added + v.Length - s.Length <= VariableResolver.MaxExpandedLength)
+            {
+                added += v.Length - s.Length;
                 segments[i] = v;
+            }
         }
         var rebuilt = parts.Base[..start] + string.Join('/', segments);
         if (parts.Query is not null)

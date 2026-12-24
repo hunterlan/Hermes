@@ -1,4 +1,5 @@
 using Hermes.Core.Models;
+using Hermes.Core.Variables;
 using Hermes.Core.Web;
 
 namespace Hermes.Core.Tests;
@@ -101,4 +102,17 @@ public class UrlUtilitiesTests
 
         Assert.Equal("1", Assert.Single(merged).Value);
     }
+
+    [Fact]
+    public void A_repeated_path_variable_stops_being_replaced_at_the_size_limit()
+    {
+        var url = "http://x" + string.Concat(Enumerable.Repeat("/:id", 100));
+        var value = new string('v', VariableResolver.MaxExpandedLength / 2);
+
+        var replaced = UrlUtilities.ReplacePathVariables(url, new Dictionary<string, string> { ["id"] = value });
+
+        Assert.InRange(replaced.Length, value.Length, url.Length + VariableResolver.MaxExpandedLength);
+        Assert.EndsWith("/:id", replaced);
+    }
 }
+

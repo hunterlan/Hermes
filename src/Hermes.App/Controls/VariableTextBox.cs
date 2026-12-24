@@ -414,7 +414,9 @@ public sealed class VariableTextBox : UserControl
                     continue;
                 var scope = Variables ?? VariableScope.Empty;
                 tip = scope.TryGetDisplay(match.Name, out var value)
-                    ? $"{match.Name}\n{(value.Length == 0 ? "(empty)" : value)}"
+                    ? scope.IsCyclic(match.Name)
+                        ? $"{match.Name}\nUnresolved variable: its value refers back to itself."
+                        : $"{match.Name}\n{(value.Length == 0 ? "(empty)" : value)}"
                     : VariableResolver.IsDynamic(match.Name) && VariableResolver.CanResolve(match.Name, scope)
                         ? $"{match.Name}\nDynamic variable, generated when the request is sent"
                         : $"{match.Name}\nUnresolved variable. Define it in an environment, globals or collection variables.";
