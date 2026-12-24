@@ -61,4 +61,5 @@
   <!-- Message dialogs: their width, and the padding around their content -->
   <x:Double x:Key="WidthMessageDialog">440</x:Double>
   <Thickness x:Key="DialogPadding">20</Thickness>
+  <x:Double x:Key="DialogMessageMaxHeight">320</x:Double>
 </ResourceDictionary>

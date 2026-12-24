@@ -64,6 +64,7 @@ public sealed partial class KeyValueListViewModel : ObservableObject
                 Value = item.Value,
                 Description = item.Description ?? "",
                 IsFile = item.Kind == KeyValueKind.File,
+                ImportedFile = item.ImportedFile,
             });
         }
         if (!KeysReadOnly)
@@ -164,20 +165,24 @@ public sealed partial class KeyValueListViewModel : ObservableObject
 
     /// <summary>
     /// Lines are matched to rows by key, in order (the second "a" line to the second "a" row), so a row keeps what
-    /// the text doesn't show: its description and whether it's a file.
+    /// the text doesn't show: its description and whether it's a file. The import mark stays with the row, and also
+    /// follows an imported value to another line.
     /// </summary>
     private void ApplyBulkText(List<KeyValueItem> lines)
     {
         // Keys are trimmed in the text, so rows are matched by their trimmed key.
         var rowsByKey = Rows.Where(r => !r.IsPlaceholder).GroupBy(r => r.Key.Trim(), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => new Queue<KeyValueRowViewModel>(g), StringComparer.Ordinal);
+        var imported = Rows.Where(r => r.ImportedFile is not null).ToList();
         foreach (var line in lines)
         {
+            line.ImportedFile = imported.FirstOrDefault(r => r.Value == line.Value)?.ImportedFile;
             if (rowsByKey.GetValueOrDefault(line.Key) is { Count: > 0 } rows)
             {
                 var row = rows.Dequeue().ToModel();
                 line.Description = row.Description;
                 line.Kind = row.Kind;
+                line.ImportedFile = row.ImportedFile ?? line.ImportedFile;
             }
         }
         Load(lines);

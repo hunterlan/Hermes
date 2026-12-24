@@ -219,10 +219,15 @@ public static partial class PostmanCollectionImporter
             case "formdata":
                 model.Body.Mode = BodyMode.FormData;
                 model.Body.FormData = ReadKeyValues(body["formdata"]);
+                // Text rows too: one switched to "File" later still holds the import's value.
+                foreach (var field in model.Body.FormData)
+                    field.ImportedFile = new ImportedFile();
                 break;
             case "file":
                 model.Body.Mode = BodyMode.Binary;
                 model.Body.BinaryFilePath = Str(body["file"]?["src"]);
+                if (model.Body.BinaryFilePath is not null)
+                    model.Body.ImportedBinaryFile = new ImportedFile();
                 break;
             default:
                 model.Body.Mode = BodyMode.None;

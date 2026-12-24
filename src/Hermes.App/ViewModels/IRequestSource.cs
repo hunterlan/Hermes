@@ -17,4 +17,9 @@ public interface IRequestSource
 
     /// <summary>What the request is resolved with where it is now: variables, environment and inherited settings.</summary>
     RequestContext CreateContext();
+
+    /// <summary>
+    /// The user agreed to upload these imported files: keeps that with the request, without saving its other edits.
+    /// </summary>
+    Task ConfirmUploadsAsync(IReadOnlyList<ImportedUpload> uploads);
 }

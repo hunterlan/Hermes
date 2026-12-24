@@ -131,7 +131,11 @@ public static class CurlParser
                     if (isFile)
                         formValue = formValue[1..].Split(';')[0];
                     request.Body.Mode = BodyMode.FormData;
-                    request.Body.FormData.Add(new KeyValueItem(key, formValue) { Kind = isFile ? KeyValueKind.File : KeyValueKind.Text });
+                    request.Body.FormData.Add(new KeyValueItem(key, formValue)
+                    {
+                        Kind = isFile ? KeyValueKind.File : KeyValueKind.Text,
+                        ImportedFile = new ImportedFile(),
+                    });
                     break;
                 case "-u" or "--user":
                     var sep = value!.IndexOf(':');
@@ -303,6 +307,7 @@ public static class CurlParser
         {
             request.Body.Mode = BodyMode.Binary;
             request.Body.BinaryFilePath = path;
+            request.Body.ImportedBinaryFile = new ImportedFile();
             return;
         }
 

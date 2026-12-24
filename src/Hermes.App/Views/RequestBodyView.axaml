@@ -31,10 +31,12 @@
       <Border Classes="table" IsVisible="{Binding IsBodyRaw}" Background="{DynamicResource BgCodeBrush}" Height="260">
         <c:CodeEditor Text="{Binding RawBody}" Language="{Binding RawEditorLanguage}" />
       </Border>
-      <StackPanel IsVisible="{Binding IsBodyBinary}" Orientation="Horizontal" Spacing="{StaticResource Spacing10}" VerticalAlignment="Top">
+      <Grid IsVisible="{Binding IsBodyBinary}" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Spacing10}" VerticalAlignment="Top">
         <Button Classes="outline" Content="Select File" Command="{Binding SelectBinaryFileCommand}" />
-        <TextBlock Text="{Binding BinaryFileLabel}" VerticalAlignment="Center" Classes="secondary" />
-      </StackPanel>
+        <c:IconTag Grid.Column="1" Kind="Warn" Icon="{StaticResource IconAlert}" Text="Imported path"
+                   IsVisible="{Binding HasUnconfirmedBinaryFile}" />
+        <TextBlock Grid.Column="2" Text="{Binding BinaryFileLabel}" VerticalAlignment="Center" TextWrapping="Wrap" Classes="secondary" />
+      </Grid>
     </Panel>
   </Grid>
 </UserControl>

@@ -13,6 +13,9 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     [ObservableProperty] public partial string Description { get; set; } = "";
     [ObservableProperty] public partial bool IsFile { get; set; }
 
+    /// <summary>Set while the value is one that came from an import; picking a file clears it.</summary>
+    [ObservableProperty] public partial ImportedFile? ImportedFile { get; set; }
+
     /// <summary>The always-present empty row at the bottom; typing into it creates a real row.</summary>
     [ObservableProperty] public partial bool IsPlaceholder { get; set; }
 
@@ -30,6 +33,13 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     /// its key is one of them.
     /// </summary>
     public SensitiveValueViewModel Sensitive { get; } = CreateSensitiveValue(owner);
+
+    public bool HasUnconfirmedFile => UnconfirmedFilePath is not null;
+
+    /// <summary>What a file row shows as its file: the full path until an imported one is confirmed.</summary>
+    public string FileText => UnconfirmedFilePath ?? Value;
+
+    private string? UnconfirmedFilePath => IsFile ? ImportedFile?.UnconfirmedPathOf(Value) : null;
 
     public bool HasTag => TagText.Length > 0;
     public bool HasWarningTag => WarningTagText.Length > 0;
@@ -56,7 +66,13 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(Key) or nameof(Value))
             SyncSensitiveValue();
-        if (e.PropertyName is nameof(Enabled) or nameof(Key) or nameof(Value) or nameof(Description) or nameof(IsFile))
+        if (e.PropertyName is nameof(Value) or nameof(IsFile) or nameof(ImportedFile))
+        {
+            OnPropertyChanged(nameof(HasUnconfirmedFile));
+            OnPropertyChanged(nameof(FileText));
+        }
+        if (e.PropertyName is nameof(Enabled) or nameof(Key) or nameof(Value) or nameof(Description) or nameof(IsFile)
+            or nameof(ImportedFile))
             owner.OnRowChanged(this);
     }
 
@@ -76,7 +92,14 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     private async Task PickFile()
     {
         if (owner.PickFile is { } pick && await pick() is { } path)
-            Value = path;
+            UsePickedFile(path);
+    }
+
+    /// <summary>A file the user chose is theirs, even when it is the one the import named.</summary>
+    public void UsePickedFile(string path)
+    {
+        Value = path;
+        ImportedFile = null;
     }
 
     public KeyValueItem ToModel() => new()
@@ -86,5 +109,6 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
         Value = Value,
         Description = string.IsNullOrEmpty(Description) ? null : Description,
         Kind = IsFile ? KeyValueKind.File : KeyValueKind.Text,
+        ImportedFile = ImportedFile,
     };
 }

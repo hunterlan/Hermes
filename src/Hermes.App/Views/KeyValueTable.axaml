@@ -93,8 +93,14 @@
                       </Grid>
                       <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsFile}" Margin="4,0">
                         <Button Classes="ghost" Content="Select file" Command="{Binding PickFileCommand}" FontSize="{StaticResource FontSizeSmall}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" VerticalAlignment="Center" Margin="6,0"
-                                   TextTrimming="CharacterEllipsis" Classes="secondary" />
+                        <TextBlock Grid.Column="1" Text="{Binding FileText}" VerticalAlignment="Center" Margin="6,0"
+                                   TextTrimming="CharacterEllipsis" Classes="secondary" IsVisible="{Binding !HasUnconfirmedFile}" />
+                        <!-- an imported file that isn't confirmed shows its whole path, however long -->
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Spacing2}" Margin="6,2" VerticalAlignment="Center"
+                                    IsVisible="{Binding HasUnconfirmedFile}">
+                          <c:IconTag Kind="Warn" Icon="{StaticResource IconAlert}" Text="Imported path" HorizontalAlignment="Left" />
+                          <TextBlock Text="{Binding FileText}" TextWrapping="Wrap" Classes="secondary" />
+                        </StackPanel>
                       </Grid>
                     </Panel>
                   </Border>

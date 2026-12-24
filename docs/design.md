@@ -169,12 +169,14 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 
 ### Dialogs
 
-Message dialogs (title, text and buttons). They size to their content in height, so only the width is set.
+Message dialogs (title, text and buttons). They size to their content in height, so only the width is set, and a
+limit for the text.
 
 | Token | Value | Use for |
 |---|---|---|
 | `WidthMessageDialog` | 440 | The width of a message dialog |
 | `DialogPadding` | 20 on every side | The space between a dialog's edge and its content |
+| `DialogMessageMaxHeight` | 320 | A message dialog's text scrolls once taller than this, so its buttons stay on screen |
 
 ### Narrow response header
 

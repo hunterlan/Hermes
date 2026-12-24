@@ -32,6 +32,20 @@ public static class ModelCloner
     public static string Serialize(HttpRequestModel model) =>
         JsonSerializer.Serialize(model, HermesJsonContext.Default.HttpRequestModel);
 
+    /// <summary>
+    /// What the request contains, for telling whether it was edited: a yes to uploading an imported file is not an
+    /// edit, so it is left out.
+    /// </summary>
+    public static string SerializeContent(HttpRequestModel model)
+    {
+        if (!model.Body.HasConfirmations())
+            return Serialize(model);
+
+        var copy = Clone(model);
+        copy.Body.ForgetConfirmations();
+        return Serialize(copy);
+    }
+
     public static string Serialize(EnvironmentModel model) =>
         JsonSerializer.Serialize(model, HermesJsonContext.Default.EnvironmentModel);
 

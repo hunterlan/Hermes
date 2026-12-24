@@ -73,7 +73,14 @@ public sealed partial class RequestBodyViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BinaryFileLabel))]
+    [NotifyPropertyChangedFor(nameof(HasUnconfirmedBinaryFile))]
     public partial string? BinaryFilePath { get; set; }
+
+    /// <summary>Set while the binary file's path is one that came from an import; picking a file clears it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BinaryFileLabel))]
+    [NotifyPropertyChangedFor(nameof(HasUnconfirmedBinaryFile))]
+    public partial ImportedFile? ImportedBinaryFile { get; set; }
 
     public bool HasBody => SelectedBodyMode.Value != BodyMode.None;
     public bool IsBodyNone => SelectedBodyMode.Value == BodyMode.None;
@@ -97,7 +104,13 @@ public sealed partial class RequestBodyViewModel : ObservableObject
         _ => "text",
     };
 
-    public string BinaryFileLabel => string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath);
+    public bool HasUnconfirmedBinaryFile => UnconfirmedBinaryFilePath is not null;
+
+    /// <summary>The file's name, or its full path while it is an imported one that isn't confirmed.</summary>
+    public string BinaryFileLabel => UnconfirmedBinaryFilePath
+        ?? (string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath));
+
+    private string? UnconfirmedBinaryFilePath => ImportedBinaryFile?.UnconfirmedPathOf(BinaryFilePath ?? "");
 
     /// <summary>Replaces the body with <paramref name="body"/> without raising <see cref="Changed"/>.</summary>
     public void Load(RequestBody body)
@@ -109,6 +122,7 @@ public sealed partial class RequestBodyViewModel : ObservableObject
         FormData.Load(body.FormData);
         UrlEncoded.Load(body.UrlEncoded);
         BinaryFilePath = body.BinaryFilePath;
+        ImportedBinaryFile = body.ImportedBinaryFile;
         _unsupportedBodyJson = body.UnsupportedJson;
         _loading = false;
         OnPropertyChanged(nameof(HasUnsupportedBody));
@@ -122,6 +136,7 @@ public sealed partial class RequestBodyViewModel : ObservableObject
         FormData = FormData.ToModels(),
         UrlEncoded = UrlEncoded.ToModels(),
         BinaryFilePath = BinaryFilePath,
+        ImportedBinaryFile = ImportedBinaryFile,
         UnsupportedJson = _unsupportedBodyJson,
     };
 
@@ -138,16 +153,36 @@ public sealed partial class RequestBodyViewModel : ObservableObject
         var replaced = false;
         if (BinaryFieldHolds(unreadablePath))
         {
-            BinaryFilePath = picked;
+            UsePickedBinaryFile(picked);
             replaced = true;
         }
 
         foreach (var row in FormDataFileRowsHolding(unreadablePath).ToList())
         {
-            row.Value = picked;
+            row.UsePickedFile(picked);
             replaced = true;
         }
         return replaced;
+    }
+
+    /// <summary>Records the user's yes on the fields that are written as one of <paramref name="uploads"/>.</summary>
+    public void ConfirmUploads(IReadOnlyList<ImportedUpload> uploads)
+    {
+        foreach (var upload in uploads)
+        {
+            var confirmed = new ImportedFile(upload.FullPath);
+            if (ImportedBinaryFile is not null && BinaryFilePath == upload.WrittenPath)
+                ImportedBinaryFile = confirmed;
+            foreach (var row in FormData.Rows.Where(r => r.ImportedFile is not null && r.Value == upload.WrittenPath).ToList())
+                row.ImportedFile = confirmed;
+        }
+    }
+
+    /// <summary>A file the user chose is theirs, even when it is the one the import named.</summary>
+    public void UsePickedBinaryFile(string path)
+    {
+        BinaryFilePath = path;
+        ImportedBinaryFile = null;
     }
 
     /// <summary>The one rule for the binary body: its file field holds exactly <paramref name="path"/>.</summary>
@@ -170,6 +205,8 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     partial void OnRawBodyChanged(string value) => RaiseChanged();
 
     partial void OnBinaryFilePathChanged(string? value) => RaiseChanged();
+
+    partial void OnImportedBinaryFileChanged(ImportedFile? value) => RaiseChanged();
 
     private void RaiseChanged()
     {
@@ -199,6 +236,6 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     private async Task SelectBinaryFile()
     {
         if (await _dialogs.PickFileAsync(FilePickerTitle) is { } path)
-            BinaryFilePath = path;
+            UsePickedBinaryFile(path);
     }
 }

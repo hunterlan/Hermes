@@ -38,13 +38,17 @@ public sealed class MessageDialog : Window
         var titleText = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold };
         titleText.Bind(TextBlock.FontSizeProperty, this.GetResourceObservable("FontSizeTitle"));
 
+        // A long message (a list of files) scrolls, so the buttons stay on screen.
+        var messageArea = new ScrollViewer { Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap } };
+        messageArea.Bind(ScrollViewer.MaxHeightProperty, this.GetResourceObservable("DialogMessageMaxHeight"));
+
         var layout = new StackPanel
         {
             Margin = (Thickness)this.FindResource("DialogPadding")!,
             Children =
             {
                 titleText,
-                new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                messageArea,
                 buttonPanel,
             },
         };
