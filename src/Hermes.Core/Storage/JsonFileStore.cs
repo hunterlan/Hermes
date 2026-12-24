@@ -17,6 +17,13 @@ public static class JsonFileStore
     private const int ReplaceAttempts = 10;
     private static readonly TimeSpan ReplaceRetryDelay = TimeSpan.FromMilliseconds(50);
 
+    // The temp name of a write to a path is "{path}.{random}.tmp", where the random part is Path.GetRandomFileName's
+    // "xxxxxxxx.xxx". Naming and recognising temps both live here, so they can't drift apart.
+    private const string TempExtension = ".tmp";
+    private const int RandomNameLength = 12;
+    private const int RandomNameDotIndex = 8;
+    private const int RandomNameSegmentLength = 1 + RandomNameLength;
+
     public static T? Read<T>(string path, JsonTypeInfo<T> typeInfo) where T : class
     {
         if (!File.Exists(path))
@@ -111,7 +118,7 @@ public static class JsonFileStore
         lock (WriteLockFor(path))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temp = $"{path}.{Path.GetRandomFileName()}.tmp";
+            var temp = TempFileFor(path);
             try
             {
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
@@ -127,6 +134,26 @@ public static class JsonFileStore
                 throw;
             }
         }
+    }
+
+    internal static string TempFileFor(string path) => $"{path}.{Path.GetRandomFileName()}{TempExtension}";
+
+    /// <summary>
+    /// The name of the file a temp from <see cref="TempFileFor"/> was made for, or null when the name isn't one of
+    /// those temps. Takes a file name, not a path.
+    /// </summary>
+    internal static string? TargetOfTempFile(string fileName)
+    {
+        var targetLength = fileName.Length - RandomNameSegmentLength - TempExtension.Length;
+        if (targetLength <= 0 || !fileName.EndsWith(TempExtension, StringComparison.Ordinal))
+            return null;
+        var random = fileName.AsSpan(targetLength + 1, RandomNameLength);
+        if (fileName[targetLength] != '.' || random[RandomNameDotIndex] != '.')
+            return null;
+        for (var i = 0; i < random.Length; i++)
+            if (i != RandomNameDotIndex && !char.IsAsciiLetterLower(random[i]) && !char.IsAsciiDigit(random[i]))
+                return null;
+        return fileName[..targetLength];
     }
 
     private static Lock WriteLockFor(string path) =>

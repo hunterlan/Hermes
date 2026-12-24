@@ -63,6 +63,93 @@ public class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Deleting_saved_responses_leaves_other_files_in_the_folder()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        var id = Guid.NewGuid();
+        repo.SaveResponse(id, new SavedResponse { Response = new ResponseModel { StatusCode = 200 } });
+        File.WriteAllText(Path.Combine(repo.ResponsesFolder(id), "notes.txt"), "mine");
+
+        repo.DeleteResponses(id);
+
+        Assert.Empty(repo.LoadResponses(id).Items);
+        Assert.Equal(["notes.txt"], Directory.GetFiles(repo.ResponsesFolder(id)).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Clearing_history_leaves_other_files_and_folders_in_the_history_folder()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        repo.AppendHistory(new HistoryEntry { StatusCode = 200 });
+        var historyDir = Path.Combine(_dir, WorkspaceRepository.HistoryFolderName);
+        File.WriteAllText(Path.Combine(historyDir, "notes.txt"), "mine");
+        Directory.CreateDirectory(Path.Combine(historyDir, "archive"));
+        File.WriteAllText(Path.Combine(historyDir, "archive", "2026-01-01.jsonl"), "");
+
+        repo.ClearHistory();
+
+        Assert.Empty(new WorkspaceRepository(_dir).LoadHistory());
+        Assert.Equal(["archive", "notes.txt"], Directory.GetFileSystemEntries(historyDir).Select(Path.GetFileName).Order());
+        Assert.True(File.Exists(Path.Combine(historyDir, "archive", "2026-01-01.jsonl")));
+    }
+
+    [Fact]
+    public void Clearing_history_removes_its_own_temp_files_and_keeps_foreign_tmp_files()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        repo.AppendHistory(new HistoryEntry { StatusCode = 200 });
+        var historyDir = Path.Combine(_dir, WorkspaceRepository.HistoryFolderName);
+        var ownTemp = Path.Combine(historyDir, "2026-01-01.jsonl.a1b2c3d4.e5f.tmp");
+        var foreignTemp = Path.Combine(historyDir, "notes.tmp");
+        File.WriteAllText(ownTemp, "{}");
+        File.WriteAllText(foreignTemp, "mine");
+
+        repo.ClearHistory();
+
+        Assert.False(File.Exists(ownTemp));
+        Assert.True(File.Exists(foreignTemp));
+    }
+
+    [Fact]
+    public void Deleting_saved_responses_removes_its_own_temp_files_and_keeps_foreign_tmp_files()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        var id = Guid.NewGuid();
+        repo.SaveResponse(id, new SavedResponse { Response = new ResponseModel { StatusCode = 200 } });
+        var folder = repo.ResponsesFolder(id);
+        var ownTemp = Path.Combine(folder, "0000000000000000001.json.a1b2c3d4.e5f.tmp");
+        var foreignTemp = Path.Combine(folder, "notes.tmp");
+        File.WriteAllText(ownTemp, "{}");
+        File.WriteAllText(foreignTemp, "mine");
+
+        repo.DeleteResponses(id);
+
+        Assert.False(File.Exists(ownTemp));
+        Assert.True(File.Exists(foreignTemp));
+    }
+
+    [Fact]
+    public void A_temp_name_leads_back_to_the_file_it_was_made_for()
+    {
+        var temp = JsonFileStore.TempFileFor(Path.Combine(_dir, "2026-01-01.jsonl"));
+
+        Assert.Equal("2026-01-01.jsonl", JsonFileStore.TargetOfTempFile(Path.GetFileName(temp)));
+        Assert.Null(JsonFileStore.TargetOfTempFile("notes.tmp"));
+        Assert.Null(JsonFileStore.TargetOfTempFile("2026-01-01.jsonl"));
+    }
+
+    [Fact]
+    public void Clearing_history_removes_the_folder_once_it_is_empty()
+    {
+        var repo = new WorkspaceRepository(_dir);
+        repo.AppendHistory(new HistoryEntry { StatusCode = 200 });
+
+        repo.ClearHistory();
+
+        Assert.False(Directory.Exists(Path.Combine(_dir, WorkspaceRepository.HistoryFolderName)));
+    }
+
+    [Fact]
     public void Concurrent_writes_to_one_file_neither_fail_nor_leave_temp_files()
     {
         var path = Path.Combine(_dir, "session.json");
