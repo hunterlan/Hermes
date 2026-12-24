@@ -30,7 +30,7 @@ public class ResponseHeaderNarrowTests
 
     private static readonly string[] AllItems =
     [
-        "CollapseResponseButton", "ResponseLabel", "HeaderStatusTag", "TimeText", "SizeText", "SentWithEnvironment",
+        "CollapseResponseButton", "ResponseLabel", "HeaderStatusTag", "TimeText", "SizeText", "TruncatedTag", "SentWithEnvironment",
         "EarlierResponseTag", "CompactSavedButton", "SavedButton", "SideBySideButton", "StackedButton",
     ];
 
@@ -526,6 +526,69 @@ public class ResponseHeaderNarrowTests
                 // Exactly one of the two Saved buttons is on screen.
                 Assert.NotEqual(IsShown(shown, "SavedButton"), IsShown(shown, "CompactSavedButton"));
             }
+        }
+        finally
+        {
+            Close(shown);
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_truncated_tag_stays_and_nothing_overlaps_at_any_width()
+    {
+        var shown = Show(Wide, response => response.ShowNow(Truncated()));
+        try
+        {
+            foreach (var width in new double[] { Wide, 650, 550, 450, 350, 300 })
+            {
+                Resize(shown, width);
+                AssertNothingOverlaps(shown);
+                Assert.True(IsShown(shown, "TruncatedTag"), $"The tag is gone at width {width}.");
+            }
+
+            shown.Response.ShowNow(Created());
+            UiTestHelpers.Pump();
+            Assert.False(IsShown(shown, "TruncatedTag"));
+        }
+        finally
+        {
+            Close(shown);
+        }
+    }
+
+    private static ResponseModel Truncated() =>
+        new() { StatusCode = 200, ReasonPhrase = "OK", Body = new byte[1024], IsBodyTruncated = true, FullBodySize = 4096 };
+
+    [AvaloniaFact]
+    public void The_truncated_tag_goes_with_its_response()
+    {
+        var shown = Show(Wide, response => response.ShowNow(Truncated()));
+        try
+        {
+            Assert.True(IsShown(shown, "TruncatedTag"));
+
+            shown.Response.BeginLoading();
+            UiTestHelpers.Pump();
+            Assert.True(IsShown(shown, "TruncatedTag"));
+            Assert.True(Item(shown, "TruncatedTag").Opacity < 1);
+            Assert.Equal(Item(shown, "SizeText").Opacity, Item(shown, "TruncatedTag").Opacity);
+
+            shown.Response.SetFailure(RequestFailure.FromMessage("Connection refused."));
+            UiTestHelpers.Pump();
+            Assert.False(IsShown(shown, "TruncatedTag"));
+
+            shown.Response.ShowNow(Truncated());
+            UiTestHelpers.Pump();
+            Assert.True(IsShown(shown, "TruncatedTag"));
+
+            shown.Response.Clear();
+            UiTestHelpers.Pump();
+            Assert.False(IsShown(shown, "TruncatedTag"));
+
+            shown.Response.ShowNow(Truncated());
+            shown.Response.ShowNow(Created());
+            UiTestHelpers.Pump();
+            Assert.False(IsShown(shown, "TruncatedTag"));
         }
         finally
         {

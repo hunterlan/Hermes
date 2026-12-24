@@ -10,6 +10,9 @@ public sealed class AppSettings
     public bool VerifySsl { get; set; } = true;
     public bool FollowRedirects { get; set; } = true;
 
+    /// <summary>Reading a response stops at this size and it is shown as truncated. See <see cref="ResponseSizeLimit"/> for the range.</summary>
+    public int MaxResponseSizeMb { get; set; } = ResponseSizeLimit.DefaultMb;
+
     /// <summary>Responses bigger than this are shown raw, without highlighting.</summary>
     public int MaxPrettyResponseSizeMb { get; set; } = 5;
 

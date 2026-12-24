@@ -67,6 +67,7 @@ public static class RequestPreparer
             FollowRedirects = request.Settings.FollowRedirects ?? context.Settings.FollowRedirects,
             VerifySsl = request.Settings.VerifySsl ?? context.Settings.VerifySsl,
             TimeoutMs = request.Settings.TimeoutMs ?? context.Settings.RequestTimeoutMs,
+            MaxResponseBytes = ResponseSizeLimit.ToBytes(context.Settings.MaxResponseSizeMb),
         };
 
         // URL: path variables first (their values may contain variables too), then {{vars}}. A repeated name

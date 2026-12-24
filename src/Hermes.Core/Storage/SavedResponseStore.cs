@@ -116,6 +116,8 @@ public sealed class SavedResponseStore(string directory)
         ReasonPhrase = r.ReasonPhrase,
         HttpVersion = r.HttpVersion,
         Headers = r.Headers,
+        IsBodyTruncated = r.IsBodyTruncated,
+        FullBodySize = r.FullBodySize,
         ContentType = r.ContentType,
         Charset = r.Charset,
         FinalUri = r.FinalUri,

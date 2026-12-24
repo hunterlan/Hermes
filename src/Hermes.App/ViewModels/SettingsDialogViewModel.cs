@@ -43,6 +43,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         TimeoutText = s.RequestTimeoutMs.ToString();
         VerifySsl = s.VerifySsl;
         FollowRedirects = s.FollowRedirects;
+        MaxResponseSizeText = s.MaxResponseSizeMb.ToString();
         MaxPrettySizeText = s.MaxPrettyResponseSizeMb.ToString();
         HistoryRetentionText = s.HistoryRetentionDays.ToString();
         ShowTabs = s.ShowTabs;
@@ -61,6 +62,10 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     [ObservableProperty] public partial string TimeoutText { get; set; }
     [ObservableProperty] public partial bool VerifySsl { get; set; }
     [ObservableProperty] public partial bool FollowRedirects { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaxResponseSizeError))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial string MaxResponseSizeText { get; set; }
     [ObservableProperty] public partial string MaxPrettySizeText { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HistoryRetentionError))]
@@ -86,6 +91,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     /// <summary>Why <see cref="TabViewPoolSizeText"/> can't be saved, or null when it can.</summary>
     public string? TabViewPoolSizeError => ValidateTabViewPoolSize(TabViewPoolSizeText, out _);
 
+    /// <summary>Why <see cref="MaxResponseSizeText"/> can't be saved, or null when it can.</summary>
+    public string? MaxResponseSizeError => ValidateMaxResponseSize(MaxResponseSizeText, out _);
+
     public bool DataDirectoryChanged => !string.Equals(Path.GetFullPath(DataDirectory), Path.GetFullPath(_currentDataDirectory), StringComparison.Ordinal);
 
     partial void OnDataDirectoryChanged(string value) => OnPropertyChanged(nameof(DataDirectoryChanged));
@@ -106,13 +114,21 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         CookieStatus = "All cookies cleared.";
     }
 
-    private bool CanSave() => HistoryRetentionError is null && TabViewPoolSizeError is null;
+    private bool CanSave() => HistoryRetentionError is null && TabViewPoolSizeError is null && MaxResponseSizeError is null;
 
     private static string? ValidateTabViewPoolSize(string text, out int tabs)
     {
         tabs = 0;
         if (!int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out tabs) || tabs < 1 || tabs > MaxTabViewPoolSize)
             return $"Enter a whole number from 1 to {MaxTabViewPoolSize}.";
+        return null;
+    }
+
+    private static string? ValidateMaxResponseSize(string text, out int megabytes)
+    {
+        if (!int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out megabytes)
+            || megabytes < ResponseSizeLimit.MinMb || megabytes > ResponseSizeLimit.MaxMb)
+            return $"Enter a whole number from {ResponseSizeLimit.MinMb} to {ResponseSizeLimit.MaxMb}.";
         return null;
     }
 
@@ -134,7 +150,8 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         static int Parse(string text, int fallback, int min) => int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out var v) && v >= min ? v : fallback;
 
         if (ValidateHistoryRetention(HistoryRetentionText, out var historyRetentionDays) is not null
-            || ValidateTabViewPoolSize(TabViewPoolSizeText, out var tabViewPoolSize) is not null)
+            || ValidateTabViewPoolSize(TabViewPoolSizeText, out var tabViewPoolSize) is not null
+            || ValidateMaxResponseSize(MaxResponseSizeText, out var maxResponseSizeMb) is not null)
             return;
 
         // Turning tabs off first closes the other tabs, which the user can cancel; nothing is saved then.
@@ -152,6 +169,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             RequestTimeoutMs = Parse(TimeoutText, current.RequestTimeoutMs, 0),
             VerifySsl = VerifySsl,
             FollowRedirects = FollowRedirects,
+            MaxResponseSizeMb = maxResponseSizeMb,
             MaxPrettyResponseSizeMb = Parse(MaxPrettySizeText, current.MaxPrettyResponseSizeMb, 1),
             HistoryRetentionDays = historyRetentionDays,
             ShowTabs = ShowTabs,

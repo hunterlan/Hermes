@@ -14,6 +14,12 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
 {
     private static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// The most a client buffers by itself. Only token requests are read that way, and their answers are small; the
+    /// executor reads its responses as streams, with <see cref="PreparedRequest.MaxResponseBytes"/> as the limit.
+    /// </summary>
+    internal const int MaxBufferedResponseBytes = 10 * 1024 * 1024;
+
     private sealed record ClientKey(bool FollowRedirects, bool VerifySsl);
 
     private readonly ConcurrentDictionary<ClientKey, HttpClient> _clients = new();
@@ -27,6 +33,7 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
         _clients.GetOrAdd(new ClientKey(followRedirects, verifySsl), key => new HttpClient(CreateHandler(key.FollowRedirects, key.VerifySsl))
         {
             Timeout = Timeout.InfiniteTimeSpan,
+            MaxResponseContentBufferSize = MaxBufferedResponseBytes,
         });
 
     private SocketsHttpHandler CreateHandler(bool followRedirects, bool verifySsl)

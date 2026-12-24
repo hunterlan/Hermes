@@ -45,6 +45,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(ShowsTruncated))]
     public partial bool HasResponse { get; set; }
 
     /// <summary>Why there is no response; null while there is one, or none was asked for yet.</summary>
@@ -70,6 +71,15 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string SizeText { get; set; } = "";
     [ObservableProperty] public partial string TimingDetails { get; set; } = "";
     [ObservableProperty] public partial string SizeDetails { get; set; } = "";
+
+    /// <summary>True when only the start of the body was read, because it is larger than the max response size.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTruncated))]
+    public partial bool IsTruncated { get; set; }
+
+    /// <summary>Whether the header has the "Truncated" tag: like the status, time and size, only while there is a response.</summary>
+    public bool ShowsTruncated => HasResponse && IsTruncated;
+    [ObservableProperty] public partial string TruncationDetails { get; set; } = "";
     [ObservableProperty] public partial bool IsSuccess { get; set; }
     [ObservableProperty] public partial bool IsRedirect { get; set; }
     [ObservableProperty] public partial bool IsClientOrServerError { get; set; }
@@ -216,8 +226,10 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         DownloadMs = Math.Max(0, (response.TotalTime - response.TimeToFirstByte).TotalMilliseconds);
         TimeText = FormatDuration(response.TotalTime);
         TimingDetails = $"Time to first byte: {FormatDuration(response.TimeToFirstByte)}\nDownload: {FormatDuration(response.TotalTime - response.TimeToFirstByte)}\nTotal: {FormatDuration(response.TotalTime)}";
-        SizeText = ByteSizeText.Format(response.TotalSize);
-        SizeDetails = $"Headers: {ByteSizeText.Format(response.HeadersSize)}\nBody: {ByteSizeText.Format(response.BodySize)}\n{response.HttpVersion}";
+        SizeText = DescribeSize(response);
+        IsTruncated = response.IsBodyTruncated;
+        TruncationDetails = DescribeTruncation(response);
+        SizeDetails = $"Headers: {ByteSizeText.Format(response.HeadersSize)}\nBody: {DescribeBodySize(response)}\n{response.HttpVersion}";
 
         Headers = response.Headers.ToList();
         Cookies = response.Cookies.ToList();
@@ -292,7 +304,8 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         if (_response is null)
             return;
         var ext = MimeTypes.ExtensionFor(_response.ContentType);
-        if (await _dialogs.SaveFileAsync("Save response", "response" + ext, ext) is { } path)
+        var title = _response.IsBodyTruncated ? "Save truncated response" : "Save response";
+        if (await _dialogs.SaveFileAsync(title, SuggestedFileName(_response), ext) is { } path)
             await WriteToFileAsync(path);
     }
 
@@ -303,6 +316,32 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
             return false;
         return await UserFileWriter.WriteAsync(_dialogs, "Couldn't save the response", path,
             () => File.WriteAllBytesAsync(path, response.Body));
+    }
+
+    /// <summary>The name offered when saving <paramref name="response"/>; it says so when only a part of the body is there.</summary>
+    internal static string SuggestedFileName(ResponseModel response) =>
+        (response.IsBodyTruncated ? "response-truncated" : "response") + MimeTypes.ExtensionFor(response.ContentType);
+
+    /// <summary>Headers and body together; for a truncated body, how much of it there is.</summary>
+    private static string DescribeSize(ResponseModel response)
+    {
+        // A saved response whose body wasn't kept has nothing to give the size of.
+        if (!response.IsBodyTruncated || response.BodySize == 0)
+            return ByteSizeText.Format(response.TotalSize);
+        return response.FullBodySize is null ? $"first {ByteSizeText.Format(response.BodySize)}" : DescribeBodySize(response);
+    }
+
+    private static string DescribeBodySize(ResponseModel response) =>
+        response.FullBodySize is { } fullSize
+            ? $"{ByteSizeText.Format(response.BodySize)} of {ByteSizeText.Format(fullSize)}"
+            : ByteSizeText.Format(response.BodySize);
+
+    private static string DescribeTruncation(ResponseModel response)
+    {
+        if (!response.IsBodyTruncated)
+            return "";
+        var fullSize = response.FullBodySize is { } size ? $"\nFull size: {ByteSizeText.Format(size)}" : "";
+        return $"The body is larger than the max response size in Settings, so only its start was read.{fullSize}";
     }
 
     public static string FormatDuration(TimeSpan time) =>

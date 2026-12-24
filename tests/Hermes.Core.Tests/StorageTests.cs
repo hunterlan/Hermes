@@ -62,6 +62,40 @@ public class StorageTests : IDisposable
         Assert.Empty(repo.LoadResponses(id).Items);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(WorkspaceRepository.MaxSavedBodyBytes + 1)]
+    public void A_saved_response_keeps_that_its_body_was_truncated(long bodySize)
+    {
+        var id = Guid.NewGuid();
+        new WorkspaceRepository(_dir).SaveResponse(id, new SavedResponse
+        {
+            Response = new ResponseModel { Body = new byte[bodySize], IsBodyTruncated = true, FullBodySize = 5_000_000_000 },
+        });
+
+        var loaded = Assert.Single(new WorkspaceRepository(_dir).LoadResponses(id).Items).Response;
+
+        Assert.True(loaded.IsBodyTruncated);
+        Assert.Equal(5_000_000_000, loaded.FullBodySize);
+    }
+
+    [Fact]
+    public void Files_from_before_the_response_size_limit_still_load()
+    {
+        var id = Guid.NewGuid();
+        var folder = Directory.CreateDirectory(new WorkspaceRepository(_dir).ResponsesFolder(id)).FullName;
+        File.WriteAllText(Path.Combine(folder, "0000000000000000001.json"), """{"response":{"statusCode":200,"body":"AQID"},"sentRequest":"GET /"}""");
+        var settings = Path.Combine(_dir, "old-settings.json");
+        File.WriteAllText(settings, """{"maxPrettyResponseSizeMb":9}""");
+
+        var response = Assert.Single(new WorkspaceRepository(_dir).LoadResponses(id).Items).Response;
+
+        Assert.Equal([1, 2, 3], response.Body);
+        Assert.False(response.IsBodyTruncated);
+        Assert.Null(response.FullBodySize);
+        Assert.Equal(ResponseSizeLimit.DefaultMb, JsonFileStore.Read(settings, HermesJsonContext.Default.AppSettings)!.MaxResponseSizeMb);
+    }
+
     [Fact]
     public void Concurrent_writes_to_one_file_neither_fail_nor_leave_temp_files()
     {

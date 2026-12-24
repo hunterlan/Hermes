@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Hermes.Core.Auth;
+using Hermes.Core.Http;
 using Hermes.Core.Models;
 using Hermes.Core.Models.Auth;
 using Hermes.Core.Variables;
@@ -45,6 +46,26 @@ public sealed class OAuth2FailureTests : IDisposable
         Assert.Equal("Server isn't accepting connections", failure.Headline);
         Assert.StartsWith("Nothing is listening on 127.0.0.1:", failure.Facts);
         AssertNoTypeNames(failure);
+    }
+
+    [Fact]
+    public async Task A_token_answer_that_is_far_too_large_is_a_failure()
+    {
+        // One field that a parser would accept, had it been read in full.
+        var body = new byte[HttpClientProvider.MaxBufferedResponseBytes + 1];
+        Array.Fill(body, (byte)'a');
+        "access_token="u8.CopyTo(body);
+        using var server = new LocalHttpServer(async (ctx, stop) =>
+        {
+            ctx.Response.SendChunked = true;
+            await ctx.Response.OutputStream.WriteAsync(body, stop);
+            ctx.Response.Close();
+        });
+
+        var result = await GetTokenAsync(ClientCredentials(server.Url + "token"));
+
+        Assert.Null(result.AccessToken);
+        AssertNoTypeNames(Assert.IsType<RequestFailure>(result.Failure));
     }
 
     [Fact]

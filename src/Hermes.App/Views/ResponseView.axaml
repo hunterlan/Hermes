@@ -29,6 +29,10 @@
       <TextBlock Name="SizeText" c:DropPriorityPanel.HiddenFromStep="3" Classes="mono secondary" Text="{Binding SizeText}" ToolTip.Tip="{Binding SizeDetails}"
                  Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
                  Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+      <Border Name="TruncatedTag" Classes="tag warn" Margin="8,0,0,0" IsVisible="{Binding ShowsTruncated}" ToolTip.Tip="{Binding TruncationDetails}"
+              Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+        <TextBlock Text="Truncated" />
+      </Border>
       <!-- environment the response was sent with -->
       <Grid Name="SentWithEnvironment" c:DropPriorityPanel.HiddenFromStep="1" c:DropPriorityPanel.ShrinkMinimumWidth="{StaticResource WidthSentWithMinimum}"
             ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing6}" Margin="12,0,0,0"

@@ -18,6 +18,9 @@ public sealed class PreparedRequest
     /// <summary>0 = no timeout.</summary>
     public int TimeoutMs { get; set; }
 
+    /// <summary>Reading the response body stops here, counted after decompression.</summary>
+    public long MaxResponseBytes { get; set; } = ResponseSizeLimit.ToBytes(ResponseSizeLimit.DefaultMb);
+
     // Headers that were not set by the user, by instance (rows can repeat a name). Absent means Configured.
     private readonly Dictionary<KeyValueItem, PreparedHeaderOrigin> _headerOrigins = new(ReferenceEqualityComparer.Instance);
 

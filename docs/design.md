@@ -181,7 +181,7 @@ Message dialogs (title, text and buttons). They size to their content in height,
 The response header never lets its items draw over each other. As the pane narrows it drops items in this order
 (`DropPriorityPanel`): the "sent with" environment (trimmed first), the label of the Saved button (it becomes a
 history icon with the label as its tooltip), the size, the time, the "Response" label. The chevron, the status,
-the "Earlier response" tag and the layout buttons stay; below that the header is cut off at the right. The left
+the "Truncated" and "Earlier response" tags and the layout buttons stay; below that the header is cut off at the right. The left
 items and the ones at the right edge always keep `Spacing8` between them (`GroupSpacing`); an item drops instead.
 
 ## The token rule
