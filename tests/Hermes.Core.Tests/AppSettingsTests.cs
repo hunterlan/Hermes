@@ -16,6 +16,7 @@ public class AppSettingsTests
             RequestTimeoutMs = 1500,
             VerifySsl = false,
             FollowRedirects = false,
+            MaxResponseSizeMb = 12,
             MaxPrettyResponseSizeMb = 9,
             DataDirectory = "/data/hermes",
             HistoryRetentionDays = 7,
@@ -36,6 +37,7 @@ public class AppSettingsTests
         Assert.Equal(original.RequestTimeoutMs, copy.RequestTimeoutMs);
         Assert.Equal(original.VerifySsl, copy.VerifySsl);
         Assert.Equal(original.FollowRedirects, copy.FollowRedirects);
+        Assert.Equal(original.MaxResponseSizeMb, copy.MaxResponseSizeMb);
         Assert.Equal(original.MaxPrettyResponseSizeMb, copy.MaxPrettyResponseSizeMb);
         Assert.Equal(original.HistoryRetentionDays, copy.HistoryRetentionDays);
         Assert.Equal(original.TabViewPoolSize, copy.TabViewPoolSize);

@@ -37,7 +37,7 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             var ttfb = stopwatch.Elapsed;
-            var body = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
+            var body = await ResponseBodyReader.ReadAsync(response.Content, request.MaxResponseBytes, timeout.Token).ConfigureAwait(false);
             var total = stopwatch.Elapsed;
 
             var finalUri = response.RequestMessage?.RequestUri ?? message.RequestUri;
@@ -51,7 +51,9 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
                     HttpVersion = $"HTTP/{response.Version}",
                     Headers = CollectHeaders(response),
                     HeadersSize = EstimateHeadersSize(response),
-                    Body = body,
+                    Body = body.Bytes,
+                    IsBodyTruncated = body.IsTruncated,
+                    FullBodySize = body.FullSize,
                     ContentType = response.Content.Headers.ContentType?.MediaType,
                     Charset = response.Content.Headers.ContentType?.CharSet,
                     FinalUri = finalUri,

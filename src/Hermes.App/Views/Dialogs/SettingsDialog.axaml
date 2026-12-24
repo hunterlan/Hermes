@@ -44,6 +44,14 @@
         <c:SettingRow Title="Automatically follow redirects" Hint="Individual requests can override this.">
           <ToggleSwitch IsChecked="{Binding FollowRedirects}" />
         </c:SettingRow>
+        <c:SettingRow Title="Max response size (MB)"
+                      Hint="Reading stops at this size, counted after decompression, and the response is marked as truncated.">
+          <c:SettingRow.Details>
+            <TextBlock Text="{Binding MaxResponseSizeError}" FontSize="{StaticResource FontSizeSmall}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                       IsVisible="{Binding MaxResponseSizeError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </c:SettingRow.Details>
+          <TextBox Width="140" VerticalAlignment="Top" Text="{Binding MaxResponseSizeText}" />
+        </c:SettingRow>
         <c:SettingRow Title="Max response size for pretty view (MB)"
                       Hint="Larger responses are shown as raw text without highlighting to stay responsive.">
           <TextBox Width="140" Text="{Binding MaxPrettySizeText}" />

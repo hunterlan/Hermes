@@ -7,6 +7,12 @@ public sealed record ResponseModel
     public string HttpVersion { get; init; } = "";
     public IReadOnlyList<KeyValueItem> Headers { get; init; } = [];
     public byte[] Body { get; init; } = [];
+
+    /// <summary>True when the body was larger than the max response size, so <see cref="Body"/> holds only its start.</summary>
+    public bool IsBodyTruncated { get; init; }
+
+    /// <summary>The size of the whole body when it is truncated and the server gave it; null otherwise.</summary>
+    public long? FullBodySize { get; init; }
     public string? ContentType { get; init; }
     public string? Charset { get; init; }
     public Uri? FinalUri { get; init; }

@@ -8,6 +8,21 @@ The response body can be shown prettified (highlighted) or as raw text. Response
 XML that has a DOCTYPE is not prettified. It is shown as it was sent, and Hermes does not open the entities or
 external files it names. The same applies to Beautify on an XML request body, which leaves the text unchanged.
 
+Image responses open in Preview. An image of more than 50 million pixels shows "Image too large to preview" instead;
+save it to a file to view it.
+
+## Large responses
+
+Hermes reads a response up to the **Max response size** in [Settings](09-settings.md), 100 MB by default. The limit
+counts the size after decompression, so a small compressed response that expands to a huge one stops there too.
+
+A response over the limit keeps the part that was read and shows a **Truncated** tag in its header. The size next to
+it reads "100 MB of 250 MB" when the server gave the full size of an uncompressed response, and "first 100 MB" when
+it didn't. Copy and **Save response to file** give you only the part that was read; the suggested file name is then
+`response-truncated`. To get all of it, raise the limit and send the request again.
+
+A higher limit uses more memory: showing a text response takes several times its size.
+
 ## Collapsing the response
 
 The chevron at the start of the response header collapses the response, so the request editor gets the room. With

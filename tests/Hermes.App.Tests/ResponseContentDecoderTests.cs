@@ -52,6 +52,68 @@ public class ResponseContentDecoderTests
         Assert.Equal("café", ResponseContentDecoder.Decode(response));
     }
 
+    /// <summary>A PNG that says it is 30000 x 30000 pixels in 100 bytes or so; its bitmap would take 3.6 GB.</summary>
+    private const string HugePng =
+        "iVBORw0KGgoAAAANSUhEUgAAdTAAAHUwAQAAAABOXMUXAAAAG0lEQVR4nO3BMQEAAADCoPVPbQ0PoAAAAODGAA6nAAG1dHxkAAAAAElFTkSuQmCC";
+
+    private const string TwoByTwoPng = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQAAAABazTCJAAAADElEQVR4nGNoYGgAAAIEAQHNMi3gAAAAAElFTkSuQmCC";
+
+    private static ResponseModel Png(string base64) => new() { ContentType = "image/png", Body = Convert.FromBase64String(base64) };
+
+    [AvaloniaFact]
+    public void An_image_with_huge_dimensions_is_not_decoded()
+    {
+        var body = ResponseContentDecoder.DecodeForDisplay(Png(HugePng), maxPrettyBytes: 1024);
+
+        Assert.True(body.IsImage);
+        Assert.Null(body.PreviewImage);
+        Assert.Contains("Image too large to preview", body.RawText);
+    }
+
+    [AvaloniaFact]
+    public void An_ordinary_image_is_previewed()
+    {
+        var body = ResponseContentDecoder.DecodeForDisplay(Png(TwoByTwoPng), maxPrettyBytes: 1024);
+
+        using var image = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(body.PreviewImage);
+        Assert.Equal(2, image.PixelSize.Width);
+        Assert.Contains("Use Preview", body.RawText);
+    }
+
+    /// <summary>A HEAD request and a saved image too large to keep have no body.</summary>
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("not an image")]
+    [InlineData("\u0089PNG")]
+    public void An_image_type_without_an_image_in_the_body_has_no_preview(string content)
+    {
+        var response = new ResponseModel { ContentType = "image/png", Body = Encoding.Latin1.GetBytes(content) };
+
+        var body = ResponseContentDecoder.DecodeForDisplay(response, maxPrettyBytes: 1024);
+
+        Assert.True(body.IsImage);
+        Assert.Null(body.PreviewImage);
+        Assert.DoesNotContain("too large", body.RawText);
+    }
+
+    [Fact]
+    public void A_character_cut_in_two_by_the_limit_is_left_out()
+    {
+        var cut = Encoding.UTF8.GetBytes("café")[..^1];
+
+        Assert.Equal("caf", ResponseContentDecoder.Decode(new ResponseModel { Body = cut, IsBodyTruncated = true }));
+        Assert.Equal("caf\uFFFD", ResponseContentDecoder.Decode(new ResponseModel { Body = cut }));
+    }
+
+    [Fact]
+    public void Truncated_json_is_shown_as_it_came()
+    {
+        const string Cut = "{\"items\":[1,2,";
+        var response = new ResponseModel { ContentType = "application/json", Body = Encoding.UTF8.GetBytes(Cut), IsBodyTruncated = true };
+
+        Assert.Equal(Cut, ResponseContentDecoder.DecodeForDisplay(response, maxPrettyBytes: 1024).PrettyText);
+    }
+
     [AvaloniaFact]
     public void Bytes_that_are_not_an_image_give_null() =>
         Assert.Null(ResponseContentDecoder.TryDecodeImage("not an image"u8.ToArray()));
