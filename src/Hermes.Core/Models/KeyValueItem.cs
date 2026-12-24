@@ -11,6 +11,9 @@ public sealed class KeyValueItem
     /// <summary>Only meaningful for multipart form-data rows.</summary>
     public KeyValueKind Kind { get; set; } = KeyValueKind.Text;
 
+    /// <summary>Set on form-data rows that came from an import; null on rows the user made.</summary>
+    public ImportedFile? ImportedFile { get; set; }
+
     public KeyValueItem() { }
 
     public KeyValueItem(string key, string value, bool enabled = true)

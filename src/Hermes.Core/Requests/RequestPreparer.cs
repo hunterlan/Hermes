@@ -101,7 +101,13 @@ public static class RequestPreparer
                 AddIfMissing(prepared, "Content-Type", "application/x-www-form-urlencoded", PreparedHeaderOrigin.Body);
                 break;
             case BodyMode.FormData:
-                prepared.FormFields.AddRange(ResolveFields(request.Body.FormData, R));
+                foreach (var field in SentFields(request.Body.FormData))
+                {
+                    var resolved = new KeyValueItem(R(field.Key), R(field.Value)) { Kind = field.Kind };
+                    prepared.FormFields.Add(resolved);
+                    if (resolved.Kind == KeyValueKind.File)
+                        AddIfUnconfirmed(prepared, field.ImportedFile, field.Value, resolved.Value);
+                }
                 // The multipart boundary is generated when sending, so the user's Content-Type can't be honoured.
                 foreach (var removed in prepared.Headers.Where(h => string.Equals(h.Key, "Content-Type", StringComparison.OrdinalIgnoreCase)).ToList())
                 {
@@ -111,7 +117,11 @@ public static class RequestPreparer
                 }
                 break;
             case BodyMode.Binary:
-                prepared.BinaryFilePath = request.Body.BinaryFilePath is { } path ? R(path) : null;
+                if (request.Body.BinaryFilePath is { } path)
+                {
+                    prepared.BinaryFilePath = R(path);
+                    AddIfUnconfirmed(prepared, request.Body.ImportedBinaryFile, path, prepared.BinaryFilePath);
+                }
                 break;
         }
 
@@ -122,9 +132,22 @@ public static class RequestPreparer
         return prepared;
     }
 
+    private static IEnumerable<KeyValueItem> SentFields(IEnumerable<KeyValueItem> items) =>
+        items.Where(i => i.Enabled && i.Key.Length > 0);
+
     private static IEnumerable<KeyValueItem> ResolveFields(IEnumerable<KeyValueItem> items, Func<string, string> resolve) =>
-        items.Where(i => i.Enabled && i.Key.Length > 0)
-             .Select(i => new KeyValueItem(resolve(i.Key), resolve(i.Value)) { Kind = i.Kind });
+        SentFields(items).Select(i => new KeyValueItem(resolve(i.Key), resolve(i.Value)) { Kind = i.Kind });
+
+    /// <summary>An empty path reads nothing. The yes holds only while the path still leads to the same file.</summary>
+    private static void AddIfUnconfirmed(PreparedRequest request, ImportedFile? imported, string writtenPath, string path)
+    {
+        if (imported is null || path.Length == 0)
+            return;
+
+        var fullPath = ImportedFile.FullPathOf(path);
+        if (imported.ConfirmedPath != fullPath)
+            request.UnconfirmedUploads.Add(new ImportedUpload(writtenPath, fullPath));
+    }
 
     private static void AddIfMissing(PreparedRequest request, string name, string value, PreparedHeaderOrigin origin)
     {

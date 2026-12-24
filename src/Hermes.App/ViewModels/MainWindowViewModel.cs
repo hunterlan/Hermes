@@ -310,7 +310,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private RequestTabViewModel DraftTab(HttpRequestModel model) =>
         new(_services, model, ModelCloner.Serialize(HttpRequestModel.CreateNew()));
 
-    private static string ContentOf(RequestTabViewModel tab) => ModelCloner.Serialize(tab.BuildModel());
+    private static string ContentOf(RequestTabViewModel tab) => ModelCloner.SerializeContent(tab.BuildModel());
 
     /// <summary>
     /// A History draft the user hasn't edited shows as modified but holds nothing to lose (History still has it),
@@ -823,6 +823,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private string SnapshotOf(HttpRequestModel model)
     {
         using var throwaway = new RequestTabViewModel(_services, ModelCloner.Clone(model));
-        return ModelCloner.Serialize(throwaway.BuildModel());
+        return ModelCloner.SerializeContent(throwaway.BuildModel());
     }
 }

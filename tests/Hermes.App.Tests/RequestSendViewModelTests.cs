@@ -28,6 +28,7 @@ public class RequestSendViewModelTests
         public bool IsPersisted => workspace.Find(RequestId) is not null;
         public HttpRequestModel BuildModel() => ModelCloner.Clone(model);
         public RequestContext CreateContext() => workspace.CreateContext(RequestId);
+        public Task ConfirmUploadsAsync(IReadOnlyList<ImportedUpload> uploads) => Task.CompletedTask;
     }
 
     private sealed record SendFixture(Window Window, SavedRequest Request, ResponseViewModel Response, RequestSendViewModel Sending);

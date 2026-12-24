@@ -129,9 +129,18 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         };
     }
 
-    private string CurrentSnapshot() => ModelCloner.Serialize(BuildModel());
+    private string CurrentSnapshot() => ModelCloner.SerializeContent(BuildModel());
 
     public RequestContext CreateContext() => Services.Workspace.CreateContext(RequestId);
+
+    public async Task ConfirmUploadsAsync(IReadOnlyList<ImportedUpload> uploads)
+    {
+        Body.ConfirmUploads(uploads);
+        // The saved request gets only the yes; the tab's other edits stay unsaved. A failed write is reported by the
+        // workspace and doesn't hold up the send.
+        if (Services.Workspace.Find(RequestId) is { Node: HttpRequestModel saved } location && saved.Body.ConfirmUploads(uploads))
+            await Services.Workspace.SaveCollectionAsync(location.Collection);
+    }
 
     // The auth editor asks for these when it needs them, so they are not set up in the constructor.
     VariableScope IAuthEditorContext.BuildScope() => CreateContext().BuildScope();

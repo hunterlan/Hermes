@@ -30,6 +30,7 @@ public class RequestPreviewViewModelTests
         }
 
         public RequestContext CreateContext() => workspace.CreateContext(RequestId);
+        public Task ConfirmUploadsAsync(IReadOnlyList<ImportedUpload> uploads) => Task.CompletedTask;
     }
 
     private sealed record PreviewFixture(EditableRequest Request, RequestUrlEditorViewModel UrlEditor,

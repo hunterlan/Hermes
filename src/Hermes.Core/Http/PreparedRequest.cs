@@ -12,6 +12,9 @@ public sealed class PreparedRequest
     public string RawBody { get; set; } = "";
     public List<KeyValueItem> FormFields { get; } = [];
     public string? BinaryFilePath { get; set; }
+
+    /// <summary>The files from an import that sending would upload and the user hasn't agreed to.</summary>
+    public List<ImportedUpload> UnconfirmedUploads { get; } = [];
     public bool FollowRedirects { get; set; } = true;
     public bool VerifySsl { get; set; } = true;
 
