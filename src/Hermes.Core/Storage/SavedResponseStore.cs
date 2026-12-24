@@ -73,11 +73,19 @@ public sealed class SavedResponseStore(string directory)
         return saved;
     }
 
+    /// <summary>
+    /// Deletes the saved responses the store would load, and the leftover temp files of those. Other files in the
+    /// request's folder are left alone, and the folder is removed only if nothing else is left in it.
+    /// </summary>
     public void Delete(Guid requestId)
     {
         var dir = DirectoryFor(requestId);
-        if (Directory.Exists(dir))
-            Directory.Delete(dir, recursive: true);
+        if (!Directory.Exists(dir))
+            return;
+        var ownFiles = FilesFor(requestId).Concat(Directory.EnumerateFiles(dir).Where(IsTempOfResponseFile)).ToList();
+        foreach (var file in ownFiles)
+            File.Delete(file);
+        StorageFolders.DeleteIfEmpty(dir);
     }
 
     /// <summary>
@@ -100,6 +108,12 @@ public sealed class SavedResponseStore(string directory)
 
     private static long SequenceOf(string file) =>
         long.TryParse(Path.GetFileNameWithoutExtension(file), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+
+    /// <summary>A temp left by <see cref="Save"/>: the name of a saved-response file, then a temp suffix.</summary>
+    private static bool IsTempOfResponseFile(string file) =>
+        JsonFileStore.TargetOfTempFile(Path.GetFileName(file)) is { } target
+        && Path.GetExtension(target) == ".json"
+        && long.TryParse(Path.GetFileNameWithoutExtension(target), NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     /// <summary>The request's saved-response files, newest first.</summary>
     private IEnumerable<string> FilesFor(Guid requestId)
