@@ -46,7 +46,7 @@ public partial class MainWindow : Window
         {
             if (!IsQuittingAfterBug && _viewModel is { } viewModel)
             {
-                viewModel.SaveSessionCommand.Execute(null);
+                viewModel.Session.SaveCommand.Execute(null);
             }
         };
         Closed += (_, _) => _viewModel?.OnWindowClosed();
@@ -82,7 +82,7 @@ public partial class MainWindow : Window
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.Tabs.PropertyChanged += OnTabsPropertyChanged;
             _viewModel.CommandPalette.PropertyChanged += OnPaletteChanged;
-            SidebarColumn.Width = new GridLength(_viewModel.SidebarWidth);
+            SidebarColumn.Width = new GridLength(_viewModel.Session.SidebarWidth);
         }
     }
 
@@ -191,11 +191,11 @@ public partial class MainWindow : Window
         // The splitter sets a pixel width on the column, so hiding the pane must collapse the column too.
         if (_viewModel.IsSidebarVisible)
         {
-            SidebarColumn.Width = new GridLength(_viewModel.SidebarWidth);
+            SidebarColumn.Width = new GridLength(_viewModel.Session.SidebarWidth);
         }
         else
         {
-            _viewModel.SidebarWidth = SidebarColumn.ActualWidth > 0 ? SidebarColumn.ActualWidth : _viewModel.SidebarWidth;
+            _viewModel.Session.SidebarWidth = SidebarColumn.ActualWidth > 0 ? SidebarColumn.ActualWidth : _viewModel.Session.SidebarWidth;
             SidebarColumn.Width = new GridLength(0);
         }
     }
@@ -286,10 +286,10 @@ public partial class MainWindow : Window
         _sessionTimer.Stop();
         if (_viewModel.IsSidebarVisible && SidebarColumn.ActualWidth > 0)
         {
-            _viewModel.SidebarWidth = SidebarColumn.ActualWidth;
+            _viewModel.Session.SidebarWidth = SidebarColumn.ActualWidth;
         }
 
-        if (_viewModel.SaveSessionBeforeQuit() is not { } error || _draftLossAccepted
+        if (_viewModel.Session.SaveBeforeQuit() is not { } error || _draftLossAccepted
             || e.CloseReason == WindowCloseReason.OSShutdown)
         {
             return;
@@ -301,7 +301,7 @@ public partial class MainWindow : Window
         bool quitAnyway;
         try
         {
-            quitAnyway = await _viewModel.ConfirmQuitLosingDraftsAsync(error);
+            quitAnyway = await _viewModel.Session.ConfirmQuitLosingDraftsAsync(error);
         }
         finally
         {

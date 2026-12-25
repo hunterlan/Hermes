@@ -46,7 +46,7 @@ public class QuitWithDraftsTests
         using var locked = temp.Lock();
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
 
-        var error = viewModel.SaveSessionBeforeQuit();
+        var error = viewModel.Session.SaveBeforeQuit();
 
         Assert.NotNull(error);
         Assert.Contains("Session", error.Summary);
@@ -62,7 +62,7 @@ public class QuitWithDraftsTests
         using var locked = temp.Lock();
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
 
-        Assert.Null(viewModel.SaveSessionBeforeQuit());
+        Assert.Null(viewModel.Session.SaveBeforeQuit());
         viewModel.Dispose();
         window.Close();
     }
@@ -74,7 +74,7 @@ public class QuitWithDraftsTests
         var (viewModel, window) = Create(temp);
         OpenEditedRequest(viewModel);
 
-        Assert.Null(viewModel.SaveSessionBeforeQuit());
+        Assert.Null(viewModel.Session.SaveBeforeQuit());
 
         Assert.Contains("https://example.com/draft", File.ReadAllText(temp.Repository.SessionFile));
         viewModel.Dispose();

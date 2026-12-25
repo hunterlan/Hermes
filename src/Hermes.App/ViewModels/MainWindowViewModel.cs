@@ -25,6 +25,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Tabs = new TabsViewModel(services.Workspace, services.Settings);
         TabClosing = new TabClosingViewModel(Tabs, services.Dialogs);
         TabHost = new TabHostViewModel(services, Tabs, TabClosing);
+        Session = new SessionViewModel(services.Workspace, services.Dialogs, Tabs, TabHost);
         Collections = new CollectionsPaneViewModel(services.Workspace, services.Dialogs, TabHost);
         Environments = new EnvironmentsPaneViewModel(services.Workspace, services.Dialogs, TabHost);
         History = new HistoryPaneViewModel(services.Workspace, services.Dialogs, TabHost);
@@ -48,7 +49,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshEnvironmentOptions();
         CommandPalette = new CommandPaletteViewModel(PaletteItems);
 
-        RestoreSession();
+        Session.Restore();
     }
 
     public CommandPaletteViewModel CommandPalette { get; }
@@ -135,6 +136,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Opens items in tabs.</summary>
     public TabHostViewModel TabHost { get; }
+
+    /// <summary>Saves and restores what is open.</summary>
+    public SessionViewModel Session { get; }
 
     [ObservableProperty] public partial SidebarPane SelectedPane { get; set; }
     [ObservableProperty] public partial bool IsSidebarVisible { get; set; } = true;
@@ -380,57 +384,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task OpenCookies() =>
         await Dialogs.ShowDialogAsync<object>(new Views.Dialogs.CookieManagerDialog { DataContext = new CookieManagerViewModel(_services.Http) });
-
-    // ---- session ----
-
-    [ObservableProperty] public partial double SidebarWidth { get; set; } = 300;
-
-    /// <summary>
-    /// Persists open tabs (including unsaved drafts), the active environment and layout. Only the snapshot is taken
-    /// here; the file is written off the UI thread.
-    /// </summary>
-    public Task SaveSessionAsync() => Workspace.SaveSessionAsync(CurrentSession());
-
-    /// <summary>Saves the session on the timer's tick.</summary>
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task SaveSession() => SaveSessionAsync();
-
-    /// <summary>
-    /// Saves the session as the app quits. Returns the error only when the write failed while a tab has unsaved edits
-    /// kept as a draft in the session, so quitting would lose them; null otherwise.
-    /// It waits for the write, and so for every write queued before it: the window is closing, also on an OS shutdown
-    /// that won't wait for a second close, and the session has to be on disk before the process ends. The write never
-    /// needs the UI thread, so waiting can't deadlock.
-    /// </summary>
-    public StorageError? SaveSessionBeforeQuit() =>
-        Workspace.TrySaveSessionAsync(CurrentSession()).GetAwaiter().GetResult() is { } error
-        && Tabs.Items.Any(t => t.IsDirty && t.KeepsDraftInSession)
-            ? error
-            : null;
-
-    /// <summary>Asks whether to quit although unsaved drafts can't be kept. True to quit anyway.</summary>
-    public Task<bool> ConfirmQuitLosingDraftsAsync(StorageError error) => Dialogs.ConfirmQuitLosingDraftsAsync(error);
-
-    private SessionState CurrentSession() => new()
-    {
-        Tabs = Tabs.Items.Select(t => t.ToSession()).ToList(),
-        ActiveTabIndex = Tabs.ActiveTab is null ? 0 : Tabs.Items.IndexOf(Tabs.ActiveTab),
-        ActiveEnvironmentId = Workspace.ActiveEnvironment?.Id,
-        SidebarWidth = SidebarWidth,
-    };
-
-    private void RestoreSession()
-    {
-        var session = Workspace.LoadSession();
-        if (session.ActiveEnvironmentId is { } envId && Workspace.FindEnvironment(envId) is { } env && env != Workspace.Globals)
-        {
-            Workspace.ActiveEnvironment = env;
-        }
-
-        SidebarWidth = Math.Clamp(session.SidebarWidth, 200, 600);
-
-        TabHost.Restore(session.Tabs, session.ActiveTabIndex);
-    }
 
     /// <summary>Cancels what the open tabs still have running; called when the app exits.</summary>
     public void Dispose() => Tabs.Dispose();

@@ -3,13 +3,14 @@ using Hermes.Core.Models;
 
 namespace Hermes.App.Tests;
 
-/// <summary>The tabs, their host and the closing rules over a temp workspace, without a window.</summary>
+/// <summary>The tabs, their host, the closing rules and the session over a temp workspace, without a window.</summary>
 internal sealed class TabsFixture : IDisposable
 {
     public TempWorkspace Temp { get; } = new();
     public TabsViewModel Tabs { get; }
     public TabClosingViewModel Closing { get; }
     public TabHostViewModel Host { get; }
+    public SessionViewModel Session { get; }
 
     /// <param name="showTabs">False for single-tab mode. Set in memory only, so the settings file stays as it is.</param>
     public TabsFixture(bool showTabs = true)
@@ -19,6 +20,7 @@ internal sealed class TabsFixture : IDisposable
         Tabs = new TabsViewModel(services.Workspace, services.Settings);
         Closing = new TabClosingViewModel(Tabs, services.Dialogs);
         Host = new TabHostViewModel(services, Tabs, Closing);
+        Session = new SessionViewModel(services.Workspace, services.Dialogs, Tabs, Host);
     }
 
     /// <summary>Opens a blank request in a tab with this title.</summary>
