@@ -11,20 +11,19 @@ internal static class MatrixEditApplier
     /// variable; an edited cell whose variable is gone (or never existed) takes an unclaimed variable of that name,
     /// else makes a new one.
     /// </summary>
-    public static void Apply(IReadOnlyCollection<MatrixRow> rows, MatrixColumn column)
+    public static void Apply(IReadOnlyCollection<MatrixRowEdits> edits, MatrixColumn column)
     {
         var variables = column.Model.Variables;
-        var claimed = rows.SelectMany(r => r.Cells.Where(c => c.Column == column).Select(c => c.Source))
+        var claimed = edits.SelectMany(e => e.Cells.Where(c => c.Cell.Column == column).Select(c => c.Cell.Source))
             .OfType<Variable>().Where(variables.Contains).ToHashSet();
-        foreach (var row in rows.Where(r => r.Name.Trim().Length > 0))
+        foreach (var edit in edits.Where(e => e.Name.Length > 0))
         {
-            var cell = row.Cells.First(c => c.Column == column);
-            var name = row.Name.Trim();
-            var renamed = row.SavedName is not null && name != row.SavedName;
-            var variable = cell.Source is not null && claimed.Contains(cell.Source) ? cell.Source : null;
-            if (variable is not null && renamed)
+            var cell = edit.Cells.First(c => c.Cell.Column == column);
+            var source = cell.Cell.Source;
+            var variable = source is not null && claimed.Contains(source) ? source : null;
+            if (variable is not null && edit.IsRenamed)
             {
-                variable.Key = name;
+                variable.Key = edit.Name;
             }
 
             if (!cell.IsEdited)
@@ -32,10 +31,10 @@ internal static class MatrixEditApplier
                 continue;
             }
 
-            variable ??= variables.FirstOrDefault(v => v.Key == name && !claimed.Contains(v));
+            variable ??= variables.FirstOrDefault(v => v.Key == edit.Name && !claimed.Contains(v));
             if (variable is null)
             {
-                variable = new Variable(name, cell.Value) { Type = row.Type };
+                variable = new Variable(edit.Name, cell.Value) { Type = edit.Row.Type };
                 variables.Add(variable);
                 claimed.Add(variable);
                 continue;
