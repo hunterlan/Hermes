@@ -24,13 +24,13 @@ public class UnresolvedVariablesMessageTests
             },
         };
 
-        Assert.Equal(expected, UnresolvedVariablesMessage.Create(names.Split(','), context.BuildScope(), "Staging"));
+        Assert.Equal(expected, UnresolvedVariablesMessage.Create(names.Split(','), RequestContextResolver.BuildScope(context), "Staging"));
     }
 
     [Fact]
     public void Without_an_environment_it_says_so()
     {
         Assert.Equal("{{missing}} has no value with no environment selected, so the literal text would be sent.",
-            UnresolvedVariablesMessage.Create(["missing"], RequestContext.Empty.BuildScope(), null));
+            UnresolvedVariablesMessage.Create(["missing"], RequestContextResolver.BuildScope(RequestContext.Empty), null));
     }
 }

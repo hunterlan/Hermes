@@ -11,15 +11,16 @@ public static class UnresolvedVariableFinder
     /// <summary>Variables used by the request that have no value; they would be sent empty or as literal {{name}} text.</summary>
     public static IReadOnlyList<string> Find(HttpRequestModel model, RequestContext context)
     {
-        var scope = context.BuildScope();
-        var headers = context.ResolveHeaders(model);
+        var scope = RequestContextResolver.BuildScope(context);
+        var auth = RequestContextResolver.ResolveAuth(context, model.Auth);
+        var headers = RequestContextResolver.ResolveHeaders(context, model, scope, auth);
         IEnumerable<string?> texts =
         [
             model.Url,
             .. model.PathVariables.Select(p => p.Value),
             .. headers.HeadersToSend.SelectMany(h => new[] { h.Key, h.Value }),
             .. BodyTexts(model.Body),
-            .. SentAuthTexts(model, context, headers),
+            .. SentAuthTexts(auth, headers),
             model.Method,
         ];
         return texts.SelectMany(text => FindInText(text, scope)).Distinct().ToList();
@@ -43,8 +44,8 @@ public static class UnresolvedVariableFinder
     /// The auth fields the request sends. None when the user's own header takes the place of the auth header: the auth
     /// isn't sent then, so its variables don't matter.
     /// </summary>
-    private static IEnumerable<string> SentAuthTexts(HttpRequestModel model, RequestContext context, EffectiveHeaders headers) =>
-        headers.AuthHeaderOverride is null ? AuthFields.Sent(context.ResolveAuth(model.Auth).Auth).All : [];
+    private static IEnumerable<string> SentAuthTexts(EffectiveAuth auth, EffectiveHeaders headers) =>
+        headers.AuthHeaderOverride is null ? AuthFields.Sent(auth.Auth).All : [];
 
     /// <summary>
     /// The references written in <paramref name="text"/> that have no value, then those still there once it is

@@ -38,7 +38,9 @@ public sealed class FolderTabViewModel : ContainerTabViewModel
             : null;
 
     protected override EffectiveAuth? ResolveInheritedAuth() =>
-        CreateContext()?.ResolveAuth(AuthConfig.Inherit()) ?? new EffectiveAuth(AuthConfig.NoAuth(), null);
+        CreateContext() is { } context
+            ? RequestContextResolver.ResolveAuth(context, AuthConfig.Inherit())
+            : new EffectiveAuth(AuthConfig.NoAuth(), null);
 
     protected override AuthChainSource ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Folder", Name);
 

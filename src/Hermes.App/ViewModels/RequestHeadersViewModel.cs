@@ -103,12 +103,14 @@ public sealed class RequestHeadersViewModel : ObservableObject
     /// </summary>
     public void Refresh(HttpRequestModel model, RequestContext context, PreparedRequest prepared)
     {
-        var effective = context.ResolveHeaders(model);
+        var scope = RequestContextResolver.BuildScope(context);
+        var auth = RequestContextResolver.ResolveAuth(context, model.Auth);
+        var effective = RequestContextResolver.ResolveHeaders(context, model, scope, auth);
 
         Failure = null;
         ShowOwnHeaderNotes(model, effective);
         InheritedRows = effective.Inherited.Select(header => CreateInheritedRow(header, prepared)).ToList();
-        AutomaticRows = CreateAutomaticRows(model, prepared, context.ResolveAuth(model.Auth));
+        AutomaticRows = CreateAutomaticRows(model, prepared, auth);
         NotifyRowsChanged();
     }
 
@@ -210,7 +212,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
             var model = _request.BuildModel();
             var context = _request.CreateContext();
             var prepared = RequestPreparer.Preview(model, context);
-            var effective = context.ResolveHeaders(model);
+            var scope = RequestContextResolver.BuildScope(context);
+            var auth = RequestContextResolver.ResolveAuth(context, model.Auth);
+            var effective = RequestContextResolver.ResolveHeaders(context, model, scope, auth);
             Failure = null;
             // Same rows as before: skipping changes states, not which rows there are.
             if (effective.Inherited.Count == InheritedRows.Count)
@@ -226,7 +230,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
                     InheritedRows[i].Update(resolved.State != HeaderState.Skipped, resolved.ReplacesAuthHeader ? ReplacesAuthTag : "",
                         resolved.ReplacesAuthHeader);
                 }
-                AutomaticRows = CreateAutomaticRows(model, prepared, context.ResolveAuth(model.Auth));
+                AutomaticRows = CreateAutomaticRows(model, prepared, auth);
                 OnPropertyChanged(nameof(AutomaticRows));
                 OnPropertyChanged(nameof(HasAutomaticRows));
                 OnPropertyChanged(nameof(Failure));

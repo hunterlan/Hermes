@@ -55,7 +55,7 @@ public abstract partial class ContainerTabViewModel : EntityTabViewModel, IAuthE
 
     protected abstract IEnumerable<CollectionNode> ContainedItems { get; }
 
-    private VariableScope BuildScope() => CreateContext()?.BuildScope() ?? VariableScope.Empty;
+    private VariableScope BuildScope() => CreateContext() is { } context ? RequestContextResolver.BuildScope(context) : VariableScope.Empty;
 
     // The auth editor asks for these when it needs them. Only a request can override the app-wide SSL setting.
     VariableScope IAuthEditorContext.BuildScope() => BuildScope();

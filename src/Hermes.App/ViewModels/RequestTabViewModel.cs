@@ -145,14 +145,14 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     }
 
     // The auth editor asks for these when it needs them, so they are not set up in the constructor.
-    VariableScope IAuthEditorContext.BuildScope() => CreateContext().BuildScope();
+    VariableScope IAuthEditorContext.BuildScope() => RequestContextResolver.BuildScope(CreateContext());
 
     bool IAuthEditorContext.VerifySsl => Settings.VerifySsl;
 
     SslSettingSource IAuthEditorContext.SslSource =>
         Settings.VerifySslOverride is null ? SslSettingSource.AppWide : SslSettingSource.Request;
 
-    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() => CreateContext().ResolveAuth(AuthConfig.Inherit());
+    EffectiveAuth? IAuthEditorContext.ResolveInheritedAuth() => RequestContextResolver.ResolveAuth(CreateContext(), AuthConfig.Inherit());
 
     AuthChainSource IAuthEditorContext.ChainSource() => new(AuthInheritance.OuterLevels(CreateContext()), "Request", Name);
 

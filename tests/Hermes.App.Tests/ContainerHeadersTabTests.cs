@@ -6,6 +6,7 @@ using Hermes.App.Services;
 using Hermes.App.ViewModels;
 using Hermes.App.Views;
 using Hermes.Core.Models;
+using Hermes.Core.Requests;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hermes.App.Tests;
@@ -59,7 +60,7 @@ public class ContainerHeadersTabTests
             Assert.False(tab.IsDirty);
             Assert.Contains(outer.Headers, h => h.Key == "X-Team");
 
-            var sent = Workspace.CreateContext(request.Id).ResolveHeaders(request).HeadersToSend.Select(h => h.Key);
+            var sent = RequestContextResolver.ResolveHeaders(Workspace.CreateContext(request.Id), request).HeadersToSend.Select(h => h.Key);
             Assert.Contains("X-Team", sent);
         }
         finally
@@ -224,7 +225,7 @@ public class ContainerHeadersTabTests
             Assert.True(tab.IsDirty);
             await tab.SaveAsync();
             Assert.False(tab.IsDirty);
-            Assert.Contains(Workspace.CreateContext(request.Id).ResolveHeaders(request).HeadersToSend, h => h.Key == "X-Extra");
+            Assert.Contains(RequestContextResolver.ResolveHeaders(Workspace.CreateContext(request.Id), request).HeadersToSend, h => h.Key == "X-Extra");
             Assert.StartsWith("Applies to 1 request in 2 subfolders.", tab.HeadersEditor.UsageText);
         }
         finally

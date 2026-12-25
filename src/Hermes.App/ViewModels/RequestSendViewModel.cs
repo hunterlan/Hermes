@@ -152,7 +152,7 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
         var unresolved = UnresolvedVariableFinder.Find(model, context);
         if (unresolved.Count > 0)
         {
-            var message = UnresolvedVariablesMessage.Create(unresolved, context.BuildScope(), environment?.Name);
+            var message = UnresolvedVariablesMessage.Create(unresolved, RequestContextResolver.BuildScope(context), environment?.Name);
             if (!await services.Dialogs.ConfirmAsync("Unresolved variables", message, "Send anyway", destructive: false))
             {
                 return false;

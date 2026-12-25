@@ -31,7 +31,7 @@ public class InheritedHeaderTests
         Assert.Equal("o", prepared.GetHeader("X-Outer"));
         Assert.Equal("i", prepared.GetHeader("X-Inner"));
 
-        var resolved = context.ResolveHeaders(request);
+        var resolved = RequestContextResolver.ResolveHeaders(context, request);
         Assert.Equal(["X-Level", "X-Collection", "X-Level", "X-Outer", "X-Level", "X-Inner"], resolved.Inherited.Select(h => h.Key));
         var levels = resolved.Inherited.Where(h => h.Key == "X-Level").ToList();
         Assert.Equal([HeaderState.Overridden, HeaderState.Overridden, HeaderState.Sent], levels.Select(h => h.State));
@@ -42,7 +42,7 @@ public class InheritedHeaderTests
 
         request.Headers.Add(new KeyValueItem("X-Level", "request"));
         Assert.Equal(["request"], HeaderLines(RequestPreparer.Prepare(request, context), "X-Level"));
-        resolved = context.ResolveHeaders(request);
+        resolved = RequestContextResolver.ResolveHeaders(context, request);
         Assert.True(Assert.Single(resolved.Own).OverridesOuter);
         Assert.All(resolved.Inherited.Where(h => h.Key == "X-Level"), h =>
         {
@@ -76,7 +76,7 @@ public class InheritedHeaderTests
 
         Assert.Equal(["collection"], HeaderLines(prepared, "X-A"));
         Assert.Null(prepared.GetHeader("X-B"));
-        var resolved = context.ResolveHeaders(request);
+        var resolved = RequestContextResolver.ResolveHeaders(context, request);
         Assert.Empty(resolved.Own);
         var inherited = Assert.Single(resolved.Inherited);
         Assert.Equal(HeaderState.Sent, inherited.State);
@@ -106,7 +106,7 @@ public class InheritedHeaderTests
 
         Assert.Null(prepared.GetHeader("X-A"));
         Assert.Equal("folder", prepared.GetHeader("X-B"));
-        var states = context.ResolveHeaders(request).Inherited.Select(h => (h.Key, h.Value, h.State));
+        var states = RequestContextResolver.ResolveHeaders(context, request).Inherited.Select(h => (h.Key, h.Value, h.State));
         Assert.Equal([("X-A", "collection", HeaderState.Overridden), ("X-A", "folder", HeaderState.Skipped), ("X-B", "folder", HeaderState.Sent)], states);
 
         // Skipping only applies to inherited headers: the request's own header of that name is still sent.
@@ -135,14 +135,14 @@ public class InheritedHeaderTests
         var context = Context(collection, [folder]);
 
         Assert.Equal(["Custom folder"], HeaderLines(RequestPreparer.Prepare(request, context), "Authorization"));
-        var flagged = context.ResolveHeaders(request).AuthHeaderOverride;
+        var flagged = RequestContextResolver.ResolveHeaders(context, request).AuthHeaderOverride;
         Assert.NotNull(flagged);
         Assert.Equal(folder.Id, flagged.Source.Id);
 
         // The request's own header replaces it instead; the folder's is overridden and no longer flagged.
         request.Headers.Add(new KeyValueItem("Authorization", "Custom request"));
         Assert.Equal(["Custom request"], HeaderLines(RequestPreparer.Prepare(request, context), "Authorization"));
-        var resolved = context.ResolveHeaders(request);
+        var resolved = RequestContextResolver.ResolveHeaders(context, request);
         Assert.Equal(HeaderSourceKind.Request, resolved.AuthHeaderOverride?.Source.Kind);
         Assert.False(Assert.Single(resolved.Inherited).ReplacesAuthHeader);
     }
@@ -153,11 +153,11 @@ public class InheritedHeaderTests
         var folder = new FolderModel { Headers = [new("Authorization", "Custom")] };
         HttpRequestModel Request(AuthConfig auth) => new() { Url = "http://x", Auth = auth };
 
-        Assert.Null(Context(folders: [folder]).ResolveHeaders(Request(AuthConfig.Inherit())).AuthHeaderOverride);
-        Assert.Null(Context(folders: [folder]).ResolveHeaders(Request(AuthConfig.NoAuth())).AuthHeaderOverride);
-        Assert.Null(Context(folders: [folder]).ResolveHeaders(Request(new AuthConfig { Type = AuthType.OAuth2 })).AuthHeaderOverride);
+        Assert.Null(RequestContextResolver.ResolveHeaders(Context(folders: [folder]), Request(AuthConfig.Inherit())).AuthHeaderOverride);
+        Assert.Null(RequestContextResolver.ResolveHeaders(Context(folders: [folder]), Request(AuthConfig.NoAuth())).AuthHeaderOverride);
+        Assert.Null(RequestContextResolver.ResolveHeaders(Context(folders: [folder]), Request(new AuthConfig { Type = AuthType.OAuth2 })).AuthHeaderOverride);
         var apiKeyInQuery = new AuthConfig { Type = AuthType.ApiKey, ApiKey = { Key = "Authorization", Value = "v", AddTo = ApiKeyLocation.Query } };
-        Assert.Null(Context(folders: [folder]).ResolveHeaders(Request(apiKeyInQuery)).AuthHeaderOverride);
+        Assert.Null(RequestContextResolver.ResolveHeaders(Context(folders: [folder]), Request(apiKeyInQuery)).AuthHeaderOverride);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class InheritedHeaderTests
         var context = Context(folders: [folder], env: env);
 
         Assert.Equal(["from folder"], HeaderLines(RequestPreparer.Prepare(request, context), "X-Api-Key"));
-        Assert.Equal("x-api-key", context.ResolveHeaders(request).AuthHeaderOverride?.Key);
+        Assert.Equal("x-api-key", RequestContextResolver.ResolveHeaders(context, request).AuthHeaderOverride?.Key);
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class InheritedHeaderTests
         Assert.Equal("t-42", prepared.GetHeader("X-Tenant"));
         Assert.Equal("eu", prepared.GetHeader("X-Region"));
         // The merge itself keeps the rows as written.
-        Assert.Contains(Context(collection, [folder], env).ResolveHeaders(request).Inherited, h => h.Value == "{{tenantId}}");
+        Assert.Contains(RequestContextResolver.ResolveHeaders(Context(collection, [folder], env), request).Inherited, h => h.Value == "{{tenantId}}");
     }
 
     [Fact]

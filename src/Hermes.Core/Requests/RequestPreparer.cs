@@ -23,14 +23,14 @@ public static class RequestPreparer
     ];
 
     public static PreparedRequest Prepare(HttpRequestModel request, RequestContext context, bool includeDefaultHeaders = true) =>
-        Prepare(request, context, context.BuildScope(), context.ResolveAuth(request.Auth).Auth, includeDefaultHeaders);
+        Prepare(request, context, RequestContextResolver.BuildScope(context), RequestContextResolver.ResolveAuth(context, request.Auth).Auth, includeDefaultHeaders);
 
     /// <summary>
     /// The request as it will be sent, for showing before it is: dynamic variables (<c>{{$guid}}</c>, ...) are left as
     /// written, since the values generated when sending will differ.
     /// </summary>
     public static PreparedRequest Preview(HttpRequestModel request, RequestContext context) =>
-        Prepare(request, context, context.BuildScope().WithDynamicValuesUnresolved(), context.ResolveAuth(request.Auth).Auth,
+        Prepare(request, context, RequestContextResolver.BuildScope(context).WithDynamicValuesUnresolved(), RequestContextResolver.ResolveAuth(context, request.Auth).Auth,
             includeDefaultHeaders: true);
 
     /// <summary>
@@ -41,13 +41,13 @@ public static class RequestPreparer
     public static PreparedRequestPair PrepareWithMasked(HttpRequestModel request, RequestContext context)
     {
         var dynamicValues = new DynamicValueLog();
-        var auth = context.ResolveAuth(request.Auth).Auth;
-        var prepared = Prepare(request, context, context.BuildScope().WithDynamicValues(dynamicValues), auth, includeDefaultHeaders: true);
-        var masked = Prepare(request, context, context.BuildScope().WithSecretsMasked().WithDynamicValues(dynamicValues.Replay()), auth,
+        var auth = RequestContextResolver.ResolveAuth(context, request.Auth).Auth;
+        var prepared = Prepare(request, context, RequestContextResolver.BuildScope(context).WithDynamicValues(dynamicValues), auth, includeDefaultHeaders: true);
+        var masked = Prepare(request, context, RequestContextResolver.BuildScope(context).WithSecretsMasked().WithDynamicValues(dynamicValues.Replay()), auth,
             includeDefaultHeaders: true);
 
         // Secret values that reached the request some other way (a copy typed in by hand) are masked by value.
-        var scope = context.BuildScope();
+        var scope = RequestContextResolver.BuildScope(context);
         var secretValues = scope.Values.Where(v => scope.IsSecret(v.Key)).Select(v => v.Value)
             .Concat(SecretFields.Values(auth).Select(v => VariableResolver.Resolve(v, scope)))
             .ToList();
