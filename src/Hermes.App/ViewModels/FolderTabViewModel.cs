@@ -48,7 +48,7 @@ public sealed class FolderTabViewModel : ContainerTabViewModel
         Description = Description,
         Auth = Auth.ToModel(),
         Headers = HeadersEditor.Headers.ToModels(),
-    }, HermesJsonContext.Default.FolderModel);
+    }, HermesJson.FolderModel);
 
     public override Task<bool> SaveAsync()
     {

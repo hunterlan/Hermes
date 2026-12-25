@@ -79,11 +79,11 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
 
     // A file without a name, such as {"foo":1}, fails to read: CollectionModel.Name is required, though it may be empty.
     private static CollectionModel? ReadCollection(string path) =>
-        JsonFileStore.Read(path, HermesJsonContext.Default.CollectionModel);
+        JsonFileStore.Read(path, HermesJson.CollectionModel);
 
     public void SaveCollection(CollectionModel collection) =>
         WriteWithSecrets(CollectionFile(collection.Id), collection, ModelCloner.Clone, SecretFields.Strip,
-            CollectionOwner(collection.Id), HermesJsonContext.Default.CollectionModel);
+            CollectionOwner(collection.Id), HermesJson.CollectionModel);
 
     public void DeleteCollection(Guid id)
     {
@@ -94,7 +94,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     // ---- environments ----
 
     public List<EnvironmentModel> LoadEnvironments() =>
-        LoadAll(EnvironmentsDir, DataFolderCheck.EnvironmentsSubject, "Environment", p => JsonFileStore.Read(p, HermesJsonContext.Default.EnvironmentModel))
+        LoadAll(EnvironmentsDir, DataFolderCheck.EnvironmentsSubject, "Environment", p => JsonFileStore.Read(p, HermesJson.EnvironmentModel))
             .Select(e =>
             {
                 SecretFields.Restore(e, Secrets.Get(EnvironmentOwner(e.Id)));
@@ -105,7 +105,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
 
     public void SaveEnvironment(EnvironmentModel environment) =>
         WriteWithSecrets(EnvironmentFile(environment.Id), environment, ModelCloner.Clone, SecretFields.Strip,
-            EnvironmentOwner(environment.Id), HermesJsonContext.Default.EnvironmentModel);
+            EnvironmentOwner(environment.Id), HermesJson.EnvironmentModel);
 
     public void DeleteEnvironment(Guid id)
     {
@@ -117,7 +117,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     {
         try
         {
-            var globals = JsonFileStore.Read(GlobalsFile, HermesJsonContext.Default.EnvironmentModel)
+            var globals = JsonFileStore.Read(GlobalsFile, HermesJson.EnvironmentModel)
                           ?? new EnvironmentModel { Name = "Globals" };
             SecretFields.Restore(globals, Secrets.Get(GlobalsOwner));
             return globals;
@@ -132,7 +132,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
 
     public void SaveGlobals(EnvironmentModel globals) =>
         WriteWithSecrets(GlobalsFile, globals, ModelCloner.Clone, SecretFields.Strip, GlobalsOwner,
-            HermesJsonContext.Default.EnvironmentModel);
+            HermesJson.EnvironmentModel);
 
     // ---- history ----
 
@@ -183,7 +183,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     {
         try
         {
-            var session = JsonFileStore.Read(SessionFile, HermesJsonContext.Default.SessionState) ?? new SessionState();
+            var session = JsonFileStore.Read(SessionFile, HermesJson.SessionState) ?? new SessionState();
             SecretFields.Restore(session, Secrets.Get(SessionOwner));
             return session;
         }
@@ -197,7 +197,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
 
     public void SaveSession(SessionState session) =>
         WriteWithSecrets(SessionFile, session, ModelCloner.Clone, SecretFields.Strip, SessionOwner,
-            HermesJsonContext.Default.SessionState);
+            HermesJson.SessionState);
 
     // ---- secrets ----
 

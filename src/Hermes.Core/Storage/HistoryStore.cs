@@ -100,7 +100,7 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
     {
         lock (_lock)
         {
-            JsonFileStore.AppendLine(FileFor(entry.Timestamp), entry, HermesJsonContext.Default.HistoryEntry);
+            JsonFileStore.AppendLine(FileFor(entry.Timestamp), entry, HermesJson.HistoryEntry);
         }
     }
 
@@ -202,7 +202,7 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         && TryParseDay(target, out _);
 
     private static List<JsonLine<HistoryEntry>> ReadLines(string file) =>
-        JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, SubjectFor(file));
+        JsonFileStore.ReadLines(file, HermesJson.HistoryEntry, SubjectFor(file));
 
     private static void WriteLines(string file, IEnumerable<JsonLine<HistoryEntry>> lines) =>
         JsonFileStore.WriteLines(file, lines.Select(line => line.Text));

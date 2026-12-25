@@ -57,8 +57,8 @@ public class AppSettingsTests
     [Fact]
     public void Files_from_before_the_save_switches_still_save_responses()
     {
-        var settings = JsonSerializer.Deserialize("{}", HermesJsonContext.Default.AppSettings)!;
-        var request = JsonSerializer.Deserialize("{\"settings\":{}}", HermesJsonContext.Default.HttpRequestModel)!;
+        var settings = JsonSerializer.Deserialize("{}", HermesJson.AppSettings)!;
+        var request = JsonSerializer.Deserialize("{\"settings\":{}}", HermesJson.HttpRequestModel)!;
 
         Assert.True(settings.SaveResponses);
         Assert.False(request.Settings.DontSaveResponses);

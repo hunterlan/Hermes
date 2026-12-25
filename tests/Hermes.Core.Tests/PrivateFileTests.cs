@@ -56,7 +56,7 @@ public class PrivateFileTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), NoUnixModes);
         var path = CreateReadableByOthers("session.json");
 
-        JsonFileStore.Write(path, new SessionState(), HermesJsonContext.Default.SessionState);
+        JsonFileStore.Write(path, new SessionState(), HermesJson.SessionState);
 
         Assert.Equal(PrivateFile, File.GetUnixFileMode(path));
         Assert.Equal(PrivateFolder | ReadableByOthers | EnterableByOthers, File.GetUnixFileMode(_dir));
@@ -68,7 +68,7 @@ public class PrivateFileTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), NoUnixModes);
         var path = CreateReadableByOthers("history.jsonl");
 
-        JsonFileStore.AppendLine(path, new HistoryEntry(), HermesJsonContext.Default.HistoryEntry);
+        JsonFileStore.AppendLine(path, new HistoryEntry(), HermesJson.HistoryEntry);
 
         Assert.Equal(PrivateFile | ReadableByOthers, File.GetUnixFileMode(path));
     }

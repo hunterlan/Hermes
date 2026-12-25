@@ -91,5 +91,5 @@ public class EnvironmentColorTests : IDisposable
     }
 
     private static EnvironmentModel Deserialize(string json) =>
-        JsonSerializer.Deserialize(json, HermesJsonContext.Default.EnvironmentModel)!;
+        JsonSerializer.Deserialize(json, HermesJson.EnvironmentModel)!;
 }

@@ -8,29 +8,29 @@ namespace Hermes.Core.Serialization;
 public static class ModelCloner
 {
     public static HttpRequestModel Clone(HttpRequestModel model) =>
-        JsonSerializer.Deserialize(Serialize(model), HermesJsonContext.Default.HttpRequestModel)!;
+        JsonSerializer.Deserialize(Serialize(model), HermesJson.HttpRequestModel)!;
 
     public static FolderModel Clone(FolderModel model) =>
-        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJsonContext.Default.FolderModel),
-            HermesJsonContext.Default.FolderModel)!;
+        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJson.FolderModel),
+            HermesJson.FolderModel)!;
 
     public static CollectionModel Clone(CollectionModel model) =>
-        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJsonContext.Default.CollectionModel),
-            HermesJsonContext.Default.CollectionModel)!;
+        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJson.CollectionModel),
+            HermesJson.CollectionModel)!;
 
     public static EnvironmentModel Clone(EnvironmentModel model) =>
-        JsonSerializer.Deserialize(Serialize(model), HermesJsonContext.Default.EnvironmentModel)!;
+        JsonSerializer.Deserialize(Serialize(model), HermesJson.EnvironmentModel)!;
 
     public static SessionState Clone(SessionState session) =>
-        JsonSerializer.Deserialize(JsonSerializer.Serialize(session, HermesJsonContext.Default.SessionState),
-            HermesJsonContext.Default.SessionState)!;
+        JsonSerializer.Deserialize(JsonSerializer.Serialize(session, HermesJson.SessionState),
+            HermesJson.SessionState)!;
 
     public static AuthConfig Clone(AuthConfig model) =>
-        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJsonContext.Default.AuthConfig),
-            HermesJsonContext.Default.AuthConfig)!;
+        JsonSerializer.Deserialize(JsonSerializer.Serialize(model, HermesJson.AuthConfig),
+            HermesJson.AuthConfig)!;
 
     public static string Serialize(HttpRequestModel model) =>
-        JsonSerializer.Serialize(model, HermesJsonContext.Default.HttpRequestModel);
+        JsonSerializer.Serialize(model, HermesJson.HttpRequestModel);
 
     /// <summary>
     /// What the request contains, for telling whether it was edited: a yes to uploading an imported file is not an
@@ -49,13 +49,13 @@ public static class ModelCloner
     }
 
     public static string Serialize(EnvironmentModel model) =>
-        JsonSerializer.Serialize(model, HermesJsonContext.Default.EnvironmentModel);
+        JsonSerializer.Serialize(model, HermesJson.EnvironmentModel);
 
     /// <summary>Recursively clones a node, giving it and all descendants fresh ids (used by "Duplicate").</summary>
     public static CollectionNode Duplicate(CollectionNode node)
     {
-        var json = JsonSerializer.Serialize(node, HermesJsonContext.Default.CollectionNode);
-        var copy = JsonSerializer.Deserialize(json, HermesJsonContext.Default.CollectionNode)!;
+        var json = JsonSerializer.Serialize(node, HermesJson.CollectionNode);
+        var copy = JsonSerializer.Deserialize(json, HermesJson.CollectionNode)!;
         Reassign(copy);
         return copy;
 

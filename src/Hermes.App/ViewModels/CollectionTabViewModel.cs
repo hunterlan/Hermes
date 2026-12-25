@@ -55,7 +55,7 @@ public sealed class CollectionTabViewModel : ContainerTabViewModel
         Auth = Auth.ToModel(),
         Variables = Variables.ToModels(),
         Headers = HeadersEditor.Headers.ToModels(),
-    }, HermesJsonContext.Default.CollectionModel);
+    }, HermesJson.CollectionModel);
 
     protected override AppliedEdits ApplyEdits()
     {

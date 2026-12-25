@@ -226,21 +226,21 @@ public class StorageErrorTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(path, "{\"name\":\"x\"}\n");
 
-        var line = Assert.Single(JsonFileStore.ReadLines(path, Hermes.Core.Serialization.HermesJsonContext.Default.CollectionNode, "History"));
+        var line = Assert.Single(JsonFileStore.ReadLines(path, Hermes.Core.Serialization.HermesJson.CollectionNode, "History"));
 
         Assert.Null(line.Value);
         Assert.Contains("isn't in the form Hermes expects", line.Problem?.Summary);
     }
 
     [Fact]
-    public void A_collection_read_with_a_null_name_can_still_be_cloned()
+    public void A_collection_read_with_a_null_name_loads_with_an_empty_name_and_can_be_cloned()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "collections"));
         File.WriteAllText(Path.Combine(_dir, "collections", $"{Guid.NewGuid()}.json"), "{\"name\":null}");
 
         var collection = Assert.Single(new WorkspaceRepository(_dir).LoadCollections());
 
-        Assert.Null(Hermes.Core.Serialization.ModelCloner.Clone(collection).Name);
+        Assert.Equal("", Hermes.Core.Serialization.ModelCloner.Clone(collection).Name);
     }
 
     [Fact]

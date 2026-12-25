@@ -286,8 +286,8 @@ public class TabTests
 
     private static AppSettings CopyWithShowTabs(AppSettings settings, bool showTabs)
     {
-        var json = JsonSerializer.Serialize(settings, HermesJsonContext.Default.AppSettings);
-        var copy = JsonSerializer.Deserialize(json, HermesJsonContext.Default.AppSettings)!;
+        var json = JsonSerializer.Serialize(settings, HermesJson.AppSettings);
+        var copy = JsonSerializer.Deserialize(json, HermesJson.AppSettings)!;
         copy.ShowTabs = showTabs;
         return copy;
     }

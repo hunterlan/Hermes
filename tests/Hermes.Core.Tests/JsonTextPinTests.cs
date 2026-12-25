@@ -85,7 +85,7 @@ public class JsonTextPinTests : IDisposable
     [InlineData(EnvironmentWithoutColor, EnvironmentColor.None)]
     public void Files_written_by_earlier_versions_load(string json, EnvironmentColor color)
     {
-        var environment = JsonSerializer.Deserialize(json, HermesJsonContext.Default.EnvironmentModel)!;
+        var environment = JsonSerializer.Deserialize(json, HermesJson.EnvironmentModel)!;
 
         Assert.Equal(EnvironmentId, environment.Id);
         Assert.Equal(color, environment.Color);

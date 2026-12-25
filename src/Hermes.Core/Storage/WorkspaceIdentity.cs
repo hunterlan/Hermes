@@ -35,14 +35,14 @@ public static class WorkspaceIdentity
 
     public static void Write(string dataDirectory, Guid id) =>
         JsonFileStore.Write(FileFor(dataDirectory), new WorkspaceInfo { Id = id, Path = System.IO.Path.GetFullPath(dataDirectory) },
-            HermesJsonContext.Default.WorkspaceInfo);
+            HermesJson.WorkspaceInfo);
 
     private static WorkspaceInfo? Read(string dataDirectory)
     {
         var file = FileFor(dataDirectory);
         try
         {
-            return JsonFileStore.Read(file, HermesJsonContext.Default.WorkspaceInfo) is { } info && info.Id != Guid.Empty ? info : null;
+            return JsonFileStore.Read(file, HermesJson.WorkspaceInfo) is { } info && info.Id != Guid.Empty ? info : null;
         }
         catch (System.Text.Json.JsonException ex)
         {
