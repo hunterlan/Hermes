@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:Hermes.App.Controls">
+        xmlns:c="using:Hermes.App.Controls"
+        xmlns:ae="using:AvaloniaEdit">
 
   <!-- Inputs -->
   <Style Selector="TextBox">
@@ -57,6 +58,11 @@
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="MinHeight" Value="30" />
     <Setter Property="Background" Value="{DynamicResource BgInputBrush}" />
+  </Style>
+
+  <!-- The editor inside a code editor, so the padding comes from a token and not from C# -->
+  <Style Selector="c|CodeEditor > ae|TextEditor">
+    <Setter Property="Padding" Value="{StaticResource PaddingCodeEditor}" />
   </Style>
 
   <!-- Masked values: a Panel.valueCell holds the input and a TextBlock.maskDots; with .masked the dots show until

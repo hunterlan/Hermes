@@ -52,7 +52,6 @@ public sealed class CodeEditor : UserControl
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Background = Brushes.Transparent,
-            Padding = new Thickness(4, 4, 0, 4),
         };
         _editor.Bind(FontSizeProperty, this.GetResourceObservable("FontSizeBody"));
         _editor.Options.EnableHyperlinks = false;

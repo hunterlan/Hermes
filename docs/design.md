@@ -175,6 +175,15 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 | `SizeStatusDot` | 10 | The status dot (or the no-response icon) on the collapsed strip |
 | `WidthSentWithMinimum` | 64 | The least the response header's "sent with" environment is squeezed to; below that the header drops it (see below) |
 
+### Splitter and code editor
+
+| Token | Value | Use for |
+|---|---|---|
+| `SizeSplitterHandle` | 9 | The strip of the request/response splitter that can be grabbed, in both layouts. The visible line stays a literal 1px |
+| `MarginResponsePaneStacked` | 0,4,0,8 | The response pane's margin below the request |
+| `MarginResponsePaneSideBySide` | 4,0,0,8 | The response pane's margin right of the request |
+| `PaddingCodeEditor` | 4,4,0,4 | The gap between a code editor's edge and its text |
+
 ### Dialogs
 
 Message dialogs (title, text and buttons). They size to their content in height, so only the width is set, and a
