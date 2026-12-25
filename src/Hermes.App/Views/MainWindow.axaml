@@ -101,15 +101,15 @@
         </Button>
         <StackPanel Name="HeaderTrailingGroup" Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Spacing6}" HorizontalAlignment="Right" VerticalAlignment="Center">
           <!-- active environment: name always on screen; the flyout switches and previews values -->
-          <Button Name="EnvironmentButton" Classes="outline" ToolTip.Tip="Active environment (Ctrl+E)"
-                  AutomationProperties.Name="{Binding EnvironmentButtonText, StringFormat='Active environment: {0}. Change environment'}">
+          <Button Name="EnvironmentButton" Classes="outline" DataContext="{Binding EnvironmentPicker}" ToolTip.Tip="Active environment (Ctrl+E)"
+                  AutomationProperties.Name="{Binding ButtonText, StringFormat='Active environment: {0}. Change environment'}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing8}">
-              <c:EnvironmentColorDot Name="EnvironmentButtonDot" Color="{Binding ActiveEnvironmentColor}" />
+              <c:EnvironmentColorDot Name="EnvironmentButtonDot" Color="{Binding ActiveColor}" />
               <TextBlock Text="ENV" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
-              <TextBlock Name="EnvironmentNameText" Text="{Binding EnvironmentButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"
+              <TextBlock Name="EnvironmentNameText" Text="{Binding ButtonText}" FontWeight="SemiBold" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" />
               <PathIcon Data="{StaticResource IconLock}" Width="12" Height="12" Foreground="{DynamicResource TextSecondaryBrush}"
-                        IsVisible="{Binding ActiveEnvironmentConfirms}" ToolTip.Tip="Asks before sending" />
+                        IsVisible="{Binding AsksBeforeSending}" ToolTip.Tip="Asks before sending" />
               <PathIcon Name="EnvironmentChevron" Data="{StaticResource IconChevronDown}" Width="12" Height="12" />
             </StackPanel>
             <Button.Flyout>
@@ -121,7 +121,7 @@
                     <Border Grid.Column="1" Classes="kbd"><TextBlock Text="Ctrl E" /></Border>
                   </Grid>
                   <!-- selection is only the keyboard cursor; Enter or a click makes an option active (the checkmark) -->
-                  <ListBox Name="EnvironmentList" Classes="picker" ItemsSource="{Binding EnvironmentOptions}"
+                  <ListBox Name="EnvironmentList" Classes="picker" ItemsSource="{Binding Options}"
                            MaxHeight="232" AutomationProperties.Name="Environments"
                            Tapped="OnEnvironmentListTapped">
                     <ListBox.ItemTemplate>
@@ -162,7 +162,7 @@
                   </Grid>
                   <v:QuickLookTable DataContext="{Binding QuickLookGlobals}" Margin="14,0,14,8" />
 
-                  <Button Classes="picker-footer" Command="{Binding TabHost.OpenEnvironmentMatrixCommand}">
+                  <Button Classes="picker-footer" Command="{Binding OpenMatrixCommand}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Spacing8}">
                       <PathIcon Data="{StaticResource IconTable}" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}" />
                       <TextBlock Grid.Column="1" Text="Open environments matrix" VerticalAlignment="Center" />

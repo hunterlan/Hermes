@@ -53,7 +53,7 @@ public class EnvironmentPickerTests
         }
 
         public void Activate(EnvironmentModel? env) =>
-            ViewModel.SelectedEnvironment = ViewModel.EnvironmentOptions.Single(o => o.Model == env);
+            ViewModel.EnvironmentPicker.SelectedOption = ViewModel.EnvironmentPicker.Options.Single(o => o.Model == env);
 
         public Button EnvironmentButton => Window.FindControl<Button>("EnvironmentButton")!;
 
@@ -92,12 +92,12 @@ public class EnvironmentPickerTests
         scope.Activate(env);
 
         var vm = scope.ViewModel;
-        Assert.Equal(MainWindowViewModel.QuickLookLimit, vm.QuickLookEnvironment.Rows.Count);
-        Assert.Equal(2, vm.QuickLookEnvironment.MoreCount);
-        Assert.Equal("+2 more in the matrix", vm.QuickLookEnvironment.MoreText);
-        Assert.Equal($"{env.Name} · 7 variables", vm.QuickLookEnvironmentTitle);
-        Assert.Equal(env.Name, vm.EnvironmentButtonText);
-        Assert.True(vm.EnvironmentOptions.Single(o => o.Model == env).IsActive);
+        Assert.Equal(QuickLookSection.MaxRows, vm.EnvironmentPicker.QuickLookEnvironment.Rows.Count);
+        Assert.Equal(2, vm.EnvironmentPicker.QuickLookEnvironment.MoreCount);
+        Assert.Equal("+2 more in the matrix", vm.EnvironmentPicker.QuickLookEnvironment.MoreText);
+        Assert.Equal($"{env.Name} · 7 variables", vm.EnvironmentPicker.QuickLookEnvironmentTitle);
+        Assert.Equal(env.Name, vm.EnvironmentPicker.ButtonText);
+        Assert.True(vm.EnvironmentPicker.Options.Single(o => o.Model == env).IsActive);
     }
 
     [AvaloniaFact]
@@ -106,11 +106,11 @@ public class EnvironmentPickerTests
         await using var scope = new PickerScope();
         await scope.AddGlobalsAsync(Enumerable.Range(1, 7).Select(_ => new Variable("glob" + Guid.NewGuid(), "v")).ToArray());
 
-        var globals = scope.ViewModel.QuickLookGlobals;
-        Assert.Equal(MainWindowViewModel.QuickLookLimit, globals.Rows.Count);
+        var globals = scope.ViewModel.EnvironmentPicker.QuickLookGlobals;
+        Assert.Equal(QuickLookSection.MaxRows, globals.Rows.Count);
         Assert.True(globals.Total >= 7);
-        Assert.Equal(globals.Total - MainWindowViewModel.QuickLookLimit, globals.MoreCount);
-        Assert.Equal($"Globals · {globals.Total}", scope.ViewModel.QuickLookGlobalsTitle);
+        Assert.Equal(globals.Total - QuickLookSection.MaxRows, globals.MoreCount);
+        Assert.Equal($"Globals · {globals.Total}", scope.ViewModel.EnvironmentPicker.QuickLookGlobalsTitle);
     }
 
     [AvaloniaFact]
@@ -123,13 +123,13 @@ public class EnvironmentPickerTests
         var vm = scope.ViewModel;
 
         scope.Activate(null);
-        Assert.False(vm.QuickLookGlobals.Rows.Single(r => r.Key == key).IsOverridden);
+        Assert.False(vm.EnvironmentPicker.QuickLookGlobals.Rows.Single(r => r.Key == key).IsOverridden);
 
         scope.Activate(env);
-        var row = vm.QuickLookGlobals.Rows.Single(r => r.Key == key);
+        var row = vm.EnvironmentPicker.QuickLookGlobals.Rows.Single(r => r.Key == key);
         Assert.True(row.IsOverridden);
         Assert.Equal("global", row.Value);
-        Assert.False(vm.QuickLookEnvironment.Rows.Single().IsOverridden);
+        Assert.False(vm.EnvironmentPicker.QuickLookEnvironment.Rows.Single().IsOverridden);
     }
 
     [AvaloniaFact]
@@ -140,13 +140,13 @@ public class EnvironmentPickerTests
 
         scope.Activate(null);
 
-        Assert.False(vm.HasActiveEnvironment);
-        Assert.Equal("None", vm.EnvironmentButtonText);
-        var none = vm.EnvironmentOptions[0];
+        Assert.False(vm.EnvironmentPicker.HasActiveEnvironment);
+        Assert.Equal("None", vm.EnvironmentPicker.ButtonText);
+        var none = vm.EnvironmentPicker.Options[0];
         Assert.Equal("No environment", none.Name);
         Assert.True(none.IsNone);
         Assert.True(none.IsActive);
-        Assert.True(vm.QuickLookEnvironment.IsEmpty);
+        Assert.True(vm.EnvironmentPicker.QuickLookEnvironment.IsEmpty);
 
         scope.OpenPicker();
         UiTestHelpers.Screenshot(scope.Window, "41-environment-picker-none");
@@ -194,9 +194,9 @@ public class EnvironmentPickerTests
         var button = scope.EnvironmentButton;
         Assert.True(button.Flyout!.IsOpen);
         var list = window.FindControl<ListBox>("EnvironmentList")!;
-        Assert.Same(vm.EnvironmentOptions[0], list.SelectedItem);
+        Assert.Same(vm.EnvironmentPicker.Options[0], list.SelectedItem);
 
-        var target = vm.EnvironmentOptions.IndexOf(vm.EnvironmentOptions.Single(o => o.Model == env));
+        var target = vm.EnvironmentPicker.Options.IndexOf(vm.EnvironmentPicker.Options.Single(o => o.Model == env));
         for (var i = 0; i < target; i++)
         {
             window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
@@ -230,11 +230,11 @@ public class EnvironmentPickerTests
 
         scope.Activate(env);
 
-        var rows = scope.ViewModel.QuickLookEnvironment.Rows.ToDictionary(r => r.Key);
+        var rows = scope.ViewModel.EnvironmentPicker.QuickLookEnvironment.Rows.ToDictionary(r => r.Key);
         Assert.Equal("current", rows["current"].Value);
         Assert.Equal(VariableScope.MaskedValue, rows["secret"].Value);
         Assert.True(rows["blank"].IsEmpty);
         Assert.False(rows["current"].IsEmpty);
-        Assert.True(scope.ViewModel.EnvironmentOptions.Single(o => o.Model == env).AsksFirst);
+        Assert.True(scope.ViewModel.EnvironmentPicker.Options.Single(o => o.Model == env).AsksFirst);
     }
 }

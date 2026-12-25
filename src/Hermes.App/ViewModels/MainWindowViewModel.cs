@@ -17,7 +17,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly List<StorageError> _problemsBeforeWindowOpened = [];
     private bool _windowOpened;
     private bool _windowClosed;
-    private bool _syncingEnvironment;
 
     public MainWindowViewModel(TabServices services)
     {
@@ -30,9 +29,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Environments = new EnvironmentsPaneViewModel(services.Workspace, services.Dialogs, TabHost);
         History = new HistoryPaneViewModel(services.Workspace, services.Dialogs, TabHost);
 
-        // The tabs subscribed first, so they are up to date when these run.
-        Workspace.VariablesChanged += RefreshEnvironmentOptions;
-        Workspace.EnvironmentsChanged += RefreshEnvironmentOptions;
+        // After the tabs: they hear about changes first, so they are up to date when the picker refreshes.
+        EnvironmentPicker = new EnvironmentPickerViewModel(services.Workspace, TabHost);
+
         Tabs.PropertyChanged += OnTabsPropertyChanged;
         services.Settings.Changed += () =>
         {
@@ -46,7 +45,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         });
         Workspace.StorageProblem += ReportStorageProblem;
         _services.Settings.StorageProblem += ReportStorageProblem;
-        RefreshEnvironmentOptions();
         CommandPalette = new CommandPaletteViewModel(PaletteItems);
 
         Session.Restore();
@@ -105,9 +103,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         yield return new PaletteItem("New request", null, null, "Ctrl T", () => TabHost.NewRequestCommand.Execute(null));
         yield return new PaletteItem("Import…", "Postman collection or environment, cURL", null, "Ctrl O", () => _ = OpenImport());
         yield return new PaletteItem("Open environments matrix", null, null, null, () => TabHost.OpenEnvironmentMatrixCommand.Execute(null));
-        foreach (var option in EnvironmentOptions)
+        foreach (var option in EnvironmentPicker.Options)
         {
-            yield return new PaletteItem($"Use environment: {option.Name}", null, null, null, () => SelectedEnvironment = option);
+            yield return new PaletteItem($"Use environment: {option.Name}", null, null, null, () => EnvironmentPicker.SelectedOption = option);
         }
 
         yield return new PaletteItem("Toggle sidebar", null, null, "Ctrl \\", () => IsSidebarVisible = !IsSidebarVisible);
@@ -136,6 +134,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Opens items in tabs.</summary>
     public TabHostViewModel TabHost { get; }
+
+    /// <summary>Chooses the environment to send with.</summary>
+    public EnvironmentPickerViewModel EnvironmentPicker { get; }
 
     /// <summary>Saves and restores what is open.</summary>
     public SessionViewModel Session { get; }
@@ -183,87 +184,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     public string AppVersion { get; } = "Hermes " + (typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(2) ?? "");
-
-    // ---- environment selector ----
-
-    public ObservableCollection<EnvironmentOption> EnvironmentOptions { get; } = [];
-
-    [ObservableProperty] public partial EnvironmentOption? SelectedEnvironment { get; set; }
-
-    /// <summary>Rows each quick-look section shows before pointing to the matrix.</summary>
-    public const int QuickLookLimit = 5;
-
-    public QuickLookSection QuickLookEnvironment { get; private set; } = new([], 0);
-    public QuickLookSection QuickLookGlobals { get; private set; } = new([], 0);
-    public string QuickLookEnvironmentTitle => $"{Workspace.ActiveEnvironment?.Name} · {QuickLookEnvironment.Total} {(QuickLookEnvironment.Total == 1 ? "variable" : "variables")}";
-    public string QuickLookGlobalsTitle => $"Globals · {QuickLookGlobals.Total}";
-    public string EnvironmentButtonText => Workspace.ActiveEnvironment?.Name ?? "None";
-    public bool HasActiveEnvironment => Workspace.ActiveEnvironment is not null;
-    public bool ActiveEnvironmentConfirms => Workspace.ActiveEnvironment?.ConfirmBeforeSend == true;
-    public EnvironmentColor ActiveEnvironmentColor => Workspace.ActiveEnvironment?.Color ?? EnvironmentColor.None;
-
-    partial void OnSelectedEnvironmentChanged(EnvironmentOption? value)
-    {
-        if (!_syncingEnvironment)
-        {
-            Workspace.ActiveEnvironment = value?.Model;
-        }
-    }
-
-    private void RefreshEnvironmentOptions()
-    {
-        _syncingEnvironment = true;
-        try
-        {
-            EnvironmentOptions.Clear();
-            var active = Workspace.ActiveEnvironment;
-            EnvironmentOptions.Add(new EnvironmentOption("No environment", null, active is null));
-            foreach (var env in Workspace.Environments)
-            {
-                EnvironmentOptions.Add(new EnvironmentOption(env.Name, env, env == active));
-            }
-
-            SelectedEnvironment = EnvironmentOptions.FirstOrDefault(o => o.IsActive) ?? EnvironmentOptions[0];
-        }
-        finally
-        {
-            _syncingEnvironment = false;
-        }
-
-        static List<Variable> Visible(EnvironmentModel? env) => env?.Variables.Where(v => v.Enabled && v.Key.Length > 0).ToList() ?? [];
-
-        static QuickLookSection Section(List<Variable> variables, Func<Variable, bool> isOverridden) => new(
-            variables.Take(QuickLookLimit).Select(v => new QuickLookVariable(v.Key, Mask(v), isOverridden(v))).ToList(),
-            variables.Count);
-
-        static string Mask(Variable v) =>
-            v.Type == VariableType.Secret && v.EffectiveValue.Length > 0 ? VariableScope.MaskedValue : v.EffectiveValue;
-
-        var environmentVariables = Visible(Workspace.ActiveEnvironment);
-        var environmentKeys = environmentVariables.Select(v => v.Key).ToHashSet(StringComparer.Ordinal);
-        QuickLookEnvironment = Section(environmentVariables, _ => false);
-        QuickLookGlobals = Section(Visible(Workspace.Globals), v => environmentKeys.Contains(v.Key));
-        OnPropertyChanged(nameof(QuickLookEnvironment));
-        OnPropertyChanged(nameof(QuickLookGlobals));
-        OnPropertyChanged(nameof(QuickLookEnvironmentTitle));
-        OnPropertyChanged(nameof(QuickLookGlobalsTitle));
-        OnPropertyChanged(nameof(EnvironmentButtonText));
-        OnPropertyChanged(nameof(HasActiveEnvironment));
-        OnPropertyChanged(nameof(ActiveEnvironmentConfirms));
-        OnPropertyChanged(nameof(ActiveEnvironmentColor));
-    }
-
-    [RelayCommand]
-    private async Task EditActiveEnvironment()
-    {
-        if (Workspace.ActiveEnvironment is { } env)
-        {
-            await TabHost.OpenEnvironmentAsync(env);
-        }
-    }
-
-    [RelayCommand]
-    private Task EditGlobals() => TabHost.OpenEnvironmentAsync(Workspace.Globals);
 
     // ---- active tab ----
 

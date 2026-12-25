@@ -355,14 +355,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        _viewModel.SelectedEnvironment = option;
+        _viewModel.EnvironmentPicker.SelectedOption = option;
         // Switching rebuilds the options, which drops the list's selection and focus.
         FocusActiveEnvironment();
     }
 
     private void FocusActiveEnvironment() => Dispatcher.UIThread.Post(() =>
     {
-        var active = _viewModel?.EnvironmentOptions.FirstOrDefault(o => o.IsActive);
+        var active = _viewModel?.EnvironmentPicker.Options.FirstOrDefault(o => o.IsActive);
         EnvironmentList.SelectedItem = active;
         if (active is not null)
         {
