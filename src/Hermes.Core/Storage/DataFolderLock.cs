@@ -15,6 +15,10 @@ public sealed class DataFolderLock : IDisposable
 
     /// <summary>Takes the folder's lock; null when another instance holds it.</summary>
     /// <exception cref="UnauthorizedAccessException">The folder or its lock file can't be created.</exception>
+    /// <exception cref="IOException">
+    /// The lock file can't be opened for a reason other than another instance holding it, such as a read-only or full
+    /// file system or a symbolic link loop.
+    /// </exception>
     public static DataFolderLock? TryAcquire(string dataDirectory)
     {
         PrivateFiles.CreateDirectory(dataDirectory);
@@ -22,7 +26,9 @@ public sealed class DataFolderLock : IDisposable
         {
             return new DataFolderLock(PrivateFiles.Open(FileFor(dataDirectory), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
         }
-        catch (IOException)
+        // Only a lock held elsewhere means another window: a sharing or lock violation on Windows, EWOULDBLOCK on Linux
+        // and macOS. Anything else (read-only or full file system, a link loop) means the folder can't be used.
+        catch (IOException ex) when (StorageErrorDescriber.Classify(ex) == StorageErrorKind.FileInUse)
         {
             return null;
         }
