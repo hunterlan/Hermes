@@ -33,6 +33,10 @@
       <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
       <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     </Style>
+    <!-- Only secret cells get a mask character. RevealPassword can't be used for the others: Avalonia hides the text again when the box loses focus -->
+    <Style Selector="TextBox.matrix.secret">
+      <Setter Property="PasswordChar" Value="•" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,14,20,0">
@@ -111,8 +115,8 @@
                           <Grid ColumnDefinitions="Auto,*">
                             <PathIcon Data="{StaticResource IconKey}" Width="12" Height="12" Foreground="{DynamicResource SuccessBrush}"
                                       Margin="6,0,0,0" IsVisible="{Binding IsSecret}" ToolTip.Tip="Secret" />
-                            <TextBox Grid.Column="1" Classes="cell matrix" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}"
-                                     PasswordChar="{Binding IsSecret, Converter={x:Static vm:UiConverters.SecretChar}}" />
+                            <TextBox Grid.Column="1" Classes="cell matrix" Classes.secret="{Binding IsSecret}" Text="{Binding Value}"
+                                     PlaceholderText="{Binding Placeholder}" />
                           </Grid>
                         </Border>
                       </DataTemplate>

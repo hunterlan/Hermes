@@ -8,12 +8,6 @@ namespace Hermes.App.ViewModels;
 
 public static class UiConverters
 {
-    /// <summary>Dims the previous response while a new request is in flight.</summary>
-    public static readonly IValueConverter LoadingOpacity = new FuncValueConverter<bool, double>(loading => loading ? 0.35 : 1.0);
-
-    /// <summary>Masks secret values in text boxes.</summary>
-    public static readonly IValueConverter SecretChar = new FuncValueConverter<bool, char>(secret => secret ? '•' : '\0');
-
     /// <summary>Summary of the request Settings section: says so when something overrides the app defaults, else nothing.</summary>
     public static readonly IValueConverter OverridesSummary =
         new FuncValueConverter<bool, string>(hasOverrides => hasOverrides ? "Overrides app defaults" : "");

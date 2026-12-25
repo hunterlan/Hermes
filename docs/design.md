@@ -107,6 +107,12 @@ Sizes are in device-independent pixels. There are no half steps.
 Fonts are Inter (UI) and `MonoFont` (JetBrains Mono first) for URLs, variables, headers and bodies. Use the
 `mono` class instead of setting a font family.
 
+### Opacity
+
+| Token | Value | Use for |
+|---|---|---|
+| `OpacityLoading` | 0.35 | The response while a new request is loading (elements with the class `loading`, see `Themes/Styles/Loading.axaml`) |
+
 ### Corner radius
 
 | Token | Radius | Use for |

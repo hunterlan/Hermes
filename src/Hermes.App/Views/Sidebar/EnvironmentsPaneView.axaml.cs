@@ -1,17 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Hermes.App.ViewModels.Sidebar;
 
 namespace Hermes.App.Views.Sidebar;
 
 public partial class EnvironmentsPaneView : UserControl
 {
-    public static readonly IValueConverter BoldIf = new FuncValueConverter<bool, FontWeight>(b => b ? FontWeight.SemiBold : FontWeight.Normal);
-
     public EnvironmentsPaneView() => InitializeComponent();
 
     private EnvironmentsPaneViewModel? ViewModel => DataContext as EnvironmentsPaneViewModel;
