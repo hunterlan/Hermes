@@ -86,9 +86,34 @@ public class CurlTests
 
             var curl = CurlGenerator.Generate(RequestPreparer.Prepare(request, RequestContext.Empty, includeDefaultHeaders: false));
 
-            Assert.Contains("--request POST", curl);
+            Assert.Contains("--request 'POST'", curl);
             Assert.Equal("POST", CurlParser.Parse(curl).Method);
         }
+    }
+
+    [Fact]
+    public void Generated_curl_quotes_a_method_with_shell_characters()
+    {
+        const string method = "A B;$`'";
+        var request = new HttpRequestModel { Method = method, Url = "https://api.test/x" };
+
+        var curl = CurlGenerator.Generate(RequestPreparer.Prepare(request, RequestContext.Empty, includeDefaultHeaders: false));
+
+        Assert.Contains("--request 'A B;$`'\\'''", curl);
+        Assert.Equal(method, CurlParser.Parse(curl).Method);
+    }
+
+    [Fact]
+    public void Generated_form_values_escape_backslashes_and_quotes()
+    {
+        var request = new HttpRequestModel { Method = "POST", Url = "https://api.test/up", Body = { Mode = BodyMode.FormData } };
+        request.Body.FormData.Add(new KeyValueItem("note", "a\"b\\c;d'e"));
+        request.Body.FormData.Add(new KeyValueItem("file", "/tmp/x\"y.txt") { Kind = KeyValueKind.File });
+
+        var curl = CurlGenerator.Generate(RequestPreparer.Prepare(request, RequestContext.Empty, includeDefaultHeaders: false));
+
+        Assert.Contains("--form 'note=\"a\\\"b\\\\c;d'\\''e\"'", curl);
+        Assert.Contains("--form 'file=@\"/tmp/x\\\"y.txt\"'", curl);
     }
 
     [Theory]

@@ -27,6 +27,15 @@ public class ResponseContentDecoderTests
     }
 
     [Fact]
+    public void Xml_with_a_doctype_is_shown_as_sent()
+    {
+        const string body = "<!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/hosts\">]><r>&x;</r>";
+
+        Assert.Equal("xml", ResponseContentDecoder.DetectLanguage("application/xml", body));
+        Assert.Equal(body, ResponseContentDecoder.Prettify(body, "xml"));
+    }
+
+    [Fact]
     public void A_body_is_decoded_in_the_charset_the_response_names()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

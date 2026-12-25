@@ -32,7 +32,7 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
             List<string> files;
             try
             {
-                files = Directory.EnumerateFiles(directory, "*" + FileExtension).ToList();
+                files = DayFiles().ToList();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -41,8 +41,6 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
             }
             foreach (var file in files)
             {
-                if (!TryParseDay(file, out _))
-                    continue;
                 try
                 {
                     var lineErrors = new List<StorageError>();
@@ -80,7 +78,7 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
 
         lock (_lock)
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*" + FileExtension))
+            foreach (var file in DayFiles())
                 if (TryParseDay(file, out var day) && day < oldestKeptDay)
                     File.Delete(file);
         }
@@ -106,14 +104,31 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         }
     }
 
+    /// <summary>
+    /// Deletes every day file and the leftover temp files of day files. Other files and folders in the history folder
+    /// are left alone, and the folder itself is removed only if nothing else is left in it.
+    /// </summary>
     public void Clear()
     {
         lock (_lock)
         {
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
+            if (!Directory.Exists(directory))
+                return;
+            var ownFiles = DayFiles().Concat(Directory.EnumerateFiles(directory).Where(IsTempOfDayFile)).ToList();
+            foreach (var file in ownFiles)
+                File.Delete(file);
+            StorageFolders.DeleteIfEmpty(directory);
         }
     }
+
+    /// <summary>The day files Hermes loads: <c>yyyy-MM-dd.jsonl</c> in the history folder, nothing else.</summary>
+    private IEnumerable<string> DayFiles() =>
+        Directory.EnumerateFiles(directory, "*" + FileExtension).Where(file => TryParseDay(file, out _));
+
+    private static bool IsTempOfDayFile(string file) =>
+        JsonFileStore.TargetOfTempFile(Path.GetFileName(file)) is { } target
+        && target.EndsWith(FileExtension, StringComparison.Ordinal)
+        && TryParseDay(target, out _);
 
     private static string SubjectFor(string file) => $"History of {Path.GetFileNameWithoutExtension(file)}";
 
