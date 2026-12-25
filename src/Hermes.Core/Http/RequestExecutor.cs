@@ -23,24 +23,24 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
             return new ExecutionResult { Failure = RequestBuildFailureDescriber.Describe(ex, request), ResolvedUrl = request.Url };
         }
 
-        using var _ = message;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (request.TimeoutMs > 0)
             timeout.CancelAfter(request.TimeoutMs);
 
-        var client = clients.Get(request.FollowRedirects, request.VerifySsl);
-        // Read before sending: a redirect rewrites the message's RequestUri.
+        // Redirects are followed here, not by the client, so credentials can be kept from other hosts.
+        var client = clients.Get(followRedirects: false, request.VerifySsl);
         var requestedUri = message.RequestUri!;
+        var redirects = new RedirectFollower(request, requestedUri);
         var startTimestamp = Stopwatch.GetTimestamp();
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            using var response = await SendFollowingRedirectsAsync(client, request, message, redirects, timeout.Token).ConfigureAwait(false);
             var ttfb = stopwatch.Elapsed;
             var body = await ResponseBodyReader.ReadAsync(response.Content, request.MaxResponseBytes, timeout.Token).ConfigureAwait(false);
             var total = stopwatch.Elapsed;
 
-            var finalUri = response.RequestMessage?.RequestUri ?? message.RequestUri;
+            var finalUri = redirects.Current.Uri;
             return new ExecutionResult
             {
                 ResolvedUrl = request.Url,
@@ -57,9 +57,10 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
                     ContentType = response.Content.Headers.ContentType?.MediaType,
                     Charset = response.Content.Headers.ContentType?.CharSet,
                     FinalUri = finalUri,
+                    WithheldHeaders = redirects.WithheldHeaders,
                     TimeToFirstByte = ttfb,
                     TotalTime = total,
-                    Cookies = finalUri is null ? [] : CollectCookies(finalUri),
+                    Cookies = CollectCookies(finalUri),
                 },
             };
         }
@@ -72,9 +73,35 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
             // Only the request's own timer gets this wording; any other cancellation is the connection giving up (below).
             return new ExecutionResult { Failure = RequestFailure.FromMessage($"Request timed out after {request.TimeoutMs} ms."), ResolvedUrl = request.Url };
         }
+        catch (BodyFileException ex)
+        {
+            // The file was there for the first request and gone for the redirected one.
+            var failure = RequestBuildFailureDescriber.Describe(ex, request) with { NothingWasSent = false };
+            return new ExecutionResult { Failure = failure, ResolvedUrl = request.Url };
+        }
         catch (Exception ex) when (ex is HttpRequestException or IOException or SocketException or OperationCanceledException)
         {
-            return new ExecutionResult { Failure = Describe(ConnectionSetupFailure.Wrap(ex), requestedUri, message.RequestUri!, startTimestamp), ResolvedUrl = request.Url };
+            return new ExecutionResult { Failure = Describe(ConnectionSetupFailure.Wrap(ex), requestedUri, redirects.Current.Uri, startTimestamp), ResolvedUrl = request.Url };
+        }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="message"/> and then what its redirects ask for. Takes over the message; the one sent last
+    /// is disposed with it, which leaves its response readable.
+    /// </summary>
+    private static async Task<HttpResponseMessage> SendFollowingRedirectsAsync(HttpClient client, PreparedRequest request,
+        HttpRequestMessage message, RedirectFollower redirects, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            using (message)
+            {
+                var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if (!redirects.TryFollow(response))
+                    return response;
+                response.Dispose();
+            }
+            message = HttpMessageFactory.Create(request, redirects.Current);
         }
     }
 

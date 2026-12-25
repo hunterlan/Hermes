@@ -28,6 +28,21 @@ public class SentRequestViewModelTests
     }
 
     [Fact]
+    public void Withheld_credentials_are_named_per_host_until_the_next_request()
+    {
+        var sent = new SentRequestViewModel(new DialogService());
+        sent.SetSentRequest(RequestWithBearerToken());
+        Assert.False(sent.HasWithheldHeaders);
+
+        sent.SetWithheldHeaders([new("Authorization", "a.test"), new("Cookie", "a.test"), new("cookie", "a.test"), new("X-Api-Key", "b.test:81")]);
+
+        Assert.Equal("Not sent to a.test after a redirect: Authorization, Cookie\nNot sent to b.test:81 after a redirect: X-Api-Key",
+            sent.WithheldHeadersText);
+        sent.SetSentRequest(RequestWithBearerToken());
+        Assert.False(sent.HasWithheldHeaders);
+    }
+
+    [Fact]
     public void Hiding_masks_the_revealed_values_again_and_forgets_them_for_new_rows()
     {
         var sent = new SentRequestViewModel(new DialogService());

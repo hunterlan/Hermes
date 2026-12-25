@@ -43,6 +43,27 @@ as dots. The eye reveals a value and the copy button copies the real one, also w
 line; the expand button shows a long one in full. The same buttons are on the header lists of a request. See
 [Secrets](secrets.md).
 
+## Redirects
+
+With **Automatically follow redirects** on, Hermes follows up to 10 redirects and shows the last response. A redirect
+from `https` to `http` isn't followed; you see the redirect itself.
+
+Credentials stay with the server you sent them to. When a redirect leads to another host, port or scheme, Hermes leaves
+out:
+
+- the header added by the authorization, whatever its name;
+- `Authorization`, `Proxy-Authorization`, `Cookie` and `X-Api-Key` headers you typed yourself.
+
+They stay out for the rest of the redirects, also if one leads back to the first server. A redirect from `http` to
+`https` on the same host, both on their default ports, keeps them. `Authorization` and `Proxy-Authorization` are left out
+after every redirect, also on the same host.
+
+**Sent request** shows the first request, and below its headers which credentials weren't sent on and to which host.
+
+Everything else is sent on: other headers, even if their value is a secret variable, and the body when the server
+answers 307 or 308. Cookies that Hermes keeps go only to the sites they belong to. An API key in the query string isn't
+added to the new address. If you don't want a request to be sent on at all, turn redirects off for it.
+
 ## Saved responses
 
 The last responses of a saved request are kept in the data folder, in `responses/`. See

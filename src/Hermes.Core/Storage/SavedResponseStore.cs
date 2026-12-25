@@ -135,6 +135,7 @@ public sealed class SavedResponseStore(string directory)
         ContentType = r.ContentType,
         Charset = r.Charset,
         FinalUri = r.FinalUri,
+        WithheldHeaders = r.WithheldHeaders,
         TimeToFirstByte = r.TimeToFirstByte,
         TotalTime = r.TotalTime,
         HeadersSize = r.HeadersSize,

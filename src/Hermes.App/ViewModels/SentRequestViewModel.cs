@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Hermes.App.Services;
 using Hermes.Core.Headers;
 using Hermes.Core.Http;
+using Hermes.Core.Models;
 
 namespace Hermes.App.ViewModels;
 
@@ -27,6 +28,13 @@ public sealed partial class SentRequestViewModel : ObservableObject
 
     public bool HasBody => BodyText.Length > 0;
 
+    /// <summary>Which credentials weren't sent on after a redirect, one line per host; empty for none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWithheldHeaders))]
+    public partial string WithheldHeadersText { get; set; } = "";
+
+    public bool HasWithheldHeaders => WithheldHeadersText.Length > 0;
+
     /// <summary>Shows the request as it goes out, with its real values so they can be revealed and copied.</summary>
     public void SetSentRequest(PreparedRequest request)
     {
@@ -39,7 +47,16 @@ public sealed partial class SentRequestViewModel : ObservableObject
         rows.AddRange(request.Headers.Select(header =>
             CreateSentRow(header.Key, header.Value, request.OriginOf(header) == PreparedHeaderOrigin.Auth)));
         ShowSentRequest(parsed.RequestLine, rows, parsed.Body);
+        // Known once the response is there.
+        SetWithheldHeaders(null);
     }
+
+    /// <summary>Shows which of the headers above didn't go to the hosts that redirects led to.</summary>
+    public void SetWithheldHeaders(IReadOnlyList<WithheldHeader>? withheldHeaders) =>
+        WithheldHeadersText = string.Join('\n', (withheldHeaders ?? [])
+            .GroupBy(header => header.Host)
+            .Select(group => $"Not sent to {group.Key} after a redirect: "
+                + string.Join(", ", group.Select(header => header.Name).Distinct(StringComparer.OrdinalIgnoreCase))));
 
     /// <summary>Shows a saved request. It is only text, already masked where it was saved: its rows show that text.</summary>
     public void SetSavedRequest(string savedRequestText)

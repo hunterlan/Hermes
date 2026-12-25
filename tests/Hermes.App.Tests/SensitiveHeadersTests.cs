@@ -233,6 +233,29 @@ public class SensitiveHeadersTests
     [AvaloniaTheory]
     [InlineData("dark")]
     [InlineData("light")]
+    public void Credentials_withheld_on_a_redirect_are_named_below_the_headers(string theme)
+    {
+        var saved = new SavedResponse
+        {
+            Response = new ResponseModel { StatusCode = 401, WithheldHeaders = [new("Cookie", "other.test"), new("X-Custom-Token", "other.test")] },
+            SentRequest = "GET /secret HTTP/1.1\nHost: example.test\nCookie: ••••••\nX-Custom-Token: ••••••\n",
+        };
+        var (window, response) = ShowSentRequest(r => r.Saved.SetSavedAndShowNewest([saved]), theme);
+        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "WithheldHeadersText");
+        UiTestHelpers.Screenshot(window, $"108-withheld-headers-{theme}");
+
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal("Not sent to other.test after a redirect: Cookie, X-Custom-Token", note.Text);
+
+        response.ShowNow(new ResponseModel { StatusCode = 200 });
+        UiTestHelpers.Pump();
+        Assert.False(note.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("dark")]
+    [InlineData("light")]
     public void Screenshot_of_the_sent_request(string theme)
     {
         var (window, response) = ShowSentRequest(r => r.Sent.SetSentRequest(SentRequest()), theme);

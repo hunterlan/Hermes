@@ -79,6 +79,23 @@ public class StorageTests : IDisposable
         Assert.Equal(5_000_000_000, loaded.FullBodySize);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(WorkspaceRepository.MaxSavedBodyBytes + 1)]
+    public void A_saved_response_keeps_which_credentials_were_withheld(long bodySize)
+    {
+        var id = Guid.NewGuid();
+        var withheld = new WithheldHeader("X-Api-Key", "other.test");
+        new WorkspaceRepository(_dir).SaveResponse(id, new SavedResponse
+        {
+            Response = new ResponseModel { Body = new byte[bodySize], WithheldHeaders = [withheld] },
+        });
+
+        var loaded = Assert.Single(new WorkspaceRepository(_dir).LoadResponses(id).Items).Response;
+
+        Assert.Equal([withheld], loaded.WithheldHeaders);
+    }
+
     [Fact]
     public void Files_from_before_the_response_size_limit_still_load()
     {
@@ -93,6 +110,7 @@ public class StorageTests : IDisposable
         Assert.Equal([1, 2, 3], response.Body);
         Assert.False(response.IsBodyTruncated);
         Assert.Null(response.FullBodySize);
+        Assert.Null(response.WithheldHeaders);
         Assert.Equal(ResponseSizeLimit.DefaultMb, JsonFileStore.Read(settings, HermesJsonContext.Default.AppSettings)!.MaxResponseSizeMb);
     }
 

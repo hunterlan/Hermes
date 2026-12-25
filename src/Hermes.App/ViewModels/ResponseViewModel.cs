@@ -231,6 +231,7 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         TruncationDetails = DescribeTruncation(response);
         SizeDetails = $"Headers: {ByteSizeText.Format(response.HeadersSize)}\nBody: {DescribeBodySize(response)}\n{response.HttpVersion}";
 
+        Sent.SetWithheldHeaders(response.WithheldHeaders);
         Headers = response.Headers.ToList();
         Cookies = response.Cookies.ToList();
         OnPropertyChanged(nameof(Headers));

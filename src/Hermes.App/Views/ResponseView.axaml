@@ -305,6 +305,8 @@
                   <TextBlock Name="SentRequestLineText" Classes="mono" Text="{Binding Sent.RequestLine}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                              Margin="16,0,16,6" TextTrimming="CharacterEllipsis" />
                   <v:HeaderListView Rows="{Binding Sent.HeaderRows}" />
+                  <TextBlock Name="WithheldHeadersText" Classes="secondary" Text="{Binding Sent.WithheldHeadersText}" FontSize="{StaticResource FontSizeSmall}"
+                             Margin="16,8,16,0" TextWrapping="Wrap" IsVisible="{Binding Sent.HasWithheldHeaders}" />
                 </StackPanel>
               </ScrollViewer>
               <c:CodeEditor Grid.Row="1" Text="{Binding Sent.BodyText, Mode=OneWay}" Language="text" IsReadOnly="True"

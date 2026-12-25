@@ -23,9 +23,18 @@ public static class HttpMessageFactory
         if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new UriFormatException($"Invalid URL: {request.Url}");
 
-        var message = new HttpRequestMessage(new HttpMethod(request.Method), uri)
+        return Create(request, new RequestHop(uri, new HttpMethod(request.Method), HasBody: true, new HashSet<KeyValueItem>()));
+    }
+
+    /// <summary>
+    /// The message for one request of a redirect chain. Each gets a message of its own, so the body is read from its
+    /// source again instead of from a stream that was already sent.
+    /// </summary>
+    internal static HttpRequestMessage Create(PreparedRequest request, RequestHop hop)
+    {
+        var message = new HttpRequestMessage(hop.Method, hop.Uri)
         {
-            Content = CreateContent(request),
+            Content = hop.HasBody ? CreateContent(request) : null,
         };
 
         try
@@ -33,7 +42,7 @@ public static class HttpMessageFactory
             foreach (var header in request.Headers)
             {
                 // A row whose name is empty (a variable that resolved to nothing) is left out, as it always was.
-                if (header.Key.Length == 0)
+                if (header.Key.Length == 0 || hop.WithheldRows.Contains(header))
                     continue;
                 if (!IsHeaderName(header.Key))
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.Name);
@@ -47,7 +56,7 @@ public static class HttpMessageFactory
                 if (ContentHeaderNames.Contains(header.Key))
                 {
                     // Length is computed from the actual content.
-                    if (string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))
+                    if (!hop.HasBody || string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))
                         continue;
                     message.Content ??= new ByteArrayContent([]);
                     message.Content.Headers.Remove(header.Key);
@@ -61,6 +70,10 @@ public static class HttpMessageFactory
                 if (!added)
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.Value);
             }
+
+            // Chunked describes the body; without one the client refuses to send it.
+            if (!hop.HasBody && message.Headers.TransferEncodingChunked == true)
+                message.Headers.TransferEncodingChunked = false;
         }
         catch
         {

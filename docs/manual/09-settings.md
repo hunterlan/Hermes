@@ -23,7 +23,7 @@ Each kept tab uses memory: a few megabytes for small requests, about 60 MB with 
 | --- | --- |
 | Request timeout (ms) | How long to wait for a response. 0 waits forever |
 | SSL certificate verification | Verify server certificates. A request can override it |
-| Automatically follow redirects | A request can override it |
+| Automatically follow redirects | Credentials aren't sent on to another host, see [Redirects](06-responses.md#redirects). A request can override it |
 | Max response size (MB) | Reading stops at this size and the response is marked as truncated. 1 to 1000, 100 by default. See [Large responses](06-responses.md#large-responses) |
 | Max response size for pretty view (MB) | Larger responses are shown as raw text |
 | Cookies | Clear all cookies |
