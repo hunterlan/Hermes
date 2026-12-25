@@ -19,36 +19,44 @@ public sealed class VariableScope
     private readonly Lazy<FrozenSet<string>> _cyclicNames;
 
     internal VariableScope(FrozenDictionary<string, string> values, FrozenSet<string> secretKeys, DynamicValueLog? dynamicValues,
-        bool dynamicValuesUnresolved, Lazy<FrozenSet<string>>? cyclicNames = null)
+        bool dynamicValuesUnresolved, bool masksSecrets = false, Lazy<FrozenSet<string>>? cyclicNames = null)
     {
         _values = values;
         _secretKeys = secretKeys;
         _dynamicValues = dynamicValues;
         _dynamicValuesUnresolved = dynamicValuesUnresolved;
+        MasksSecrets = masksSecrets;
         _cyclicNames = cyclicNames ?? new(() => VariableCycles.Find(values));
     }
 
     public static VariableScope Empty { get; } = new VariableScopeBuilder().Build();
 
+    /// <summary>The real values, also in a scope that <see cref="MasksSecrets"/>.</summary>
     public IReadOnlyDictionary<string, string> Values => _values;
 
-    /// <summary>A copy with every secret value replaced by <see cref="MaskedValue"/>, for a request that is shown or saved.</summary>
+    /// <summary>Whether a text resolved with this scope shows <see cref="MaskedValue"/> where a secret was used.</summary>
+    public bool MasksSecrets { get; }
+
+    /// <summary>
+    /// A copy that <see cref="MasksSecrets"/>, for a request that is shown or saved. It keeps the real values: they have
+    /// to be resolved the same way as for the request that is sent, or the dynamic values in both would differ.
+    /// </summary>
     [Pure]
     public VariableScope WithSecretsMasked() =>
-        new(_values.ToFrozenDictionary(entry => entry.Key, entry => IsSecret(entry.Key) ? MaskedValue : entry.Value, StringComparer.Ordinal),
-            // The cycles of the real values: a masked one has lost its references.
-            _secretKeys, _dynamicValues, _dynamicValuesUnresolved, _cyclicNames);
+        new(_values, _secretKeys, _dynamicValues, _dynamicValuesUnresolved, masksSecrets: true, _cyclicNames);
 
     /// <summary>A copy that takes dynamic values (<c>{{$guid}}</c>, ...) from <paramref name="log"/> instead of generating them freely.</summary>
     [Pure]
-    public VariableScope WithDynamicValues(DynamicValueLog log) => new(_values, _secretKeys, log, dynamicValuesUnresolved: false, _cyclicNames);
+    public VariableScope WithDynamicValues(DynamicValueLog log) =>
+        new(_values, _secretKeys, log, dynamicValuesUnresolved: false, MasksSecrets, _cyclicNames);
 
     /// <summary>
     /// A copy that leaves dynamic variables (<c>{{$guid}}</c>, ...) as written, for a preview of a request that isn't
     /// sent: values generated for it would differ from the ones the request is sent with.
     /// </summary>
     [Pure]
-    public VariableScope WithDynamicValuesUnresolved() => new(_values, _secretKeys, dynamicValues: null, dynamicValuesUnresolved: true, _cyclicNames);
+    public VariableScope WithDynamicValuesUnresolved() =>
+        new(_values, _secretKeys, dynamicValues: null, dynamicValuesUnresolved: true, MasksSecrets, _cyclicNames);
 
     public bool TryGet(string key, out string value) => _values.TryGetValue(key, out value!);
 

@@ -102,11 +102,10 @@ public class VariableResolverTests
         var masked = scope.WithSecretsMasked();
         var withLog = scope.WithDynamicValues(new DynamicValueLog());
 
-        Assert.Equal(VariableScope.MaskedValue, masked.Values["apiKey"]);
-        Assert.Equal("h", masked.Values["host"]);
-        Assert.True(masked.IsSecret("apiKey"));
-        Assert.Equal("s3cret", scope.Values["apiKey"]);
-        Assert.Equal("s3cret", withLog.Values["apiKey"]);
+        const string text = "{{host}}:{{apiKey}}";
+        Assert.Equal($"h:{VariableScope.MaskedValue}", VariableResolver.Resolve(text, masked));
+        Assert.Equal("h:s3cret", VariableResolver.Resolve(text, scope));
+        Assert.Equal("h:s3cret", VariableResolver.Resolve(text, withLog));
     }
 
     [Fact]

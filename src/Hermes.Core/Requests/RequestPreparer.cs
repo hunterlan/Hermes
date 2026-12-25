@@ -35,17 +35,16 @@ public static class RequestPreparer
 
     /// <summary>
     /// The request to send, and a copy to show or save in which secret variables and auth credentials are masked.
-    /// Both come from the same context and the same dynamic values, so the copy matches what was sent except for
-    /// the masked parts. (A secret whose value itself uses dynamic variables may shift later dynamic values in the
-    /// copy; the secret is masked either way.)
+    /// Both resolve the same texts in the same order with the same dynamic values, so the copy matches what was sent
+    /// except for the masked parts.
     /// </summary>
     public static PreparedRequestPair PrepareWithMasked(HttpRequestModel request, RequestContext context)
     {
         var dynamicValues = new DynamicValueLog();
         var auth = context.ResolveAuth(request.Auth).Auth;
         var prepared = Prepare(request, context, context.BuildScope().WithDynamicValues(dynamicValues), auth, includeDefaultHeaders: true);
-        var masked = Prepare(request, context, context.BuildScope().WithSecretsMasked().WithDynamicValues(dynamicValues.Replay()),
-            SecretFields.Masked(auth), includeDefaultHeaders: true);
+        var masked = Prepare(request, context, context.BuildScope().WithSecretsMasked().WithDynamicValues(dynamicValues.Replay()), auth,
+            includeDefaultHeaders: true);
 
         // Secret values that reached the request some other way (a copy typed in by hand) are masked by value.
         var scope = context.BuildScope();
