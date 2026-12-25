@@ -16,6 +16,9 @@ public sealed record ResponseModel
     public string? ContentType { get; init; }
     public string? Charset { get; init; }
     public Uri? FinalUri { get; init; }
+
+    /// <summary>Credentials that weren't sent on when redirects were followed. Null in files from before 0.5.1.</summary>
+    public IReadOnlyList<WithheldHeader>? WithheldHeaders { get; init; }
     public TimeSpan TimeToFirstByte { get; init; }
     public TimeSpan TotalTime { get; init; }
     public long HeadersSize { get; init; }

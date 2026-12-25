@@ -41,7 +41,7 @@
         <c:SettingRow Title="SSL certificate verification" Hint="Verify server certificates. Individual requests can override this.">
           <ToggleSwitch IsChecked="{Binding VerifySsl}" />
         </c:SettingRow>
-        <c:SettingRow Title="Automatically follow redirects" Hint="Individual requests can override this.">
+        <c:SettingRow Title="Automatically follow redirects" Hint="Credentials aren't sent on to another host. Individual requests can override this.">
           <ToggleSwitch IsChecked="{Binding FollowRedirects}" />
         </c:SettingRow>
         <c:SettingRow Title="Max response size (MB)"

@@ -5,7 +5,7 @@
              x:Class="Hermes.App.Views.RequestSettingsView"
              x:DataType="vm:RequestSettingsViewModel">
   <StackPanel Spacing="{StaticResource Spacing16}" Margin="0,4,0,12" MaxWidth="720" HorizontalAlignment="Left">
-    <c:SettingRow Title="Automatically follow redirects" Hint="Follow HTTP 3xx responses as redirects.">
+    <c:SettingRow Title="Automatically follow redirects" Hint="Follow HTTP 3xx responses as redirects. Credentials aren't sent on to another host.">
       <ToggleSwitch IsChecked="{Binding FollowRedirects}" />
     </c:SettingRow>
     <c:SettingRow Title="Enable SSL certificate verification" Hint="Verify SSL certificates when sending a request.">

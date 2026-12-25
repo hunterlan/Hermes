@@ -28,6 +28,11 @@ the key of an API key sent as a header) is sent instead of the header from the a
 affected. See
 [Collections and folders](02-collections-and-tabs.md#collections-and-folders) for how headers are inherited.
 
+## Redirects
+
+If the server redirects the request to another host, the header from the authorization isn't sent there. See
+[Redirects](06-responses.md#redirects).
+
 ## OAuth 2.0 grants
 
 - **Authorization code**
