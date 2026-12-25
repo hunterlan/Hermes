@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
 using Hermes.Core.Formatting;
 using Hermes.Core.Models;
+using Hermes.Core.Requests;
 
 namespace Hermes.App.ViewModels;
 
@@ -110,7 +111,7 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     public string BinaryFileLabel => string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath);
 
     /// <summary>The full path of an imported file until it is confirmed; null otherwise.</summary>
-    public string? UnconfirmedBinaryFilePath => ImportedBinaryFile?.UnconfirmedPathOf(BinaryFilePath ?? "");
+    public string? UnconfirmedBinaryFilePath => ImportedBinaryFile is { } file ? ImportedFilePaths.UnconfirmedPathOf(file, BinaryFilePath ?? "") : null;
 
     /// <summary>Replaces the body with <paramref name="body"/> without raising <see cref="Changed"/>.</summary>
     public void Load(RequestBody body)

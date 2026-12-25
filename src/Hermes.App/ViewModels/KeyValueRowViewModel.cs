@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.Core.Headers;
 using Hermes.Core.Models;
+using Hermes.Core.Requests;
 
 namespace Hermes.App.ViewModels;
 
@@ -37,7 +38,7 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     public bool HasUnconfirmedFile => UnconfirmedFilePath is not null;
 
     /// <summary>The full path of an imported file until it is confirmed; null otherwise.</summary>
-    public string? UnconfirmedFilePath => IsFile ? ImportedFile?.UnconfirmedPathOf(Value) : null;
+    public string? UnconfirmedFilePath => IsFile && ImportedFile is { } file ? ImportedFilePaths.UnconfirmedPathOf(file, Value) : null;
 
     public bool HasTag => TagText.Length > 0;
     public bool HasWarningTag => WarningTagText.Length > 0;
