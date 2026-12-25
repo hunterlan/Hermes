@@ -77,7 +77,7 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
         {
             CertificateFailures.Clear(host);
         }
-        else if (CertificateFacts.Capture(host, certificate, chain, policyErrors) is { } facts)
+        else if (CertificateFactsReader.Capture(host, certificate, chain, policyErrors) is { } facts)
         {
             CertificateFailures.Record(facts);
         }
