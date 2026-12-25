@@ -4,6 +4,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- The SDK's default, set to show that it is wanted: the same commit gives the same assemblies. -->
+    <Deterministic>true</Deterministic>
+    <!-- Maps source paths to /_/ in PDBs. CI only, so local debugging keeps full paths. Hermes.dll still holds the
+         path of its own PDB, because Avalonia's XAML step rewrites it: compare builds made in the same folder. -->
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- Debug builds stay usable while editing; Release (CI and packaging) must be warning-free. -->
     <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
     <!-- A new vulnerability advisory must not break an unrelated build; audit warnings stay warnings. -->
