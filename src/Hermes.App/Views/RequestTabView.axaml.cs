@@ -27,6 +27,9 @@ public partial class RequestTabView : UserControl
 
     private double ResponseBarHeight => (double)this.FindResource("ResponseBarHeight")!;
 
+    // From the application's resources: the layout is first applied when the data context arrives, before the view is attached.
+    private double SplitterHandleSize => (double)Application.Current!.FindResource("SizeSplitterHandle")!;
+
     private double ResponseStripWidth => (double)this.FindResource("ResponseStripWidth")!;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -162,7 +165,7 @@ public partial class RequestTabView : UserControl
         {
             SplitGrid.ColumnDefinitions.AddRange(collapsed
                 ? [new ColumnDefinition(1, GridUnitType.Star), new ColumnDefinition(0, GridUnitType.Pixel), new ColumnDefinition(ResponseStripWidth, GridUnitType.Pixel)]
-                : [new ColumnDefinition(1 - responseShare, GridUnitType.Star), new ColumnDefinition(9, GridUnitType.Pixel), new ColumnDefinition(responseShare, GridUnitType.Star)]);
+                : [new ColumnDefinition(1 - responseShare, GridUnitType.Star), new ColumnDefinition(SplitterHandleSize, GridUnitType.Pixel), new ColumnDefinition(responseShare, GridUnitType.Star)]);
             Place(RequestEditor, 0, 0);
             Place(Splitter, 0, 1);
             Place(SplitterLine, 0, 1);
@@ -174,13 +177,13 @@ public partial class RequestTabView : UserControl
             SplitterLine.Height = double.NaN;
             SplitterLine.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
             SplitterLine.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
-            ResponsePane.Margin = new Thickness(4, 0, 0, 8);
+            ResponsePane.Bind(MarginProperty, this.GetResourceObservable("MarginResponsePaneSideBySide"));
         }
         else
         {
             SplitGrid.RowDefinitions.AddRange(collapsed
                 ? [new RowDefinition(1, GridUnitType.Star), new RowDefinition(0, GridUnitType.Pixel), new RowDefinition(ResponseBarHeight, GridUnitType.Pixel)]
-                : [new RowDefinition(1 - responseShare, GridUnitType.Star), new RowDefinition(9, GridUnitType.Pixel), new RowDefinition(responseShare, GridUnitType.Star)]);
+                : [new RowDefinition(1 - responseShare, GridUnitType.Star), new RowDefinition(SplitterHandleSize, GridUnitType.Pixel), new RowDefinition(responseShare, GridUnitType.Star)]);
             Place(RequestEditor, 0, 0);
             Place(Splitter, 1, 0);
             Place(SplitterLine, 1, 0);
@@ -192,7 +195,7 @@ public partial class RequestTabView : UserControl
             SplitterLine.Width = double.NaN;
             SplitterLine.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
             SplitterLine.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-            ResponsePane.Margin = new Thickness(0, 4, 0, 8);
+            ResponsePane.Bind(MarginProperty, this.GetResourceObservable("MarginResponsePaneStacked"));
         }
         // Collapsed, there is no split to drag: the bar or strip is the pane.
         Splitter.IsVisible = !collapsed;
