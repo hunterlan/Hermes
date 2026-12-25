@@ -24,9 +24,15 @@ public sealed class RequestExecutorTests : IDisposable
     {
         var path = ctx.Request.Url!.AbsolutePath;
         if (path == "/delay")
+        {
             await Task.Delay(5000, stop);
+        }
+
         if (path == "/slow")
+        {
             await Task.Delay(300, stop);
+        }
+
         if (path == "/redirect")
         {
             ctx.Response.StatusCode = 302;
@@ -35,7 +41,9 @@ public sealed class RequestExecutorTests : IDisposable
             return;
         }
         if (path == "/cookie")
+        {
             ctx.Response.AppendHeader("Set-Cookie", "session=abc; Path=/");
+        }
 
         using var reader = new StreamReader(ctx.Request.InputStream);
         var body = await reader.ReadToEndAsync(stop);

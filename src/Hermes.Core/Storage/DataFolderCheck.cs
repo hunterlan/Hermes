@@ -30,7 +30,10 @@ public static class DataFolderCheck
         {
             var folder = Path.Combine(dataDirectory, subfolder.FolderName);
             if (!Directory.Exists(folder))
+            {
                 continue;
+            }
+
             try
             {
                 Probe(folder);

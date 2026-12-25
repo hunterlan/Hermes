@@ -24,7 +24,10 @@ public sealed partial class CookieManagerViewModel : ObservableObject
     {
         Domains.Clear();
         foreach (var group in _http.GetAllCookies().Where(c => !c.Expired).GroupBy(c => c.Domain.TrimStart('.')).OrderBy(g => g.Key))
+        {
             Domains.Add(new CookieDomainViewModel(group.Key, group.Select(c => new CookieRowViewModel(c))));
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
     }
 

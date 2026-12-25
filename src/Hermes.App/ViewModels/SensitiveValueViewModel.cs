@@ -42,7 +42,10 @@ public sealed partial class SensitiveValueViewModel(string value, bool isSensiti
         set
         {
             if (!SetProperty(ref _value, value))
+            {
                 return;
+            }
+
             NotifyDerivedProperties();
         }
     }
@@ -53,7 +56,10 @@ public sealed partial class SensitiveValueViewModel(string value, bool isSensiti
         set
         {
             if (!SetProperty(ref _isSensitive, value))
+            {
                 return;
+            }
+
             NotifyDerivedProperties();
         }
     }
@@ -103,7 +109,10 @@ public sealed partial class SensitiveValueViewModel(string value, bool isSensiti
     private async Task Copy()
     {
         if (copyText is null)
+        {
             return;
+        }
+
         await copyText(Value);
         IsCopied = true;
         await Task.Delay(CopiedDuration, TimeProvider);

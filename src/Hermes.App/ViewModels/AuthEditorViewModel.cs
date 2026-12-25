@@ -98,7 +98,10 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         get
         {
             if (_context.ContainedItems() is not { } items)
+            {
                 return null;
+            }
+
             var usage = AuthInheritance.Usage(items);
             var used = usage.Inheriting == 1 ? "Used by 1 request" : $"Used by {usage.Inheriting} requests";
             var overrideCount = usage.Overrides.Count;
@@ -205,7 +208,10 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         get
         {
             if (_context.ResolveInheritedAuth() is not { } effective)
+            {
                 return "This request is using the authorization of its parent.";
+            }
+
             var source = effective.InheritedFrom is null ? "its parent" : $"\"{effective.InheritedFrom}\"";
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
             return $"This request is using {label} from {source}.";
@@ -222,9 +228,15 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         get
         {
             if (!IsInherit)
+            {
                 return SelectedType.Label;
+            }
+
             if (_context.ResolveInheritedAuth() is not { } effective)
+            {
                 return "Inherited";
+            }
+
             var label = BaseTypes.FirstOrDefault(t => t.Value == effective.Auth.Type)?.Label ?? "No Auth";
             return effective.InheritedFrom is null ? $"Inherited · {label}" : $"Inherited · {label} from {effective.InheritedFrom}";
         }
@@ -256,7 +268,9 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     {
         base.OnPropertyChanged(e);
         if (!_loading && IsEditProperty(e.PropertyName))
+        {
             Changed?.Invoke();
+        }
     }
 
     // A token failure belongs to the OAuth settings it came from, not to whatever is picked next.
@@ -406,14 +420,18 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
         Failure = new RequestFailureViewModel(failure, text => _copyText(text));
         // The one thing to change is the callback port, so the cursor goes there.
         if (failure.Kind == RequestFailureKind.CallbackPortInUse)
+        {
             FocusRequested?.Invoke(AuthEditorField.CallbackUrl);
+        }
     }
 
     [RelayCommand]
     private async Task RunFailureAction()
     {
         if (Failure is not { } failure)
+        {
             return;
+        }
 
         var action = failure.Model.Actions.FirstOrDefault();
         switch (action)
@@ -439,7 +457,10 @@ public sealed partial class AuthEditorViewModel : ObservableObject, IDisposable
     private async Task OpenBrowserAsync(Uri uri)
     {
         if (await _openBrowser(uri))
+        {
             return;
+        }
+
         AuthorizationUrl = uri.AbsoluteUri;
         TokenStatus = "Couldn't open a browser. Open this address to sign in:";
     }

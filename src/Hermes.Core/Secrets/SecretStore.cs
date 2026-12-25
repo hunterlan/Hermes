@@ -33,30 +33,48 @@ public abstract class SecretStore
     public IReadOnlyDictionary<string, string> Get(string owner)
     {
         if (!IsProtected)
+        {
             return EmptySecrets;
+        }
+
         lock (_lock)
+        {
             return Owners.TryGetValue(owner, out var secrets) ? new Dictionary<string, string>(secrets) : EmptySecrets;
+        }
     }
 
     /// <summary>Replaces everything stored for <paramref name="owner"/>; an empty map removes the owner.</summary>
     public void Set(string owner, IReadOnlyDictionary<string, string> secrets)
     {
         if (!IsProtected)
+        {
             return;
+        }
+
         lock (_lock)
         {
             var owners = Owners;
             // Reading may have just failed; writing now would replace every other owner's secrets.
             if (!IsProtected)
+            {
                 return;
+            }
+
             var current = owners.TryGetValue(owner, out var existing) ? existing : null;
             if (secrets.Count == 0 ? current is null : current is not null && SameSecrets(current, secrets))
+            {
                 return;
+            }
 
             if (secrets.Count == 0)
+            {
                 owners.Remove(owner);
+            }
             else
+            {
                 owners[owner] = new Dictionary<string, string>(secrets);
+            }
+
             try
             {
                 Write(JsonSerializer.SerializeToUtf8Bytes(owners, HermesJsonContext.Default.DictionaryStringDictionaryStringString));
@@ -75,7 +93,10 @@ public abstract class SecretStore
     protected void MarkUnprotected(StorageError problem)
     {
         if (!IsProtected)
+        {
             return;
+        }
+
         IsProtected = false;
         UnprotectedProblem = problem;
         ProtectionLost?.Invoke();
@@ -86,7 +107,10 @@ public abstract class SecretStore
         get
         {
             if (_owners is not null)
+            {
                 return _owners;
+            }
+
             try
             {
                 var data = Read();

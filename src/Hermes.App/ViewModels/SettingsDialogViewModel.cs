@@ -106,7 +106,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     private async Task BrowseDataDirectory()
     {
         if (await _dialogs.PickFolderAsync("Choose data folder") is { } folder)
+        {
             DataDirectory = folder;
+        }
     }
 
     [RelayCommand]
@@ -122,7 +124,10 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     {
         tabs = 0;
         if (!int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out tabs) || tabs < 1 || tabs > MaxTabViewPoolSize)
+        {
             return $"Enter a whole number from 1 to {MaxTabViewPoolSize}.";
+        }
+
         return null;
     }
 
@@ -130,7 +135,10 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     {
         if (!int.TryParse(text, WholeNumber, CultureInfo.InvariantCulture, out megabytes)
             || megabytes < ResponseSizeLimit.MinMb || megabytes > ResponseSizeLimit.MaxMb)
+        {
             return $"Enter a whole number from {ResponseSizeLimit.MinMb} to {ResponseSizeLimit.MaxMb}.";
+        }
+
         return null;
     }
 
@@ -138,11 +146,20 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     {
         days = 0;
         if (string.IsNullOrWhiteSpace(text))
+        {
             return "Enter a number of days. 0 keeps history forever.";
+        }
+
         if (!int.TryParse(text, WholeNumber | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out days))
+        {
             return "Enter a whole number of days.";
+        }
+
         if (days < 0)
+        {
             return "Days can't be negative.";
+        }
+
         return days > MaxHistoryRetentionDays ? $"Enter at most {MaxHistoryRetentionDays} days. 0 keeps history forever." : null;
     }
 
@@ -154,7 +171,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         if (ValidateHistoryRetention(HistoryRetentionText, out var historyRetentionDays) is not null
             || ValidateTabViewPoolSize(TabViewPoolSizeText, out var tabViewPoolSize) is not null
             || ValidateMaxResponseSize(MaxResponseSizeText, out var maxResponseSizeMb) is not null)
+        {
             return;
+        }
 
         // Turning tabs off first closes the other tabs, which the user can cancel; nothing is saved then.
         if (_settings.Current.ShowTabs && !ShowTabs && !await _closeTabsForTurningTabsOff())

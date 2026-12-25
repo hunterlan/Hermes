@@ -27,7 +27,10 @@ public sealed partial class SavedResponsesViewModel(SavedResponseShower show) : 
     {
         Items.Clear();
         for (var i = 0; i < saved.Count; i++)
+        {
             Items.Add(new SavedResponseItem(saved[i], i == 0));
+        }
+
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(Label));
         ViewingEarlier = null;
@@ -45,6 +48,8 @@ public sealed partial class SavedResponsesViewModel(SavedResponseShower show) : 
     {
         // The pane clears the tag as it starts showing a response, so it is set once this one is on screen.
         if (await show(item.Saved))
+        {
             ViewingEarlier = item.IsLatest ? null : item;
+        }
     }
 }

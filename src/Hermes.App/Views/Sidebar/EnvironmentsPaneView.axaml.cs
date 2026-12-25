@@ -19,7 +19,9 @@ public partial class EnvironmentsPaneView : UserControl
     private void OnItemTapped(object? sender, TappedEventArgs e)
     {
         if (sender is Control { DataContext: EnvironmentItemViewModel { IsRenaming: false } item })
+        {
             ViewModel?.OpenCommand.Execute(item);
+        }
     }
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -34,14 +36,19 @@ public partial class EnvironmentsPaneView : UserControl
     private void OnMenuClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: EnvironmentItemViewModel item } control)
+        {
             ShowMenu(control, item);
+        }
+
         e.Handled = true;
     }
 
     private void ShowMenu(Control anchor, EnvironmentItemViewModel item)
     {
         if (ViewModel is not { } vm)
+        {
             return;
+        }
 
         MenuItem Item(string header, Action action)
         {

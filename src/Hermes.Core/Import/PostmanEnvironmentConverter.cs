@@ -25,15 +25,30 @@ public static class PostmanEnvironmentConverter
     public static EnvironmentModel Import(JsonNode root)
     {
         if (root is not JsonObject)
+        {
             throw new ImportException("A Postman environment must be a JSON object");
+        }
+
         if (root["values"] is null)
+        {
             throw new ImportException("The environment has no `values` list");
+        }
+
         if (root["values"] is not JsonArray)
+        {
             throw new ImportException("`values` must be a list");
+        }
+
         if (root["name"] is null)
+        {
             throw new ImportException("The environment has no `name`");
+        }
+
         if (root["name"] is not JsonValue)
+        {
             throw new ImportException("`name` must be text");
+        }
+
         return new EnvironmentModel
         {
             Name = Str(root["name"]) ?? "Imported environment",

@@ -63,7 +63,10 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(Key) or nameof(Value))
+        {
             SyncSensitiveValue();
+        }
+
         if (e.PropertyName is nameof(Value) or nameof(IsFile) or nameof(ImportedFile))
         {
             OnPropertyChanged(nameof(HasUnconfirmedFile));
@@ -71,7 +74,9 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
         }
         if (e.PropertyName is nameof(Enabled) or nameof(Key) or nameof(Value) or nameof(Description) or nameof(IsFile)
             or nameof(ImportedFile))
+        {
             owner.OnRowChanged(this);
+        }
     }
 
     private static SensitiveValueViewModel CreateSensitiveValue(KeyValueListViewModel owner) =>
@@ -90,7 +95,9 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
     private async Task PickFile()
     {
         if (owner.PickFile is { } pick && await pick() is { } path)
+        {
             UsePickedFile(path);
+        }
     }
 
     /// <summary>A file the user chose is theirs, even when it is the one the import named.</summary>

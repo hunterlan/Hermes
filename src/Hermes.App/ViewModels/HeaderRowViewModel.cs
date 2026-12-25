@@ -78,7 +78,10 @@ public sealed partial class HeaderRowViewModel(string key, string value, string 
         set
         {
             if (!SetProperty(ref _isSent, value))
+            {
                 return;
+            }
+
             OnPropertyChanged(nameof(IsSkipped));
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(HasStatus));

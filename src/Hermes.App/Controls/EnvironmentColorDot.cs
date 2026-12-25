@@ -58,7 +58,10 @@ public sealed class EnvironmentColorDot : Control
     public override void Render(DrawingContext context)
     {
         if (ResolvedBrush is not { } brush)
+        {
             return;
+        }
+
         var bounds = new Rect(Bounds.Size);
         if (Color == EnvironmentColor.None)
         {
@@ -75,7 +78,9 @@ public sealed class EnvironmentColorDot : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == ColorProperty)
+        {
             BindBrush();
+        }
     }
 
     // A resource observable re-resolves when the theme changes, so the shade follows a light/dark switch.

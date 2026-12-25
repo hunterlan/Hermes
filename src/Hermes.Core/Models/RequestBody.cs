@@ -57,8 +57,13 @@ public sealed class RequestBody
     public void ForgetConfirmations()
     {
         if (ImportedBinaryFile is not null)
+        {
             ImportedBinaryFile = new ImportedFile();
+        }
+
         foreach (var field in FormData.Where(f => f.ImportedFile is not null))
+        {
             field.ImportedFile = new ImportedFile();
+        }
     }
 }

@@ -139,7 +139,9 @@ public sealed class DialogService
     public async Task CopyTextAsync(string text)
     {
         if (Top.Clipboard is { } clipboard)
+        {
             await clipboard.SetTextAsync(text);
+        }
     }
 
     /// <summary>

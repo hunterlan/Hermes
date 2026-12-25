@@ -16,7 +16,10 @@ public sealed class ReadOnlyFolder : IDisposable
     {
         _path = path;
         if (OperatingSystem.IsWindows())
+        {
             return;
+        }
+
         Directory.CreateDirectory(path);
         File.SetUnixFileMode(path, ReadOnly);
     }
@@ -30,7 +33,10 @@ public sealed class ReadOnlyFolder : IDisposable
         get
         {
             if (OperatingSystem.IsWindows())
+            {
                 return false;
+            }
+
             var probe = Path.Combine(_path, Guid.NewGuid().ToString("N"));
             try
             {
@@ -49,7 +55,9 @@ public sealed class ReadOnlyFolder : IDisposable
     public void Allow()
     {
         if (!OperatingSystem.IsWindows())
+        {
             File.SetUnixFileMode(_path, Writable);
+        }
     }
 
     public void Dispose() => Allow();

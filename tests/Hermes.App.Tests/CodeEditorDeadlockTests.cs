@@ -107,7 +107,10 @@ public class CodeEditorDeadlockTests
         {
             UiTestHelpers.Pump();
             if (condition())
+            {
                 return true;
+            }
+
             Thread.Sleep(50);
         }
         return false;

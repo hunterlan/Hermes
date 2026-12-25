@@ -18,7 +18,10 @@ public partial class ManualTests
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         return new EmptyWindow(window, vm);
     }
 
@@ -70,7 +73,9 @@ public partial class ManualTests
     {
         Assert.NotEmpty(Manual.Pages);
         foreach (var page in Manual.Pages)
+        {
             Assert.True(Manual.Exists(page.FileName), page.FileName + " is missing from the embedded manual.");
+        }
     }
 
     [AvaloniaFact]
@@ -80,7 +85,9 @@ public partial class ManualTests
         foreach (var file in files)
         {
             foreach (Match link in RelativeLink().Matches(Manual.Read(file)))
+            {
                 Assert.True(Manual.Exists(link.Groups["file"].Value), $"{file} links to missing {link.Value}.");
+            }
         }
     }
 

@@ -12,16 +12,26 @@ public sealed class VariableScopeBuilder
     public VariableScopeBuilder AddLayer(IEnumerable<Variable>? variables)
     {
         if (variables is null)
+        {
             return this;
+        }
+
         foreach (var variable in variables)
         {
             if (!variable.Enabled || string.IsNullOrEmpty(variable.Key))
+            {
                 continue;
+            }
+
             _values[variable.Key] = variable.EffectiveValue;
             if (variable.Type == VariableType.Secret)
+            {
                 _secretKeys.Add(variable.Key);
+            }
             else
+            {
                 _secretKeys.Remove(variable.Key);
+            }
         }
         return this;
     }

@@ -27,7 +27,10 @@ public static class JsonFileStore
     public static T? Read<T>(string path, JsonTypeInfo<T> typeInfo) where T : class
     {
         if (!File.Exists(path))
+        {
             return null;
+        }
+
         using var stream = File.OpenRead(path);
         try
         {
@@ -64,17 +67,25 @@ public static class JsonFileStore
     {
         var items = new List<T>();
         if (!File.Exists(path))
+        {
             return items;
+        }
+
         var number = 0;
         foreach (var line in File.ReadLines(path))
         {
             number++;
             if (string.IsNullOrWhiteSpace(line))
+            {
                 continue;
+            }
+
             try
             {
                 if (JsonSerializer.Deserialize(line, typeInfo) is { } item)
+                {
                     items.Add(item);
+                }
             }
             catch (NotSupportedException ex) when (IsMissingDiscriminator(ex))
             {
@@ -102,7 +113,9 @@ public static class JsonFileStore
         WriteAtomically(path, stream =>
         {
             foreach (var value in values)
+            {
                 WriteLine(stream, value, typeInfo);
+            }
         });
 
     private static void WriteLine<T>(Stream stream, T value, JsonTypeInfo<T> typeInfo)
@@ -110,7 +123,9 @@ public static class JsonFileStore
         // A leading newline ends a line a crash may have left unfinished, so the new value is never glued to it.
         stream.WriteByte((byte)'\n');
         using (var writer = new Utf8JsonWriter(stream, SingleLine))
+        {
             JsonSerializer.Serialize(writer, value, typeInfo);
+        }
     }
 
     private static void WriteAtomically(string path, Action<Stream> write)
@@ -146,13 +161,24 @@ public static class JsonFileStore
     {
         var targetLength = fileName.Length - RandomNameSegmentLength - TempExtension.Length;
         if (targetLength <= 0 || !fileName.EndsWith(TempExtension, StringComparison.Ordinal))
+        {
             return null;
+        }
+
         var random = fileName.AsSpan(targetLength + 1, RandomNameLength);
         if (fileName[targetLength] != '.' || random[RandomNameDotIndex] != '.')
+        {
             return null;
+        }
+
         for (var i = 0; i < random.Length; i++)
+        {
             if (i != RandomNameDotIndex && !char.IsAsciiLetterLower(random[i]) && !char.IsAsciiDigit(random[i]))
+            {
                 return null;
+            }
+        }
+
         return fileName[..targetLength];
     }
 

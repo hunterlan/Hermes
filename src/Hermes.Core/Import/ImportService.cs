@@ -28,14 +28,20 @@ public static class ImportService
         var original = text.TrimStart('﻿');
         text = original.Trim();
         if (text.Length == 0)
+        {
             return;
+        }
 
         Guarded(result, sourceName, () =>
         {
             if (CurlParser.LooksLikeCurl(text))
+            {
                 result.Requests.Add(CurlParser.Parse(text));
+            }
             else
+            {
                 ImportJson(original, result, sourceName);
+            }
         });
     }
 

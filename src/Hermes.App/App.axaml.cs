@@ -124,7 +124,9 @@ public partial class App : Application
     {
         desktop.MainWindow = window;
         if (showWindow)
+        {
             window.Show();
+        }
     }
 
     // Not the main window's close path: that would ask to save and write a session from a state nobody can vouch for.

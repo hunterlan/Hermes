@@ -32,7 +32,10 @@ public sealed class RequestChangeTracker
         public void Dispose()
         {
             if (_disposed)
+            {
                 return;
+            }
+
             _disposed = true;
             tracker._openLoadingScopes--;
         }

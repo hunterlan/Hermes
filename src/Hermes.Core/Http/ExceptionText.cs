@@ -14,7 +14,9 @@ public static class ExceptionText
         {
             var message = current.Message.Trim();
             if (message.Length > 0 && !messages.Any(earlier => earlier.Contains(message, StringComparison.OrdinalIgnoreCase)))
+            {
                 messages.Add(message);
+            }
         }
         return string.Join(" ", messages);
     }
@@ -24,7 +26,10 @@ public static class ExceptionText
     {
         var innermost = exception;
         while (innermost.InnerException is { } inner)
+        {
             innermost = inner;
+        }
+
         return innermost.Message;
     }
 }

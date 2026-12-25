@@ -22,7 +22,9 @@ public sealed class EnvironmentColorJsonConverter : JsonConverter<EnvironmentCol
         foreach (var color in Enum.GetValues<EnvironmentColor>())
         {
             if (string.Equals(color.ToString(), name, StringComparison.OrdinalIgnoreCase))
+            {
                 return color;
+            }
         }
         return EnvironmentColor.None;
     }

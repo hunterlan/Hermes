@@ -142,8 +142,12 @@ public class SettingsCommandTests : IDisposable
     public void Dispose()
     {
         if (_originalText is not null)
+        {
             File.WriteAllText(AppPaths.SettingsFile, _originalText);
+        }
         else
+        {
             File.Delete(AppPaths.SettingsFile);
+        }
     }
 }

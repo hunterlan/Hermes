@@ -63,9 +63,14 @@ public static class OAuth2FailureDescriber
 
         var details = new List<FailureDetail> { new("Error code", error) };
         if (!string.IsNullOrWhiteSpace(description))
+        {
             details.Add(new FailureDetail("Description", description));
+        }
+
         if (status is { } code)
+        {
             details.Add(new FailureDetail("HTTP status", $"{(int)code} {code}"));
+        }
 
         return new RequestFailure
         {
@@ -81,11 +86,16 @@ public static class OAuth2FailureDescriber
     public static RequestFailure FromAuthorizationError(string error, string? description)
     {
         if (error == "access_denied")
+        {
             return FromServerError(error, description);
+        }
 
         var details = new List<FailureDetail> { new("Error code", error) };
         if (!string.IsNullOrWhiteSpace(description))
+        {
             details.Add(new FailureDetail("Description", description));
+        }
+
         return new RequestFailure
         {
             Kind = RequestFailureKind.TokenRequestRefused,
@@ -109,7 +119,9 @@ public static class OAuth2FailureDescriber
     {
         var details = new List<FailureDetail> { new("HTTP status", $"{(int)status} {status}") };
         if (!string.IsNullOrWhiteSpace(body))
+        {
             details.Add(new FailureDetail("Response", Truncate(body)));
+        }
 
         var rejected = status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
         return new RequestFailure
@@ -153,12 +165,16 @@ public static class OAuth2FailureDescriber
         SslSettingSource sslSource, DateTime now)
     {
         if (NetworkFailureClassifier.Classify(exception) != NetworkFailureCause.SecureConnectionFailed)
+        {
             return NetworkFailureDescriber.Describe(exception, requestedUri, attemptedUri);
+        }
 
         var failure = CertificateFailureDescriber.Describe(certificateFacts, RequestExecutor.FindTlsMessage(exception), now, requestedUri, attemptedUri);
         // Without a failed certificate check, turning verification off would not help.
         if (certificateFacts is null)
+        {
             return failure;
+        }
 
         // A request's own "Turn off verification" would change a request that isn't being sent. The setting that
         // token requests follow is the one to point to.

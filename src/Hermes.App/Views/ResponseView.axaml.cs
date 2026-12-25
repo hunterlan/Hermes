@@ -14,24 +14,34 @@ public partial class ResponseView : UserControl
     {
         base.OnDataContextChanged(e);
         if (_viewModel is not null)
+        {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
         _viewModel = DataContext as ResponseViewModel;
         if (_viewModel is not null)
+        {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
         UpdateTimingBar();
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ResponseViewModel.WaitMs) or nameof(ResponseViewModel.DownloadMs))
+        {
             UpdateTimingBar();
+        }
     }
 
     /// <summary>The compact Saved button (a narrow header) opens the same flyout as the full one, below itself.</summary>
     private void OnCompactSavedButtonClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control compactButton)
+        {
             SavedButton.Flyout?.ShowAt(compactButton);
+        }
     }
 
     /// <summary>Grid column widths can't be bound, so the bar's proportions are set here.</summary>

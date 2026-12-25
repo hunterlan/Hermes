@@ -37,6 +37,8 @@ internal static class LoopbackPortProbe
     {
         yield return IPAddress.Loopback;
         if (Socket.OSSupportsIPv6)
+        {
             yield return IPAddress.IPv6Loopback;
+        }
     }
 }

@@ -118,10 +118,17 @@ public class SettingsWriteFailureTests : IDisposable
         // Nothing this test queued may land after the original file is put back.
         _settings.Dispose();
         if (Directory.Exists(AppPaths.SettingsFile))
+        {
             Directory.Delete(AppPaths.SettingsFile, true);
+        }
+
         if (_originalText is not null)
+        {
             File.WriteAllText(AppPaths.SettingsFile, _originalText);
+        }
         else
+        {
             File.Delete(AppPaths.SettingsFile);
+        }
     }
 }

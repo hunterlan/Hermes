@@ -16,7 +16,10 @@ public sealed class HistoryCollection(IEnumerable<HistoryEntry> entries) : Obser
         for (var index = Items.Count - 1; index >= 0; index--)
         {
             if (!isExpired(Items[index]))
+            {
                 continue;
+            }
+
             Items.RemoveAt(index);
             removed++;
         }

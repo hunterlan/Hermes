@@ -22,9 +22,13 @@ public sealed class HeaderRevealState(Func<string, Task>? copyText)
             RevealChanged = isRevealed =>
             {
                 if (isRevealed)
+                {
                     _revealed.Add(key);
+                }
                 else
+                {
                     _revealed.Remove(key);
+                }
             },
         };
     }

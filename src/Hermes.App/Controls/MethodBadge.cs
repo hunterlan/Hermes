@@ -40,7 +40,9 @@ public sealed class MethodBadge : TextBlock
     {
         base.OnPropertyChanged(change);
         if (change.Property == MethodProperty || change.Property == CompactProperty)
+        {
             Update();
+        }
     }
 
     private void Update()

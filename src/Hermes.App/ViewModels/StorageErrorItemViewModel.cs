@@ -36,14 +36,19 @@ public sealed partial class StorageErrorItemViewModel(StorageError error, Func<s
     private async Task Reveal()
     {
         if (Error.Location is { } location)
+        {
             await reveal(location);
+        }
     }
 
     [RelayCommand]
     private void MoveAside()
     {
         if (Error.Location is not { } location)
+        {
             return;
+        }
+
         try
         {
             var moved = CorruptFile.MoveAside(location);

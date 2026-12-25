@@ -39,9 +39,15 @@ public partial class CollectionsPaneView : UserControl
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || (sender as Control)?.DataContext is not TreeNodeViewModel node)
+        {
             return;
+        }
+
         if (e.Source is Visual source && source.FindAncestorOfType<TextBox>(includeSelf: true) is not null)
+        {
             return;
+        }
+
         _pressedNode = node;
         _lastPressArgs = e;
         _pressPoint = e.GetPosition(this);
@@ -51,7 +57,10 @@ public partial class CollectionsPaneView : UserControl
     private async void OnRowPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_pressedNode is null || _dragging || _pressedNode.IsCollection || _pressedNode.IsRenaming)
+        {
             return;
+        }
+
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             _pressedNode = null;
@@ -59,7 +68,9 @@ public partial class CollectionsPaneView : UserControl
         }
         var delta = e.GetPosition(this) - _pressPoint;
         if (Math.Abs(delta.X) < DragThreshold && Math.Abs(delta.Y) < DragThreshold || _lastPressArgs is null)
+        {
             return;
+        }
 
         _dragging = true;
         _dragged = _pressedNode;
@@ -72,7 +83,9 @@ public partial class CollectionsPaneView : UserControl
         catch (Exception exception)
         {
             if (App.Services?.GetService<DialogService>() is { } dialogs)
+            {
                 await dialogs.ReportUnexpectedErrorAsync("Moving the item", exception);
+            }
         }
         finally
         {
@@ -91,9 +104,13 @@ public partial class CollectionsPaneView : UserControl
         {
             // A double click keeps the request open in its own tab.
             if (_lastPressArgs?.ClickCount >= 2 && node.IsRequest)
+            {
                 ViewModel?.OpenCommand.Execute(node);
+            }
             else
+            {
                 ViewModel?.ActivateCommand.Execute(node);
+            }
         }
         _pressedNode = null;
         _lastPressArgs = null;
@@ -103,7 +120,10 @@ public partial class CollectionsPaneView : UserControl
     {
         e.DragEffects = DragDropEffects.None;
         if (_dragged is null || ViewModel is not { } vm || !e.DataTransfer.Contains(NodeFormat))
+        {
             return;
+        }
+
         if (TargetRow(e) is not { } targetRow)
         {
             SetDropTarget(null);
@@ -125,7 +145,10 @@ public partial class CollectionsPaneView : UserControl
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (_dragged is { } dragged && ViewModel is { } vm && TargetRow(e) is { } targetRow)
+        {
             vm.DropCommand.Execute(new TreeDrop(dragged, targetRow.Node, PositionIn(targetRow.Row, targetRow.Node, e)));
+        }
+
         SetDropTarget(null);
     }
 
@@ -133,8 +156,13 @@ public partial class CollectionsPaneView : UserControl
     {
         // Walk up to the row border defined in the item template (its child is the Grid with class "row").
         for (var v = e.Source as Visual; v is not null; v = v.GetVisualParent())
+        {
             if (v is Border { DataContext: TreeNodeViewModel node, Child: Grid grid } border && grid.Classes.Contains("row"))
+            {
                 return new DropTargetRow(border, node);
+            }
+        }
+
         return null;
     }
 
@@ -146,22 +174,36 @@ public partial class CollectionsPaneView : UserControl
     private static DropPosition PositionIn(Control row, TreeNodeViewModel target, DragEventArgs e)
     {
         if (target.IsCollection)
+        {
             return DropPosition.Inside;
+        }
+
         var y = e.GetPosition(row).Y / Math.Max(1, row.Bounds.Height);
         if (target.CanContainChildren)
+        {
             return y < 0.25 ? DropPosition.Before : y > 0.75 ? DropPosition.After : DropPosition.Inside;
+        }
+
         return y < 0.5 ? DropPosition.Before : DropPosition.After;
     }
 
     private void SetDropTarget(TreeNodeViewModel? node)
     {
         if (_dropTarget == node)
+        {
             return;
+        }
+
         if (_dropTarget is not null)
+        {
             _dropTarget.IsDropTarget = false;
+        }
+
         _dropTarget = node;
         if (node is not null)
+        {
             node.IsDropTarget = true;
+        }
     }
 
     // ---- context menu ----
@@ -178,14 +220,20 @@ public partial class CollectionsPaneView : UserControl
     private void OnRowMenuClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: TreeNodeViewModel node } control)
+        {
             ShowMenu(control, node);
+        }
+
         e.Handled = true;
     }
 
     private void ShowMenu(Control anchor, TreeNodeViewModel node)
     {
         if (ViewModel is not { } vm)
+        {
             return;
+        }
+
         vm.SelectedNode = node;
         CreateMenu(vm, node).Open(anchor);
     }
@@ -196,7 +244,10 @@ public partial class CollectionsPaneView : UserControl
         {
             var item = new MenuItem { Header = header };
             if (gesture is not null)
+            {
                 item.InputGesture = KeyGesture.Parse(gesture);
+            }
+
             item.Click += (_, _) => action();
             return item;
         }
@@ -209,7 +260,9 @@ public partial class CollectionsPaneView : UserControl
             items.Add(new Separator());
         }
         if (!node.IsRequest)
+        {
             items.Add(Item(node.IsCollection ? "Edit collection" : "Edit folder", () => vm.OpenCommand.Execute(node)));
+        }
         else
         {
             // Hidden while Settings → Tabs is off; the binding follows the setting as it changes.
@@ -220,7 +273,10 @@ public partial class CollectionsPaneView : UserControl
         items.Add(Item("Rename", () => vm.RenameCommand.Execute(node), "F2"));
         items.Add(Item("Duplicate", () => vm.DuplicateCommand.Execute(node)));
         if (node.IsCollection)
+        {
             items.Add(Item("Export", () => vm.ExportCommand.Execute(node)));
+        }
+
         items.Add(new Separator());
         items.Add(Item("Delete", () => vm.DeleteCommand.Execute(node), "Delete"));
 
@@ -231,7 +287,10 @@ public partial class CollectionsPaneView : UserControl
     {
         base.OnKeyDown(e);
         if (ViewModel is not { SelectedNode: { IsRenaming: false } node } vm || e.Source is TextBox)
+        {
             return;
+        }
+
         switch (e.Key)
         {
             case Key.F2:

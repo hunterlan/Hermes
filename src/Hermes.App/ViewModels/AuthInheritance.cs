@@ -9,7 +9,10 @@ public static class AuthInheritance
     public static IReadOnlyList<AuthLevel> OuterLevels(Core.Requests.RequestContext? context)
     {
         if (context?.Collection is not { } collection)
+        {
             return [];
+        }
+
         return [new AuthLevel("Collection", collection.Name, collection.Auth), .. context.Folders.Select(folder => new AuthLevel("Folder", folder.Name, folder.Auth))];
     }
 
@@ -50,13 +53,21 @@ public static class AuthInheritance
                     case HttpRequestModel request:
                         total++;
                         if (request.Auth.Type != AuthType.Inherit)
+                        {
                             overrides.Add(new AuthOverride(request.Method, request.Name, Label(request.Auth.Type)));
+                        }
                         else if (inherited)
+                        {
                             inheriting++;
+                        }
+
                         break;
                     case FolderModel folder:
                         if (folder.Auth.Type != AuthType.Inherit)
+                        {
                             overrides.Add(new AuthOverride(null, folder.Name, Label(folder.Auth.Type)));
+                        }
+
                         Walk(folder.Items, inherited && folder.Auth.Type == AuthType.Inherit);
                         break;
                 }

@@ -96,7 +96,9 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase, IAuthEdit
     private void UpdateDirty()
     {
         if (!_loading)
+        {
             IsDirty = Snapshot() != _snapshot;
+        }
     }
 
     partial void OnNameChanged(string value)
@@ -110,7 +112,10 @@ public sealed partial class CollectionTabViewModel : TabViewModelBase, IAuthEdit
     protected override void OnActiveChanged(bool isActive)
     {
         if (isActive)
+        {
             return;
+        }
+
         HeadersEditor.HideRevealedValues();
         Auth.HideRevealedValues();
     }

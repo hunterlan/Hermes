@@ -78,8 +78,10 @@ public class ImportedFileLayoutTests
                 $"{control.GetType().Name} at {area} sticks out of the {name}, {ancestor.Bounds.Width} px wide.");
             scrolls |= ancestor is ScrollViewer;
             if (!scrolls)
+            {
                 Assert.True(area.Bottom <= ancestor.Bounds.Height + Tolerance,
                     $"{control.GetType().Name} at {area} sticks out below the {name}.");
+            }
         }
     }
 }

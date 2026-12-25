@@ -88,13 +88,21 @@ public static partial class StorageErrorDescriber
     public static StorageErrorKind Classify(Exception exception)
     {
         if (exception is JsonException)
+        {
             return StorageErrorKind.InvalidJson;
+        }
+
         if (exception is UnauthorizedAccessException)
+        {
             return StorageErrorKind.PermissionDenied;
+        }
 
         var fromCode = exception is IOException ? ClassifyHResult(exception.HResult) : null;
         if (fromCode is { } known)
+        {
             return known;
+        }
+
         return exception is FileNotFoundException or DirectoryNotFoundException or DriveNotFoundException
             ? StorageErrorKind.PathNotFound
             : StorageErrorKind.Other;
@@ -115,12 +123,17 @@ public static partial class StorageErrorDescriber
             };
         }
         if (OperatingSystem.IsWindows())
+        {
             return null;
+        }
 
         var quota = OperatingSystem.IsMacOS() ? 69 : 122; // EDQUOT
         var wouldBlock = OperatingSystem.IsMacOS() ? 35 : 11; // EWOULDBLOCK
         if (hResult == quota)
+        {
             return StorageErrorKind.DiskFull;
+        }
+
         return hResult switch
         {
             1 or 13 or 30 => StorageErrorKind.PermissionDenied, // EPERM, EACCES, EROFS
@@ -201,7 +214,10 @@ public static partial class StorageErrorDescriber
         var folder = summaryNamesPath ? "that folder" : $"the folder \"{path}\"";
         var file = summaryNamesPath ? "that file" : $"the file \"{path}\"";
         if (target == StorageTarget.Folder)
+        {
             return $"Check the permissions of {folder} and of the folders above it, then try again.";
+        }
+
         return operation == StorageOperation.Read
             ? $"Check the permissions of {file}, then try again."
             : $"Check the permissions of the folder it is in and, if it exists, of {file}, then try again.";
@@ -214,12 +230,21 @@ public static partial class StorageErrorDescriber
     {
         var lines = new List<string>();
         if (!summary.Contains(path, StringComparison.Ordinal))
+        {
             lines.Add($"Location: {path}");
+        }
+
         if (extra is not null)
+        {
             lines.Add(extra);
+        }
+
         lines.Add($"Error: {exception.GetType().FullName}: {MessageOf(exception)}");
         if (exception.HResult != 0 && exception is not JsonException)
+        {
             lines.Add($"HResult: 0x{exception.HResult:X8}");
+        }
+
         return string.Join('\n', lines);
     }
 

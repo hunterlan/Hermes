@@ -24,7 +24,9 @@ public sealed class KeychainSecretStore : SecretStore
     public static SecretStore Create(string dataDirectory)
     {
         if (Environment.GetEnvironmentVariable("HERMES_SECRET_STORE") == "memory")
+        {
             return new InMemorySecretStore();
+        }
 
         return Create(dataDirectory, key => new MsalKeychainStorage(OpenMsal(key)));
     }
@@ -54,7 +56,9 @@ public sealed class KeychainSecretStore : SecretStore
                 : null;
             var data = source?.ReadData() ?? [];
             if (data.Length > 0)
+            {
                 storage.WriteData(data);
+            }
             // The id is recorded only once the secrets are under it (a failure is retried next start), and the
             // path-keyed entry is cleared only after that. The original of a copy keeps its own entry.
             if (identity.NeedsWrite)
@@ -69,7 +73,10 @@ public sealed class KeychainSecretStore : SecretStore
                 }
             }
             if (identity.IsNew && data.Length > 0)
+            {
                 source!.Clear();
+            }
+
             return new KeychainSecretStore(storage);
         }
         catch (Exception ex)

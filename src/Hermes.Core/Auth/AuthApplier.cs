@@ -28,17 +28,28 @@ public static class AuthApplier
             case AuthType.ApiKey:
                 var key = R(auth.ApiKey.Key);
                 if (key.Length == 0)
+                {
                     break;
+                }
+
                 if (auth.ApiKey.AddTo == ApiKeyLocation.Header)
+                {
                     AddHeader(request, key, R(auth.ApiKey.Value));
+                }
                 else
+                {
                     request.Url = UrlUtilities.AppendQueryParam(request.Url, key, R(auth.ApiKey.Value));
+                }
+
                 break;
 
             case AuthType.OAuth2:
                 var token = R(auth.OAuth2.AccessToken).Trim();
                 if (token.Length == 0)
+                {
                     break;
+                }
+
                 var prefix = R(auth.OAuth2.HeaderPrefix).Trim();
                 AddHeader(request, "Authorization", prefix.Length == 0 ? token : $"{prefix} {token}");
                 break;
@@ -65,7 +76,10 @@ public static class AuthApplier
     private static void AddHeader(PreparedRequest request, string name, string value)
     {
         if (request.Headers.Any(h => string.Equals(h.Key, name, StringComparison.OrdinalIgnoreCase)))
+        {
             return;
+        }
+
         request.Headers.Add(new KeyValueItem(name, value));
     }
 }

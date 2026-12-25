@@ -46,7 +46,9 @@ public class RequestChangeTrackerTests
         Assert.False(tracker.IsLoading);
 
         using (tracker.Loading())
+        {
             Assert.True(tracker.IsLoading);
+        }
 
         Assert.False(tracker.IsLoading);
     }
@@ -59,7 +61,10 @@ public class RequestChangeTrackerTests
         using (tracker.Loading())
         {
             using (tracker.Loading())
+            {
                 Assert.True(tracker.IsLoading);
+            }
+
             Assert.True(tracker.IsLoading);
         }
 
@@ -87,7 +92,9 @@ public class RequestChangeTrackerTests
         void LoadThatFails()
         {
             using (tracker.Loading())
+            {
                 throw new InvalidOperationException("The request couldn't be loaded.");
+            }
         }
 
         Assert.Throws<InvalidOperationException>(LoadThatFails);

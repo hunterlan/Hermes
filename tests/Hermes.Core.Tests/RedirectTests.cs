@@ -197,8 +197,13 @@ public sealed partial class RedirectTests : IDisposable
     {
         var data = new TheoryData<int, string>();
         foreach (var status in new[] { 300, 301, 302, 303, 304, 305, 307, 308 })
+        {
             foreach (var method in new[] { "GET", "HEAD", "POST", "PUT", "DELETE", "PURGE" })
+            {
                 data.Add(status, method);
+            }
+        }
+
         return data;
     }
 
@@ -240,7 +245,9 @@ public sealed partial class RedirectTests : IDisposable
     public async Task The_limit_is_the_handlers(int redirects)
     {
         for (var number = 0; number < redirects; number++)
+        {
             _server.Answer($"/{number}", 302, $"Location: /{number + 1}");
+        }
 
         var observation = await SendBothWays(Request("/0"));
 

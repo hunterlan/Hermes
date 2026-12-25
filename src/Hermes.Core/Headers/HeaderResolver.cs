@@ -26,9 +26,14 @@ public static class HeaderResolver
         // Inherited levels, outermost first.
         var levels = new List<InheritedLevel>();
         if (collection is not null)
+        {
             levels.Add(new InheritedLevel(new HeaderSource(HeaderSourceKind.Collection, collection.Id, collection.Name), Ticked(collection.Headers)));
+        }
+
         foreach (var folder in folders)
+        {
             levels.Add(new InheritedLevel(new HeaderSource(HeaderSourceKind.Folder, folder.Id, folder.Name), Ticked(folder.Headers)));
+        }
 
         // namesOutside[i]: the names set by the levels outside level i.
         var namesOutside = new List<HashSet<string>>();
@@ -50,7 +55,10 @@ public static class HeaderResolver
         // Walk innermost first; a name is claimed by the nearest level that sets it, and hidden further out.
         var claimedBy = new Dictionary<string, HeaderSource>(NameComparer);
         foreach (var row in own)
+        {
             claimedBy.TryAdd(row.Key, requestSource);
+        }
+
         var skipped = request.SkippedInheritedHeaders.Select(name => name.Trim()).ToHashSet(NameComparer);
 
         var inheritedByLevel = new List<ResolvedHeader>[levels.Count];
@@ -70,7 +78,9 @@ public static class HeaderResolver
             }).ToList();
             // Claimed after the whole level, so repeated rows within one level are all sent, as on a request.
             foreach (var row in rows)
+            {
                 claimedBy.TryAdd(NameOf(row), source);
+            }
         }
 
         return new EffectiveHeaders(own, inheritedByLevel.SelectMany(level => level).ToList());

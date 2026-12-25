@@ -17,7 +17,9 @@ public class KeychainSecretStoreTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, recursive: true);
+        }
     }
 
     private static MsalCachePersistenceException Failure() => new(RawMessage);

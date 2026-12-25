@@ -24,7 +24,9 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
     public List<HistoryEntry> Load(ICollection<StorageError> errors)
     {
         if (!Directory.Exists(directory))
+        {
             return [];
+        }
 
         var result = new List<HistoryEntry>();
         lock (_lock)
@@ -47,14 +49,22 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
                     var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, lineErrors,
                         SubjectFor(file));
                     foreach (var error in lineErrors)
+                    {
                         errors.Add(error);
+                    }
                     // Appends don't trim, so a busy day is cut back to its newest entries here. Lines that couldn't
                     // be read (cut short by a crash) are dropped at the same time, so they're reported only once.
                     var trimmed = entries.Count > MaxEntriesPerDay;
                     if (trimmed)
+                    {
                         entries.RemoveRange(0, entries.Count - MaxEntriesPerDay);
+                    }
+
                     if (trimmed || lineErrors.Count > 0)
+                    {
                         JsonFileStore.WriteLines(file, entries, HermesJsonContext.Default.HistoryEntry);
+                    }
+
                     result.AddRange(entries);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -74,20 +84,28 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
     {
         var today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
         if (HistoryRetention.OldestKeptDay(retentionDays, today) is not { } oldestKeptDay || !Directory.Exists(directory))
+        {
             return;
+        }
 
         lock (_lock)
         {
             foreach (var file in DayFiles())
+            {
                 if (TryParseDay(file, out var day) && day < oldestKeptDay)
+                {
                     File.Delete(file);
+                }
+            }
         }
     }
 
     public void Append(HistoryEntry entry)
     {
         lock (_lock)
+        {
             JsonFileStore.AppendLine(FileFor(entry.Timestamp), entry, HermesJsonContext.Default.HistoryEntry);
+        }
     }
 
     public void Delete(HistoryEntry entry)
@@ -96,7 +114,9 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         {
             var file = FileFor(entry.Timestamp);
             if (!File.Exists(file))
+            {
                 return;
+            }
             // Lines that can't be read are dropped by the rewrite; they were already reported when history loaded.
             var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, [], SubjectFor(file));
             entries.RemoveAll(e => e.Id == entry.Id);
@@ -113,10 +133,16 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         lock (_lock)
         {
             if (!Directory.Exists(directory))
+            {
                 return;
+            }
+
             var ownFiles = DayFiles().Concat(Directory.EnumerateFiles(directory).Where(IsTempOfDayFile)).ToList();
             foreach (var file in ownFiles)
+            {
                 File.Delete(file);
+            }
+
             StorageFolders.DeleteIfEmpty(directory);
         }
     }

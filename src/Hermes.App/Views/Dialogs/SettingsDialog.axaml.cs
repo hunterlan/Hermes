@@ -11,6 +11,8 @@ public partial class SettingsDialog : Window
     {
         base.OnDataContextChanged(e);
         if (DataContext is SettingsDialogViewModel vm)
+        {
             vm.CloseRequested += saved => Close(saved);
+        }
     }
 }

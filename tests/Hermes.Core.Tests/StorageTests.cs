@@ -46,7 +46,10 @@ public class StorageTests : IDisposable
         var repo = new WorkspaceRepository(_dir);
         var id = Guid.NewGuid();
         for (var i = 0; i < WorkspaceRepository.MaxSavedResponses + 2; i++)
+        {
             repo.SaveResponse(id, new SavedResponse { Response = new ResponseModel { StatusCode = 200 + i, Body = [1, 2, 3] }, SentRequest = $"GET /{i}" });
+        }
+
         repo.SaveResponse(id, new SavedResponse { Response = new ResponseModel { StatusCode = 500, Body = new byte[WorkspaceRepository.MaxSavedBodyBytes + 1] } });
 
         var loaded = new WorkspaceRepository(_dir).LoadResponses(id).Items;
@@ -420,6 +423,8 @@ public class StorageTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, true);
+        }
     }
 }

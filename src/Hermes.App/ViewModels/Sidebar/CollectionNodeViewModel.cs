@@ -9,7 +9,9 @@ public sealed class CollectionNodeViewModel : TreeNodeViewModel
         Model = model;
         Name = model.Name;
         foreach (var item in model.Items)
+        {
             Children.Add(Create(item, this));
+        }
     }
 
     public CollectionModel Model { get; }

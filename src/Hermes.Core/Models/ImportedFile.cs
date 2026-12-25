@@ -30,7 +30,9 @@ public sealed record ImportedFile(string? ConfirmedPath = null)
     public string? UnconfirmedPathOf(string writtenPath)
     {
         if (writtenPath.Length == 0)
+        {
             return null;
+        }
 
         var hasVariables = VariableResolver.FindVariables(writtenPath).Any();
         var shown = hasVariables ? writtenPath : FullPathOf(writtenPath);

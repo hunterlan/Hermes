@@ -168,8 +168,13 @@ public class InheritedVariablesTests
     {
         Workspace.ActiveEnvironment = null;
         foreach (var environment in environments)
+        {
             await Workspace.DeleteEnvironmentAsync(environment);
+        }
+
         if (collection is not null)
+        {
             await Workspace.DeleteCollectionAsync(collection);
+        }
     }
 }

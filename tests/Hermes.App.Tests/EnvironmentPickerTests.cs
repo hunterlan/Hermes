@@ -68,7 +68,10 @@ public class EnvironmentPickerTests
             EnvironmentButton.Flyout!.Hide();
             Workspace.ActiveEnvironment = null;
             foreach (var env in _environments)
+            {
                 await Workspace.DeleteEnvironmentAsync(env);
+            }
+
             if (_globals.Count > 0)
             {
                 Workspace.Globals.Variables.RemoveAll(_globals.Contains);
@@ -195,7 +198,10 @@ public class EnvironmentPickerTests
 
         var target = vm.EnvironmentOptions.IndexOf(vm.EnvironmentOptions.Single(o => o.Model == env));
         for (var i = 0; i < target; i++)
+        {
             window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        }
+
         UiTestHelpers.Pump();
         Assert.Same(env, ((EnvironmentOption)list.SelectedItem!).Model);
         Assert.Null(Workspace.ActiveEnvironment);

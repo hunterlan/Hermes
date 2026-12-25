@@ -19,7 +19,10 @@ public class UnexpectedErrorHandlerTests
     {
         var window = new Window { Width = 800, Height = 600 };
         if (withWindow)
+        {
             window.Show();
+        }
+
         var quits = 0;
         var handler = new UnexpectedErrorHandler(withWindow ? new DialogService { Owner = window } : new DialogService(), () => quits++);
         return new CreatedHandler(window, handler, () => quits);

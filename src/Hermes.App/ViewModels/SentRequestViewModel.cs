@@ -43,7 +43,10 @@ public sealed partial class SentRequestViewModel : ObservableObject
         var rows = new List<HeaderRowViewModel>();
         // Host is added when the request has none of its own, as the formatter does.
         if (request.GetHeader("Host") is null && parsed.Headers.FirstOrDefault(header => header.Name == "Host") is { } host)
+        {
             rows.Add(CreateSentRow(host.Name, host.Value, isAuthHeader: false));
+        }
+
         rows.AddRange(request.Headers.Select(header =>
             CreateSentRow(header.Key, header.Value, request.OriginOf(header) == PreparedHeaderOrigin.Auth)));
         ShowSentRequest(parsed.RequestLine, rows, parsed.Body);
@@ -71,7 +74,9 @@ public sealed partial class SentRequestViewModel : ObservableObject
     {
         _revealState.Clear();
         foreach (var row in HeaderRows)
+        {
             row.Sensitive.Hide();
+        }
     }
 
     private HeaderRowViewModel CreateSentRow(string name, string value, bool isAuthHeader) => new(name, value, "")

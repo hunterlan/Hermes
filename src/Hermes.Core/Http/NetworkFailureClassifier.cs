@@ -26,9 +26,15 @@ public static class NetworkFailureClassifier
         {
             var found = ClassifySingle(current);
             if (found == NetworkFailureCause.Unknown)
+            {
                 continue;
+            }
+
             if (found != NetworkFailureCause.ConnectionFailed)
+            {
                 return found;
+            }
+
             cause = found;
         }
         return cause;

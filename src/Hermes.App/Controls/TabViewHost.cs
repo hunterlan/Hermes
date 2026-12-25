@@ -56,11 +56,17 @@ public sealed class TabViewHost : Panel
     {
         base.OnPropertyChanged(change);
         if (change.Property == ActiveTabProperty)
+        {
             ShowActiveTab();
+        }
         else if (change.Property == TabsProperty)
+        {
             ObserveTabs(VisualRoot is null ? null : change.GetNewValue<IEnumerable?>());
+        }
         else if (change.Property == MaxLiveViewsProperty)
+        {
             TrimToLimit();
+        }
     }
 
     // The tabs collection outlives this host, so it is only observed while the host is in a window.
@@ -82,7 +88,10 @@ public sealed class TabViewHost : Panel
         if (activeTab is null)
         {
             foreach (var (_, host) in _liveViews)
+            {
                 host.IsVisible = false;
+            }
+
             return;
         }
 
@@ -111,14 +120,19 @@ public sealed class TabViewHost : Panel
         // Show the new view before hiding the old one, so focus has somewhere to go.
         activeHost.IsVisible = true;
         foreach (var (_, host) in _liveViews.Skip(1))
+        {
             host.IsVisible = false;
+        }
+
         TrimToLimit();
     }
 
     private void TrimToLimit()
     {
         while (_liveViews.Count > MaxLiveViews)
+        {
             RemoveView(_liveViews.Count - 1);
+        }
     }
 
     private void RemoveView(int index)
@@ -132,10 +146,16 @@ public sealed class TabViewHost : Panel
     private void ObserveTabs(IEnumerable? tabs)
     {
         if (_observedTabs is not null)
+        {
             _observedTabs.CollectionChanged -= OnTabsChanged;
+        }
+
         _observedTabs = tabs as INotifyCollectionChanged;
         if (_observedTabs is null)
+        {
             return;
+        }
+
         _observedTabs.CollectionChanged += OnTabsChanged;
         DropClosedTabs();
     }
@@ -148,7 +168,9 @@ public sealed class TabViewHost : Panel
         for (var index = _liveViews.Count - 1; index >= 0; index--)
         {
             if (!openTabs.Contains(_liveViews[index].Tab))
+            {
                 RemoveView(index);
+            }
         }
     }
 }

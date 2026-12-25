@@ -268,7 +268,9 @@ public class SecretTests : IDisposable
                 .Select(field => (Owner: authProperty.GetValue(request.Auth)!, Field: field)))
             .ToList();
         foreach (var (owner, field) in fields)
+        {
             field.SetValue(owner, $"literal-{owner.GetType().Name}.{field.Name}");
+        }
 
         SecretFields.Strip(request);
 
@@ -321,7 +323,9 @@ public class SecretTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, recursive: true);
+        }
     }
 
     private sealed class UnreadableStore : SecretStore

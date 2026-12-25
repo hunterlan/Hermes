@@ -34,7 +34,10 @@ public sealed partial class CommandPaletteViewModel(Func<IEnumerable<PaletteItem
         var terms = Query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Results.Clear();
         foreach (var item in _all.Where(i => terms.All(t => Matches(i, t))).Take(MaxResults))
+        {
             Results.Add(item);
+        }
+
         Selected = Results.FirstOrDefault();
 
         static bool Matches(PaletteItem item, string term) =>
@@ -46,7 +49,10 @@ public sealed partial class CommandPaletteViewModel(Func<IEnumerable<PaletteItem
     public void Move(int delta)
     {
         if (Results.Count == 0)
+        {
             return;
+        }
+
         var index = Selected is null ? -1 : Results.IndexOf(Selected);
         Selected = Results[Math.Clamp(index + delta, 0, Results.Count - 1)];
     }
@@ -55,7 +61,10 @@ public sealed partial class CommandPaletteViewModel(Func<IEnumerable<PaletteItem
     {
         item ??= Selected;
         if (item is null)
+        {
             return;
+        }
+
         Close();
         item.Run();
     }
@@ -64,18 +73,28 @@ public sealed partial class CommandPaletteViewModel(Func<IEnumerable<PaletteItem
     public static IEnumerable<PaletteRequest> Requests(IEnumerable<CollectionModel> collections)
     {
         foreach (var collection in collections)
+        {
             foreach (var item in Walk(collection.Items, collection.Name))
+            {
                 yield return item;
+            }
+        }
 
         static IEnumerable<PaletteRequest> Walk(IEnumerable<CollectionNode> nodes, string path)
         {
             foreach (var node in nodes)
             {
                 if (node is HttpRequestModel request)
+                {
                     yield return new PaletteRequest(request, path);
+                }
                 else if (node is FolderModel folder)
+                {
                     foreach (var inner in Walk(folder.Items, $"{path} / {folder.Name}"))
+                    {
                         yield return inner;
+                    }
+                }
             }
         }
     }

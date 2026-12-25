@@ -17,10 +17,15 @@ public partial class AuthEditorView : UserControl
     private void ListenToEditor()
     {
         if (_editor is not null)
+        {
             _editor.FocusRequested -= FocusField;
+        }
+
         _editor = DataContext as AuthEditorViewModel;
         if (_editor is not null)
+        {
             _editor.FocusRequested += FocusField;
+        }
     }
 
     /// <summary>Waits for the form to be laid out (the field may have just become visible), then puts the cursor in the field.</summary>

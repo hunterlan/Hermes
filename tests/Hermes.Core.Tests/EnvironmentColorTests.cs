@@ -85,7 +85,9 @@ public class EnvironmentColorTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, true);
+        }
     }
 
     private static EnvironmentModel Deserialize(string json) =>

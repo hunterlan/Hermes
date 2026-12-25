@@ -179,7 +179,9 @@ public class VariableResolverTests
         const int Length = 50_000;
         var builder = new VariableScopeBuilder();
         for (var i = 0; i < Length; i++)
+        {
             builder.Set($"v{i}", $"{{{{v{(i + 1) % Length}}}}}");
+        }
 
         Assert.Equal("{{v0}}", VariableResolver.Resolve("{{v0}}", builder.Build()));
     }
@@ -193,7 +195,10 @@ public class VariableResolverTests
         const int Levels = 8;
         var builder = new VariableScopeBuilder().Set($"v{Levels}", leaf);
         for (var level = 0; level < Levels; level++)
+        {
             builder.Set($"v{level}", string.Concat(Enumerable.Repeat($"{{{{v{level + 1}}}}}", References)));
+        }
+
         var scope = builder.Build();
         const string Text = "{{v0}}";
 

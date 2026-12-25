@@ -39,7 +39,10 @@ public sealed class ResponseSizeLimitTests : IDisposable
             case "/gzip":
                 var compressed = new MemoryStream();
                 await using (var gzip = new GZipStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+                {
                     await gzip.WriteAsync(Fill(ExpandedBytes), stop);
+                }
+
                 ctx.Response.AppendHeader("Content-Encoding", "gzip");
                 ctx.Response.ContentLength64 = compressed.Length;
                 await output.WriteAsync(compressed.ToArray(), stop);
@@ -57,7 +60,9 @@ public sealed class ResponseSizeLimitTests : IDisposable
     {
         var chunk = Fill(64 * 1024);
         while (true)
+        {
             await output.WriteAsync(chunk, stop);
+        }
     }
 
     private static byte[] Fill(int size)

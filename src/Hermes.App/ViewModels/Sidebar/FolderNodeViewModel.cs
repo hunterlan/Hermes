@@ -9,7 +9,9 @@ public sealed class FolderNodeViewModel : TreeNodeViewModel
         Model = model;
         Name = model.Name;
         foreach (var item in model.Items)
+        {
             Children.Add(CollectionNodeViewModel.Create(item, this));
+        }
     }
 
     public FolderModel Model { get; }

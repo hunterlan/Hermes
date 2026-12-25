@@ -42,7 +42,10 @@ public sealed partial class VariableListViewModel : ObservableObject
     internal void OnRowChanged(VariableRowViewModel row)
     {
         if (_loading)
+        {
             return;
+        }
+
         if (row.IsPlaceholder && (row.Key.Length > 0 || row.InitialValue.Length > 0 || row.CurrentValue.Length > 0))
         {
             row.IsPlaceholder = false;
@@ -54,7 +57,10 @@ public sealed partial class VariableListViewModel : ObservableObject
     internal void Remove(VariableRowViewModel row)
     {
         if (row.IsPlaceholder)
+        {
             return;
+        }
+
         Rows.Remove(row);
         Changed?.Invoke();
     }
@@ -72,6 +78,8 @@ public sealed partial class VariableListViewModel : ObservableObject
     private void ResetCurrentValues()
     {
         foreach (var row in Rows.Where(r => !r.IsPlaceholder))
+        {
             row.CurrentValue = row.InitialValue;
+        }
     }
 }

@@ -97,7 +97,9 @@ public sealed partial class FolderTabViewModel : TabViewModelBase, IAuthEditorCo
     private void UpdateDirty()
     {
         if (!_loading)
+        {
             IsDirty = Snapshot() != _snapshot;
+        }
     }
 
     partial void OnNameChanged(string value)
@@ -111,7 +113,10 @@ public sealed partial class FolderTabViewModel : TabViewModelBase, IAuthEditorCo
     protected override void OnActiveChanged(bool isActive)
     {
         if (isActive)
+        {
             return;
+        }
+
         HeadersEditor.HideRevealedValues();
         Auth.HideRevealedValues();
     }
@@ -119,7 +124,10 @@ public sealed partial class FolderTabViewModel : TabViewModelBase, IAuthEditorCo
     public override async Task<bool> SaveAsync()
     {
         if (Services.Workspace.Find(_folder.Id) is not { } location)
+        {
             return true;
+        }
+
         var previous = (_folder.Name, _folder.Description, _folder.Auth, _folder.Headers);
         _folder.Name = string.IsNullOrWhiteSpace(Name) ? "New Folder" : Name.Trim();
         _folder.Description = string.IsNullOrWhiteSpace(Description) ? null : Description;

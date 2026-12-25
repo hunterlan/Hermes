@@ -16,43 +16,59 @@ public partial class TabHeader : UserControl
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Tab is not { } tab || Main is not { } main)
+        {
             return;
+        }
+
         main.SelectTabCommand.Execute(tab);
         // Double-clicking a preview tab keeps it.
         if (e.ClickCount >= 2)
+        {
             main.KeepTabCommand.Execute(tab);
+        }
     }
 
     private void OnKeep(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab)
+        {
             Main?.KeepTabCommand.Execute(tab);
+        }
     }
 
     private void OnTogglePin(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab)
+        {
             Main?.TogglePinCommand.Execute(tab);
+        }
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         // Middle click closes, like browsers and Postman.
         if (e.InitialPressMouseButton == MouseButton.Middle && Tab is { } tab && Main is { } main)
+        {
             _ = main.CloseTabCommand.ExecuteAsync(tab);
+        }
     }
 
     private void OnClose(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab && Main is { } main)
+        {
             _ = main.CloseTabCommand.ExecuteAsync(tab);
+        }
+
         e.Handled = true;
     }
 
     private void OnCloseOthers(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab && Main is { } main)
+        {
             _ = main.CloseOtherTabsCommand.ExecuteAsync(tab);
+        }
     }
 
     private void OnCloseAll(object? sender, RoutedEventArgs e) => _ = Main?.CloseAllTabsCommand.ExecuteAsync(null);
@@ -60,6 +76,8 @@ public partial class TabHeader : UserControl
     private void OnDuplicate(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab)
+        {
             Main?.DuplicateTabCommand.Execute(tab);
+        }
     }
 }

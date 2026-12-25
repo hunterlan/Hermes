@@ -34,12 +34,16 @@ public sealed record CertificateFacts
     public static CertificateFacts? Capture(string host, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors policyErrors)
     {
         if (certificate is null)
+        {
             return null;
+        }
 
         using var certificate2 = new X509Certificate2(certificate);
         var chainStatus = X509ChainStatusFlags.NoError;
         foreach (var status in chain?.ChainStatus ?? [])
+        {
             chainStatus |= status.Status;
+        }
 
         return new CertificateFacts
         {

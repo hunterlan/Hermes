@@ -34,7 +34,9 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
     public void SendOrCancel()
     {
         if (SendButtonCommand.CanExecute(null))
+        {
             SendButtonCommand.Execute(null);
+        }
     }
 
     [RelayCommand]
@@ -56,14 +58,19 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
         var pair = RequestPreparer.PrepareWithMasked(model, context);
         var prepared = pair.Request;
         if (!await ConfirmSendAsync(model, context, prepared) || _isClosed)
+        {
             return;
+        }
+
         if (prepared.UnconfirmedUploads is { Count: > 0 } uploads)
         {
             // In the model too, so the history entry remembers the yes.
             model.Body.ConfirmUploads(uploads);
             await request.ConfirmUploadsAsync(uploads);
             if (_isClosed)
+            {
                 return;
+            }
         }
 
         IsSending = true;
@@ -75,7 +82,10 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
             var outcome = await services.Sender.SendAsync(prepared, _sendCts.Token);
             // A tab closed during the send updates and records nothing; closing cancels the send.
             if (_isClosed)
+            {
                 return;
+            }
+
             if (outcome.Cancelled)
             {
                 response.SetCancelled();
@@ -86,9 +96,13 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
             var result = outcome.Result;
             var shown = Task.CompletedTask;
             if (result.Response is { } received)
+            {
                 shown = response.SetResponseAsync(received, sentWith: context.Environment);
+            }
             else
+            {
                 response.SetFailure(result.Failure ?? RequestFailure.FromMessage("Unknown error"));
+            }
 
             try
             {
@@ -103,7 +117,9 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
                 }, _sendCts.Token);
                 // The response is on disk either way; a tab closed while it was written has no list to add it to.
                 if (saved is not null && !_isClosed)
+                {
                     response.Saved.AddSaved(saved);
+                }
             }
             finally
             {
@@ -141,10 +157,15 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
             if (!await services.Dialogs.ConfirmAsync("Unresolved variables",
                     $"{names} {(unresolved.Count == 1 ? "has" : "have")} no value {where}, so the literal text would be sent.",
                     "Send anyway", destructive: false))
+            {
                 return false;
+            }
         }
         if (prepared.UnconfirmedUploads.Count > 0 && !await ConfirmUploadsWithUserAsync(prepared))
+        {
             return false;
+        }
+
         if (environment is { ConfirmBeforeSend: true })
         {
             return await services.Dialogs.ConfirmAsync($"Send to {environment.Name}?", $"{prepared.Method} {prepared.Url}",
@@ -168,7 +189,9 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
     private static string HostOf(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host.Length == 0)
+        {
             return Printable(url);
+        }
 
         var host = uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost;
         return uri.IsDefaultPort ? host : $"{host}:{uri.Port}";

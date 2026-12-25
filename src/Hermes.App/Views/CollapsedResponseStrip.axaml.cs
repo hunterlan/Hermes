@@ -24,7 +24,10 @@ public partial class CollapsedResponseStrip : UserControl
         var releasedOnStrip = new Rect(Strip.Bounds.Size).Contains(e.GetPosition(Strip));
         if (!wasPressedOnStrip || !releasedOnStrip || e.InitialPressMouseButton != MouseButton.Left
             || DataContext is not ResponseViewModel { Pane.ToggleCollapsedCommand: var toggle } || !toggle.CanExecute(null))
+        {
             return;
+        }
+
         toggle.Execute(null);
         e.Handled = true;
     }

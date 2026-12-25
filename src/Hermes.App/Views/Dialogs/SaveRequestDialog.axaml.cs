@@ -20,12 +20,16 @@ public partial class SaveRequestDialog : Window
     {
         base.OnDataContextChanged(e);
         if (DataContext is SaveRequestDialogViewModel vm)
+        {
             vm.CloseRequested += result => Close(result);
+        }
     }
 
     private void CancelNewCollection(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SaveRequestDialogViewModel vm)
+        {
             vm.IsCreatingCollection = false;
+        }
     }
 }

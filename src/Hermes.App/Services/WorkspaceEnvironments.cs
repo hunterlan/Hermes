@@ -32,7 +32,10 @@ internal sealed class WorkspaceEnvironments
         set
         {
             if (_active == value)
+            {
                 return;
+            }
+
             _active = value;
             VariablesChanged?.Invoke();
         }
@@ -60,7 +63,10 @@ internal sealed class WorkspaceEnvironments
     public async Task<StorageError?> TryAddAsync(EnvironmentModel environment)
     {
         if (await TrySaveFileAsync(environment) is { } error)
+        {
             return error;
+        }
+
         Items.Add(environment);
         Items.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
         EnvironmentsChanged?.Invoke();
@@ -75,7 +81,10 @@ internal sealed class WorkspaceEnvironments
     {
         var error = environment == Globals ? await TrySaveGlobalsAsync() : await TrySaveFileAsync(environment);
         if (error is not null)
+        {
             return error;
+        }
+
         EnvironmentsChanged?.Invoke();
         VariablesChanged?.Invoke();
         return null;
@@ -88,10 +97,16 @@ internal sealed class WorkspaceEnvironments
         var error = await _storage.AttemptAsync(() => _repository.DeleteEnvironment(id),
             _repository.EnvironmentFile(id), StorageSubjects.Environment(environment), StorageOperation.Delete);
         if (_storage.Report(error))
+        {
             return false;
+        }
+
         Items.Remove(environment);
         if (Active == environment)
+        {
             Active = null;
+        }
+
         EnvironmentsChanged?.Invoke();
         return true;
     }

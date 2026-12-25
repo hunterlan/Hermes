@@ -99,7 +99,9 @@ public class HistoryRetentionSettingsTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_originalSettings is not null)
+        {
             await _settings.UpdateAsync(_originalSettings);
+        }
     }
 
     private SettingsDialogViewModel CreateDialog()

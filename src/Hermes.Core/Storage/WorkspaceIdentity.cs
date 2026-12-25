@@ -16,9 +16,14 @@ public static class WorkspaceIdentity
     {
         var current = System.IO.Path.GetFullPath(dataDirectory);
         if (Read(dataDirectory) is not { } info)
+        {
             return new WorkspaceIdentityState(Guid.NewGuid(), IsNew: true, CopiedFrom: null, NeedsWrite: true);
+        }
+
         if (info.Path is null || SamePath(info.Path, current))
+        {
             return new WorkspaceIdentityState(info.Id, IsNew: false, CopiedFrom: null, NeedsWrite: info.Path is null);
+        }
 
         // The folder was elsewhere last time. If that folder is still there with the same id, this is a copy.
         var original = TryRead(info.Path);

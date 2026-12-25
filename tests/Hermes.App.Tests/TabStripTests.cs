@@ -74,7 +74,10 @@ public class TabStripTests
 
             // Wheel down (negative Y) moves back, and the offset never goes past the end.
             for (var i = 0; i < 100; i++)
+            {
                 window.MouseWheel(wheelPoint, new Vector(0, -1));
+            }
+
             UiTestHelpers.Pump();
             Assert.Equal(scroller.Extent.Width - scroller.Viewport.Width, scroller.Offset.X, 3);
         }
@@ -116,7 +119,10 @@ public class TabStripTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         RemoveAllTabs(vm);
         for (var i = 0; i < tabCount; i++)
+        {
             vm.NewRequestCommand.Execute(null);
+        }
+
         UiTestHelpers.Pump();
         return new WindowWithTabs(window, vm);
     }
@@ -130,7 +136,9 @@ public class TabStripTests
     private static void RemoveAllTabs(MainWindowViewModel vm)
     {
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
     }
 
     private static Control TabContainer(Window window, int index) =>

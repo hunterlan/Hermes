@@ -35,7 +35,10 @@ public sealed class UnexpectedErrorHandler(DialogService dialogs, Action quit)
     public bool OnUiThreadException(Exception exception)
     {
         if (exception is OutOfMemoryException)
+        {
             return false;
+        }
+
         Fail(exception);
         return true;
     }
@@ -47,7 +50,10 @@ public sealed class UnexpectedErrorHandler(DialogService dialogs, Action quit)
     public void Fail(Exception exception)
     {
         if (IsQuitting)
+        {
             return;
+        }
+
         IsQuitting = true;
         Dispatcher.UIThread.Post(async () =>
         {

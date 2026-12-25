@@ -48,7 +48,9 @@ public sealed class PreparedRequest
     public void MarkHeadersFrom(int firstIndex, PreparedHeaderOrigin origin)
     {
         for (var i = firstIndex; i < Headers.Count; i++)
+        {
             _headerOrigins[Headers[i]] = origin;
+        }
     }
 
     public string? GetHeader(string name) =>

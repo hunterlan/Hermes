@@ -33,7 +33,9 @@ public static partial class KeychainFailureClassifier
     {
         var chain = ChainOf(exception).ToList();
         if (chain.Any(link => link is JsonException))
+        {
             return KeychainFailureKind.UnreadableData;
+        }
 
         switch (platform)
         {
@@ -53,7 +55,10 @@ public static partial class KeychainFailureClassifier
             case KeychainPlatform.Windows:
                 // The library keeps the encrypted secrets in a file in the config folder, so file errors are possible too.
                 if (chain.Any(link => link is CryptographicException))
+                {
                     return KeychainFailureKind.EncryptionUnavailable;
+                }
+
                 return chain.Any(link => link is IOException or UnauthorizedAccessException)
                     ? KeychainFailureKind.SecretsFileUnavailable
                     : KeychainFailureKind.Unrecognised;
@@ -68,23 +73,42 @@ public static partial class KeychainFailureClassifier
         {
             yield return link;
             if (link is AggregateException aggregate)
+            {
                 foreach (var inner in aggregate.InnerExceptions.SelectMany(ChainOf))
+                {
                     yield return inner;
+                }
+            }
         }
     }
 
     private static int? StatusOf(IReadOnlyList<Exception> chain)
     {
         foreach (var link in chain)
+        {
             if (ErrorCodeProperty(link) is { } code)
+            {
                 return code;
+            }
+        }
+
         foreach (var link in chain)
+        {
             if (ErrorCodeInMessage().Match(link.Message) is { Success: true } match
                 && int.TryParse(match.Groups[1].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var code))
+            {
                 return code;
+            }
+        }
+
         foreach (var link in chain)
+        {
             if (StatusFromText(link.Message) is { } code)
+            {
                 return code;
+            }
+        }
+
         return null;
     }
 

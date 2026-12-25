@@ -12,14 +12,25 @@ public static class VariableCompletion
         nameStart = 0;
         typed = "";
         if (string.IsNullOrEmpty(text) || caret < 2 || caret > text.Length)
+        {
             return false;
+        }
+
         var open = text.LastIndexOf("{{", caret - 1, StringComparison.Ordinal);
         if (open < 0)
+        {
             return false;
+        }
+
         var start = open + 2;
         for (var i = start; i < caret; i++)
+        {
             if (text[i] is '{' or '}' || char.IsWhiteSpace(text[i]))
+            {
                 return false;
+            }
+        }
+
         nameStart = start;
         typed = text[start..caret];
         return true;

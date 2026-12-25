@@ -85,13 +85,22 @@ internal static class PostmanFormat
     public static bool? Flag(JsonNode? node)
     {
         if (node is not JsonValue v)
+        {
             return null;
+        }
+
         if (v.TryGetValue<bool>(out var b))
+        {
             return b;
+        }
+
         if (v.TryGetValue<string>(out var s))
+        {
             return bool.TryParse(s.Trim(), out var parsed) ? parsed
                 : double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n != 0
                 : null;
+        }
+
         return v.TryGetValue<double>(out var number) ? number != 0 : null;
     }
 
@@ -107,11 +116,17 @@ internal static class PostmanFormat
     {
         var list = new List<Variable>();
         if (node is not JsonArray array)
+        {
             return list;
+        }
+
         foreach (var v in array)
         {
             if (v is not JsonObject)
+            {
                 continue;
+            }
+
             list.Add(new Variable
             {
                 Key = Str(v["key"]) ?? Str(v["id"]) ?? "",

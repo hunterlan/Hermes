@@ -28,7 +28,10 @@ public class TabTests
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         return new EmptyWindow(window, vm);
     }
 
@@ -114,7 +117,10 @@ public class TabTests
         Assert.Empty(window.OwnedWindows);
         Assert.Equal(2, vm.Tabs.Count);
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         window.Close();
     }
 
@@ -146,7 +152,10 @@ public class TabTests
         window.Close();
         var environments = new List<EnvironmentModel>();
         for (var i = 0; i < 3; i++)
+        {
             environments.Add(await Workspace.CreateEnvironmentAsync($"Restore {i} {Guid.NewGuid()}"));
+        }
+
         SessionTab EnvTab(EnvironmentModel env) => new() { Kind = SessionTabKind.Environment, EntityId = env.Id };
         await Workspace.SaveSessionAsync(new SessionState
         {
@@ -160,7 +169,9 @@ public class TabTests
 
         Assert.Equal(environments[1].Id, restored.ActiveTab?.EntityId);
         foreach (var env in environments)
+        {
             await Workspace.DeleteEnvironmentAsync(env);
+        }
     }
 
     [AvaloniaFact]
@@ -295,7 +306,10 @@ public class TabTests
         {
             // Leave no drafts in the shared session for other tests.
             foreach (var tab in vm.Tabs.ToList())
+            {
                 vm.RemoveTab(tab);
+            }
+
             await Settings.UpdateAsync(original);
             window.Close();
         }

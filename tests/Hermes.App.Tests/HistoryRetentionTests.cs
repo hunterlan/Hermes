@@ -105,7 +105,9 @@ public class HistoryRetentionTests : IAsyncDisposable
     {
         await _settings.UpdateAsync(_originalSettings);
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, true);
+        }
     }
 
     private string HistoryDirectory => Path.Combine(_dir, "history");
@@ -114,7 +116,10 @@ public class HistoryRetentionTests : IAsyncDisposable
     {
         var repository = new WorkspaceRepository(_dir, timeProvider: _clock);
         foreach (var days in daysOld)
+        {
             repository.AppendHistory(new HistoryEntry { Timestamp = TestClock.NoonLocal(Today.AddDays(-days)) });
+        }
+
         await SaveRetentionAsync(retentionDays);
         return new WorkspaceService(repository, _settings, _clock);
     }

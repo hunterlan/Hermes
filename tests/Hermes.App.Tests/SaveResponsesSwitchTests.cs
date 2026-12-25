@@ -48,6 +48,8 @@ public class SaveResponsesSwitchTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_settings is not null)
+        {
             await _settings.SaveChangedAsync(SettingsCopy.With(_settings.Current, s => s.SaveResponses = _originalSaveResponses));
+        }
     }
 }

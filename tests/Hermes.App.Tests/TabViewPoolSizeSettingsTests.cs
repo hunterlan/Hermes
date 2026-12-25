@@ -65,7 +65,10 @@ public class TabViewPoolSizeSettingsTests : IAsyncDisposable
         Assert.Equal(7, vm.TabViewPoolSize);
         Assert.Equal(7, host.MaxLiveViews);
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         window.Close();
     }
 
@@ -81,7 +84,10 @@ public class TabViewPoolSizeSettingsTests : IAsyncDisposable
         Assert.Equal(1, vm.TabViewPoolSize);
 
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         window.Close();
     }
 
@@ -89,7 +95,9 @@ public class TabViewPoolSizeSettingsTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_originalSettings is not null)
+        {
             await _settings.UpdateAsync(_originalSettings);
+        }
     }
 
     private SettingsDialogViewModel CreateDialog()

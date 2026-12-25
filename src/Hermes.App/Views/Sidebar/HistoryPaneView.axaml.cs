@@ -15,20 +15,28 @@ public partial class HistoryPaneView : UserControl
     private void OnItemTapped(object? sender, TappedEventArgs e)
     {
         if (sender is Control { DataContext: HistoryItemViewModel item })
+        {
             ViewModel?.OpenCommand.Execute(item);
+        }
     }
 
     private void OnDeleteClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: HistoryItemViewModel item })
+        {
             ViewModel?.DeleteCommand.Execute(item);
+        }
+
         e.Handled = true;
     }
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Control { DataContext: HistoryItemViewModel item } control || ViewModel is not { } vm)
+        {
             return;
+        }
+
         CreateMenu(vm, item).Open(control);
         e.Handled = true;
     }

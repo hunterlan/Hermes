@@ -37,7 +37,9 @@ public sealed class SavedResponseStore(string directory)
             try
             {
                 if (JsonFileStore.Read(file, HermesJsonContext.Default.SavedResponse) is { } saved)
+                {
                     items.Add(saved);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -81,10 +83,16 @@ public sealed class SavedResponseStore(string directory)
     {
         var dir = DirectoryFor(requestId);
         if (!Directory.Exists(dir))
+        {
             return;
+        }
+
         var ownFiles = FilesFor(requestId).Concat(Directory.EnumerateFiles(dir).Where(IsTempOfResponseFile)).ToList();
         foreach (var file in ownFiles)
+        {
             File.Delete(file);
+        }
+
         StorageFolders.DeleteIfEmpty(dir);
     }
 
@@ -97,7 +105,9 @@ public sealed class SavedResponseStore(string directory)
         try
         {
             foreach (var old in FilesFor(requestId).Skip(MaxResponsesPerRequest))
+            {
                 File.Delete(old);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -19,20 +19,33 @@ public static class FileRevealer
             return;
         }
         if (File.Exists(path) && TrySelectInFileManager(path))
+        {
             return;
+        }
+
         if (Path.GetDirectoryName(path) is { Length: > 0 } folder && Directory.Exists(folder))
+        {
             await owner.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
+        }
     }
 
     private static bool TrySelectInFileManager(string path)
     {
         ProcessStartInfo? start = null;
         if (OperatingSystem.IsMacOS())
+        {
             start = new ProcessStartInfo("open") { ArgumentList = { "-R", path } };
+        }
         else if (OperatingSystem.IsWindows())
+        {
             start = new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{path}\"" };
+        }
+
         if (start is null)
+        {
             return false;
+        }
+
         try
         {
             start.UseShellExecute = false;

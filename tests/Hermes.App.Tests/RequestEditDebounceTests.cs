@@ -19,7 +19,9 @@ public class RequestEditDebounceTests
         tab.Preview.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(RequestPreviewViewModel.ResolvedUrl))
+            {
                 resolvedUrls.Add(tab.Preview.ResolvedUrl);
+            }
         };
 
         tab.UrlEditor.Url = "https://example.com/ab";

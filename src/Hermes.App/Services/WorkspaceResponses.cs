@@ -12,7 +12,10 @@ internal sealed class WorkspaceResponses(WorkspaceRepository repository, Workspa
         SavedResponses? loaded = null;
         await storage.ReadAsync(() => loaded = repository.LoadResponses(requestId));
         foreach (var error in loaded!.Errors)
+        {
             storage.Report(error);
+        }
+
         return loaded.Items;
     }
 
@@ -45,10 +48,16 @@ internal sealed class WorkspaceResponses(WorkspaceRepository repository, Workspa
         foreach (var node in nodes)
         {
             if (node is HttpRequestModel request)
+            {
                 yield return request;
+            }
             else if (node is FolderModel folder)
+            {
                 foreach (var inner in RequestsIn(folder.Items))
+                {
                     yield return inner;
+                }
+            }
         }
     }
 }

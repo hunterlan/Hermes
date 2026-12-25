@@ -42,7 +42,9 @@ public sealed record ContainerHeaderUsage(int RequestCount, int SubfolderCount, 
                         .Where(h => h.Source.Id == containerId && h.State == HeaderState.Overridden)
                         .Select(h => h.Key).ToList();
                     if (overridden.Count > 0)
+                    {
                         overriding.Add(new HeaderOverride(request, overridden));
+                    }
                 }
             }
         }

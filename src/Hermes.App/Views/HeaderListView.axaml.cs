@@ -46,6 +46,8 @@ public partial class HeaderListView : UserControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == HeadingProperty)
+        {
             RaisePropertyChanged(HasHeadingProperty, !string.IsNullOrEmpty((string?)change.OldValue), HasHeading);
+        }
     }
 }

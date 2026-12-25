@@ -165,7 +165,10 @@ public class HistoryPaneTests
     {
         using var temp = new TempWorkspace();
         for (var index = 0; index < ManyEntries; index++)
+        {
             temp.Workspace.History.Add(EntryOn(0, $"https://example.com/{index}", hour: 0, minute: index % 60));
+        }
+
         var pane = CreatePane(temp);
         var window = new Window { Content = new HistoryPaneView { DataContext = pane }, Width = ListWidth, Height = WindowHeight };
         window.Show();

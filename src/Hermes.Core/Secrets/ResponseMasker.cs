@@ -55,13 +55,22 @@ public static class ResponseMasker
     {
         string value;
         if (string.Equals(header.Key, SetCookieHeader, StringComparison.OrdinalIgnoreCase))
+        {
             value = MaskSetCookie(header.Value);
+        }
         else if (SensitiveHeaders.IsSensitiveName(header.Key))
+        {
             value = ValueMask(header.Value);
+        }
         else if (received.Length != saved.Length && string.Equals(header.Key, ContentLengthHeader, StringComparison.OrdinalIgnoreCase))
+        {
             value = saved.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         else
+        {
             value = SecretMasker.ReplaceForms(header.Value, forms);
+        }
+
         return new KeyValueItem(header.Key, value);
     }
 
@@ -91,10 +100,15 @@ public static class ResponseMasker
     private static Uri? MaskUri(Uri? uri, IReadOnlyList<string> forms)
     {
         if (uri is null)
+        {
             return null;
+        }
+
         var masked = SecretMasker.ReplaceForms(uri.OriginalString, forms);
         if (masked == uri.OriginalString)
+        {
             return uri;
+        }
         // A secret in the host leaves no valid address; then none is saved.
         return Uri.TryCreate(masked, UriKind.RelativeOrAbsolute, out var result) ? result : null;
     }
@@ -115,7 +129,9 @@ public static class ResponseMasker
         var body = response.Body;
         // A larger body isn't saved at all.
         if (forms.Count == 0 || body.Length == 0 || body.Length > SavedResponseStore.MaxBodyBytes || !IsText(response))
+        {
             return body;
+        }
 
         var marked = MarkedEncoding(body);
         var named = marked ?? NamedEncoding(response.Charset);
@@ -142,7 +158,10 @@ public static class ResponseMasker
         {
             var skipped = body.AsSpan(position).IndexOfAny(starts);
             if (skipped < 0)
+            {
                 break;
+            }
+
             position += skipped;
             var length = position % unitSize == 0 ? MatchLength(body.AsSpan(position), needles) : 0;
             if (length == 0)
@@ -157,7 +176,10 @@ public static class ResponseMasker
             copied = position;
         }
         if (masked is null)
+        {
             return body;
+        }
+
         masked.Write(body, copied, body.Length - copied);
         return masked.ToArray();
     }
@@ -165,8 +187,13 @@ public static class ResponseMasker
     private static int MatchLength(ReadOnlySpan<byte> rest, IReadOnlyList<byte[]> needles)
     {
         foreach (var needle in needles)
+        {
             if (rest.StartsWith(needle))
+            {
                 return needle.Length;
+            }
+        }
+
         return 0;
     }
 
@@ -177,9 +204,15 @@ public static class ResponseMasker
         var subtype = type[(type.IndexOf('/') + 1)..];
         if (type.StartsWith("text/", StringComparison.Ordinal)
             || TextSubtypes.Any(text => subtype == text || subtype.EndsWith("+" + text, StringComparison.Ordinal)))
+        {
             return true;
+        }
+
         if (BinaryTypePrefixes.Any(prefix => type.StartsWith(prefix, StringComparison.Ordinal)))
+        {
             return false;
+        }
+
         return !string.IsNullOrEmpty(response.Charset) || MarkedEncoding(response.Body) is not null
             || (!response.Body.AsSpan().Contains((byte)0) && Utf8.IsValid(response.Body));
     }
@@ -190,7 +223,10 @@ public static class ResponseMasker
     private static Encoding? NamedEncoding(string? charset)
     {
         if (string.IsNullOrEmpty(charset))
+        {
             return null;
+        }
+
         try
         {
             return Encoding.GetEncoding(charset.Trim('"'));

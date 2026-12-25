@@ -30,7 +30,10 @@ public sealed class MessageDialog : Window
         {
             var button = new Button { Content = label };
             if (cls.Length > 0)
+            {
                 button.Classes.Add(cls);
+            }
+
             button.Click += (_, _) => Close(id);
             buttonPanel.Children.Add(button);
         }
@@ -57,7 +60,9 @@ public sealed class MessageDialog : Window
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Escape)
+            {
                 Close("cancel");
+            }
         };
     }
 }

@@ -33,17 +33,25 @@ public partial class StorageErrorDialog : Window
             async text =>
             {
                 if (Clipboard is { } clipboard)
+                {
                     await clipboard.SetTextAsync(text);
+                }
             });
         Header.Title = title;
         Footer.CloseButtonText = closeText;
         if (choices.Count > 0)
+        {
             PlaceCopyDetailsWithChoices();
+        }
+
         foreach (var choice in choices)
         {
             var button = new Button { Content = choice.Label };
             if (choice.Class.Length > 0)
+            {
                 button.Classes.Add(choice.Class);
+            }
+
             button.Click += async (_, _) => await ChooseAsync(choice);
             ChoicePanel.Children.Add(button);
         }

@@ -18,7 +18,9 @@ public static class RawRequestParser
         {
             var colon = lines[index].IndexOf(':');
             if (colon > 0)
+            {
                 headers.Add(new RawRequestHeader(lines[index][..colon], lines[index][(colon + 1)..].Trim()));
+            }
         }
         var body = index + 1 < lines.Length ? string.Join('\n', lines.Skip(index + 1)) : "";
         return new ParsedRawRequest(requestLine, headers, body);

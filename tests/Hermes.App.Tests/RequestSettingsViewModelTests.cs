@@ -34,7 +34,10 @@ public class RequestSettingsViewModelTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_appSettings is null)
+        {
             return;
+        }
+
         await _appSettings.SaveChangedAsync(SettingsCopy.With(_appSettings.Current, settings =>
         {
             settings.FollowRedirects = _originalFollowRedirects;
