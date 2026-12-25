@@ -55,11 +55,11 @@ public class TabDisposalTests
         });
 
         auth.OAuth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => auth.OAuth.IsFetchingToken);
+        await UiTestHelpers.WaitUntil(() => auth.OAuth.TokenRequest.IsRunning);
         Assert.Throws<HttpListenerException>(() => Listen(port));
 
         auth.Dispose();
-        await UiTestHelpers.WaitUntil(() => !auth.OAuth.IsFetchingToken);
+        await UiTestHelpers.WaitUntil(() => !auth.OAuth.TokenRequest.IsRunning);
 
         using var listener = Listen(port);
         Assert.True(listener.IsListening);

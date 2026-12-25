@@ -62,12 +62,12 @@ public class CancellationTests
         auth.Load(new AuthConfig { Type = AuthType.OAuth2, OAuth2 = { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = server.Url, ClientId = "c" } });
 
         auth.OAuth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => auth.OAuth.IsFetchingToken);
+        await UiTestHelpers.WaitUntil(() => auth.OAuth.TokenRequest.IsRunning);
 
-        Assert.Same(auth.OAuth.CancelTokenCommand, auth.OAuth.TokenButtonCommand);
+        Assert.Same(auth.OAuth.TokenRequest.CancelCommand, auth.OAuth.TokenButtonCommand);
         Assert.True(auth.OAuth.TokenButtonCommand.CanExecute(null));
         auth.OAuth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => !auth.OAuth.IsFetchingToken);
+        await UiTestHelpers.WaitUntil(() => !auth.OAuth.TokenRequest.IsRunning);
 
         Assert.Equal("", auth.OAuth.OAuthAccessToken);
         Assert.Same(auth.OAuth.GetNewAccessTokenCommand, auth.OAuth.TokenButtonCommand);

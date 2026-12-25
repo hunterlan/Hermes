@@ -37,10 +37,10 @@ public class AuthEditorChangeTrackingTests
         var changes = 0;
         editor.Changed += () => changes++;
 
-        editor.OAuth.Failure = new RequestFailureViewModel(OAuth2FailureDescriber.FromMessage("No token."), _ => Task.CompletedTask);
-        editor.OAuth.IsFetchingToken = true;
-        editor.OAuth.TokenStatus = "Requesting token…";
-        editor.OAuth.AuthorizationUrl = "https://auth.test/authorize";
+        editor.OAuth.TokenRequest.Failure = new RequestFailureViewModel(OAuth2FailureDescriber.FromMessage("No token."), _ => Task.CompletedTask);
+        editor.OAuth.TokenRequest.IsRunning = true;
+        editor.OAuth.TokenRequest.Status = "Requesting token…";
+        editor.OAuth.TokenRequest.AuthorizationUrl = "https://auth.test/authorize";
         editor.RefreshInherited();
 
         Assert.Equal(0, changes);
