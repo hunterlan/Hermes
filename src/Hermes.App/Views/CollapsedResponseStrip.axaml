@@ -18,7 +18,7 @@
       <!-- the status dot: the status colour with the full status as its tooltip; no dot before the first send -->
       <Panel Name="StatusDot" HorizontalAlignment="Center" IsVisible="{Binding HasResponse}"
              ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding StatusText}"
-             Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+             Classes.loading="{Binding IsLoading}">
         <Ellipse Classes="success" Width="{StaticResource SizeStatusDot}" Height="{StaticResource SizeStatusDot}" IsVisible="{Binding IsSuccess}" />
         <Ellipse Classes="redirect" Width="{StaticResource SizeStatusDot}" Height="{StaticResource SizeStatusDot}" IsVisible="{Binding IsRedirect}" />
         <Ellipse Classes="warning" Width="{StaticResource SizeStatusDot}" Height="{StaticResource SizeStatusDot}" IsVisible="{Binding IsClientError}" />
@@ -42,7 +42,7 @@
           <TextBlock Name="NoResponseText" Classes="secondary" Text="· No response" FontSize="{StaticResource FontSizeSmall}"
                      VerticalAlignment="Center" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing4}" IsVisible="{Binding HasResponse}"
-                      Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+                      Classes.loading="{Binding IsLoading}">
             <TextBlock Text="·" Classes="secondary" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
             <TextBlock Name="StatusCodeText" Text="{Binding StatusCodeText}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSmall}"
                        VerticalAlignment="Center" Classes.success="{Binding IsSuccess}" Classes.redirect="{Binding IsRedirect}"

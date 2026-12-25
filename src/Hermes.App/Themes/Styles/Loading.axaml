@@ -1,0 +1,9 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The previous response dims while a new one is loading. Any element with the class "loading" gets it.
+       :is() also matches the derived types (Grid, TextBlock, ...); a plain type selector matches only its exact type. -->
+  <Style Selector=":is(Visual).loading">
+    <Setter Property="Opacity" Value="{StaticResource OpacityLoading}" />
+  </Style>
+</Styles>

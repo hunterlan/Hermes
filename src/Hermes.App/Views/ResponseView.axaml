@@ -22,22 +22,22 @@
       <TextBlock Name="ResponseLabel" c:DropPriorityPanel.HiddenFromStep="5" Text="Response" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSmall}"
                  Margin="8,0,0,0" VerticalAlignment="Center" />
       <v:ResponseStatusTag Name="HeaderStatusTag" Margin="8,0,0,0" IsVisible="{Binding HasResponse}"
-                           Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+                           Classes.loading="{Binding IsLoading}" />
       <TextBlock Name="TimeText" c:DropPriorityPanel.HiddenFromStep="4" Classes="mono secondary" Text="{Binding TimeText}" ToolTip.Tip="{Binding TimingDetails}"
                  Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
-                 Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+                 Classes.loading="{Binding IsLoading}" />
       <TextBlock Name="SizeText" c:DropPriorityPanel.HiddenFromStep="3" Classes="mono secondary" Text="{Binding SizeText}" ToolTip.Tip="{Binding SizeDetails}"
                  Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
-                 Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+                 Classes.loading="{Binding IsLoading}" />
       <Border Name="TruncatedTag" Classes="tag warn" Margin="8,0,0,0" IsVisible="{Binding ShowsTruncated}" ToolTip.Tip="{Binding TruncationDetails}"
-              Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+              Classes.loading="{Binding IsLoading}">
         <TextBlock Text="Truncated" />
       </Border>
       <!-- environment the response was sent with -->
       <Grid Name="SentWithEnvironment" c:DropPriorityPanel.HiddenFromStep="1" c:DropPriorityPanel.ShrinkMinimumWidth="{StaticResource WidthSentWithMinimum}"
             ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing6}" Margin="12,0,0,0"
             HorizontalAlignment="Left" VerticalAlignment="Center"
-            Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}"
+            Classes.loading="{Binding IsLoading}"
             ToolTip.Tip="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}"
             AutomationProperties.Name="{Binding SentWithEnvironmentName, StringFormat='Sent with {0}'}">
         <Grid.IsVisible>
@@ -178,7 +178,7 @@
     </ScrollViewer>
 
     <!-- response -->
-    <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding HasResponse}" Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+    <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding HasResponse}" Classes.loading="{Binding IsLoading}">
       <TabControl Padding="0" Margin="0">
         <TabItem Header="Body">
           <Grid RowDefinitions="Auto,*">

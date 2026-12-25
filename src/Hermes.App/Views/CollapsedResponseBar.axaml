@@ -25,13 +25,13 @@
                  FontSize="{StaticResource FontSizeSmall}" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
       <TextBlock Name="SendingText" c:DropPriorityPanel.HiddenFromStep="3" Classes="secondary" Text="· sending…"
                  FontSize="{StaticResource FontSizeSmall}" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsLoading}" />
-      <v:ResponseStatusTag Margin="8,0,0,0" Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+      <v:ResponseStatusTag Margin="8,0,0,0" Classes.loading="{Binding IsLoading}" />
       <TextBlock Name="TimeText" c:DropPriorityPanel.HiddenFromStep="3" Classes="mono secondary" Text="{Binding TimeText}"
                  FontSize="{StaticResource FontSizeCaption}" Margin="8,0,0,0" VerticalAlignment="Center"
-                 IsVisible="{Binding HasResponse}" Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}" />
+                 IsVisible="{Binding HasResponse}" Classes.loading="{Binding IsLoading}" />
       <TextBlock Name="SizeText" c:DropPriorityPanel.HiddenFromStep="2" Classes="mono secondary" FontSize="{StaticResource FontSizeCaption}"
                  VerticalAlignment="Center" IsVisible="{Binding HasResponse}"
-                 Opacity="{Binding IsLoading, Converter={x:Static vm:UiConverters.LoadingOpacity}}">
+                 Classes.loading="{Binding IsLoading}">
         <Run Text=" · " /><Run Text="{Binding SizeText}" />
       </TextBlock>
       <Border Name="ShortcutHint" c:DropPriorityPanel.IsEndAligned="True" c:DropPriorityPanel.HiddenFromStep="1" Classes="kbd"

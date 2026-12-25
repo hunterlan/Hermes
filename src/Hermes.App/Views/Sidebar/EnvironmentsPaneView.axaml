@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sb="using:Hermes.App.ViewModels.Sidebar"
-             xmlns:sbv="using:Hermes.App.Views.Sidebar"
              xmlns:c="using:Hermes.App.Controls"
              x:Class="Hermes.App.Views.Sidebar.EnvironmentsPaneView"
              x:DataType="sb:EnvironmentsPaneViewModel">
@@ -10,6 +9,10 @@
       <Setter Property="IsVisible" Value="{Binding IsVisible}" />
       <Setter Property="Padding" Value="8,0" />
       <Setter Property="MinHeight" Value="32" />
+    </Style>
+    <!-- Globals is the one row whose name is bold -->
+    <Style Selector="TextBlock.globals">
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
   </UserControl.Styles>
 
@@ -39,7 +42,7 @@
               <c:EnvironmentColorDot Color="{Binding Color}" HorizontalAlignment="Center" IsVisible="{Binding IsRegular}" />
             </Panel>
             <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       IsVisible="{Binding !IsRenaming}" FontWeight="{Binding IsGlobals, Converter={x:Static sbv:EnvironmentsPaneView.BoldIf}}" />
+                       IsVisible="{Binding !IsRenaming}" Classes.globals="{Binding IsGlobals}" />
             <c:InlineRenameBox Grid.Column="1" IsVisible="{Binding IsRenaming}" MinHeight="24" Padding="4,1" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Spacing4}" Margin="6,0">
               <c:IconTag Kind="Err" Icon="{StaticResource IconLock}" Text="Confirm" IsVisible="{Binding ConfirmBeforeSend}"

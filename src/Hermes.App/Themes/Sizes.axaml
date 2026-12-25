@@ -62,4 +62,7 @@
   <x:Double x:Key="WidthMessageDialog">440</x:Double>
   <Thickness x:Key="DialogPadding">20</Thickness>
   <x:Double x:Key="DialogMessageMaxHeight">320</x:Double>
+
+  <!-- Opacity of the response while a new request is in flight (class "loading"); the previous one stays readable -->
+  <x:Double x:Key="OpacityLoading">0.35</x:Double>
 </ResourceDictionary>
