@@ -12,7 +12,7 @@ public sealed class SavedResponseStore(string directory)
     public const int MaxResponsesPerRequest = 6;
 
     /// <summary>Bodies above this are not stored with saved responses.</summary>
-    public const long MaxBodyBytes = 2 * 1024 * 1024;
+    public const long MaxBodyBytes = SavedResponse.MaxBodyBytes;
 
     /// <summary>
     /// Saved responses for a request, newest first. Files that can't be read are skipped and described in

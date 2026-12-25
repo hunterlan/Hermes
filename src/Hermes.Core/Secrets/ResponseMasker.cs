@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Unicode;
 using Hermes.Core.Headers;
 using Hermes.Core.Models;
-using Hermes.Core.Storage;
 using Hermes.Core.Variables;
 
 namespace Hermes.Core.Secrets;
@@ -128,7 +127,7 @@ public static class ResponseMasker
     {
         var body = response.Body;
         // A larger body isn't saved at all.
-        if (forms.Count == 0 || body.Length == 0 || body.Length > SavedResponseStore.MaxBodyBytes || !IsText(response))
+        if (forms.Count == 0 || body.Length == 0 || body.Length > SavedResponse.MaxBodyBytes || !IsText(response))
         {
             return body;
         }
