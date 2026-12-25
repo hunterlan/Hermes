@@ -47,7 +47,8 @@ public sealed class ImportedFileSendTests : IDisposable
 
     private async Task<RequestTabViewModel> OpenImportedAsync()
     {
-        var model = CurlParser.Parse($"curl {_server.Url} -F a=@{_first} -F b=@{_second}");
+        // Quoted, as in a shell: unquoted, the backslashes of a Windows path are escapes and disappear.
+        var model = CurlParser.Parse($"curl {_server.Url} -F 'a=@{_first}' -F 'b=@{_second}'");
         var collection = await _temp.Workspace.CreateCollectionAsync("Shared");
         await _temp.Workspace.AddNodeAsync(collection, null, model);
         var services = RequestTabTestServices.Create(_temp, new DialogService { Owner = _window });
@@ -173,5 +174,21 @@ public sealed class ImportedFileSendTests : IDisposable
         // "renamed" is a new row, but holds an imported value; "a" was typed over and stays imported.
         Assert.All(rows, row => Assert.NotNull(row.ImportedFile));
         Assert.All(tab.ToSession().RequestDraft!.Body.FormData, row => Assert.NotNull(row.ImportedFile));
+    }
+
+    [AvaloniaFact]
+    public void Bulk_edit_keeps_a_Windows_path_whole()
+    {
+        const string path = @"C:\Users\me\.ssh\id_rsa";
+        var list = new KeyValueListViewModel(allowFiles: true);
+        list.Load([new KeyValueItem("key", path) { Kind = KeyValueKind.File, ImportedFile = new ImportedFile() }]);
+
+        list.IsBulkEdit = true;
+        list.IsBulkEdit = false;
+
+        var row = Assert.Single(list.ToModels());
+        Assert.Equal(path, row.Value);
+        Assert.Equal(KeyValueKind.File, row.Kind);
+        Assert.NotNull(row.ImportedFile);
     }
 }
