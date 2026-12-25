@@ -43,9 +43,9 @@ public sealed class OAuth2Service : IDisposable
     public async Task<OAuth2TokenResult> GetTokenAsync(OAuth2Auth config, VariableScope scope, Func<Uri, Task> openBrowser,
         bool verifySsl, CancellationToken cancellationToken, SslSettingSource sslSource = SslSettingSource.AppWide)
     {
-        string R(string s) => VariableResolver.Resolve(s, scope).Trim();
+        string ResolveVariables(string text) => VariableResolver.Resolve(text, scope).Trim();
 
-        var tokenUrl = R(config.AccessTokenUrl);
+        var tokenUrl = ResolveVariables(config.AccessTokenUrl);
         if (!Uri.TryCreate(tokenUrl, UriKind.Absolute, out var tokenUri))
         {
             return Fail(OAuth2FailureDescriber.FromMessage("Access Token URL is missing or invalid."));
@@ -57,7 +57,7 @@ public sealed class OAuth2Service : IDisposable
         }
 
         var fields = new List<KeyValuePair<string, string>>();
-        var scopeValue = R(config.Scope);
+        var scopeValue = ResolveVariables(config.Scope);
         switch (config.GrantType)
         {
             case OAuth2GrantType.ClientCredentials:
@@ -66,14 +66,14 @@ public sealed class OAuth2Service : IDisposable
 
             case OAuth2GrantType.Password:
                 fields.Add(new("grant_type", "password"));
-                fields.Add(new("username", R(config.Username)));
-                fields.Add(new("password", R(config.Password)));
+                fields.Add(new("username", ResolveVariables(config.Username)));
+                fields.Add(new("password", ResolveVariables(config.Password)));
                 break;
 
             case OAuth2GrantType.AuthorizationCode:
-                var redirectUri = R(config.RedirectUri);
+                var redirectUri = ResolveVariables(config.RedirectUri);
                 var verifier = config.UsePkce ? CreateCodeVerifier() : null;
-                var code = await AuthorizeAsync(config, R, redirectUri, verifier, openBrowser, cancellationToken).ConfigureAwait(false);
+                var code = await AuthorizeAsync(config, ResolveVariables, redirectUri, verifier, openBrowser, cancellationToken).ConfigureAwait(false);
                 if (code.Cancelled)
                 {
                     return new OAuth2TokenResult { IsCancelled = true };
@@ -102,8 +102,8 @@ public sealed class OAuth2Service : IDisposable
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, tokenUri);
-        var clientId = R(config.ClientId);
-        var clientSecret = R(config.ClientSecret);
+        var clientId = ResolveVariables(config.ClientId);
+        var clientSecret = ResolveVariables(config.ClientSecret);
         if (config.ClientAuthentication == OAuth2ClientAuthentication.Header && clientId.Length > 0)
         {
             var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Uri.EscapeDataString(clientId)}:{Uri.EscapeDataString(clientSecret)}"));
