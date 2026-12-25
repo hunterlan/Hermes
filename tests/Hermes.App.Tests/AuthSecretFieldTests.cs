@@ -57,7 +57,7 @@ public class AuthSecretFieldTests
         Assert.Equal(SensitiveHeaders.MaskText, editor.BearerTokenSecret.DisplayValue);
         Assert.False(editor.ApiKeyValueSecret.IsSensitive);
         Assert.Equal("{{apiKey}}", editor.ApiKeyValueSecret.DisplayValue);
-        Assert.False(editor.AccessTokenSecret.ShowMask);
+        Assert.False(editor.OAuth.AccessTokenSecret.ShowMask);
 
         editor.ApiKeyValue = "Bearer {{apiKey}}";
         Assert.True(editor.ApiKeyValueSecret.ShowMask);

@@ -133,7 +133,7 @@ public class RequestFailureActionRouterTests
     {
         using var request = new RoutedRequest();
         var focused = new List<AuthEditorField>();
-        request.Auth.FocusRequested += focused.Add;
+        request.Auth.OAuth.FocusRequested += focused.Add;
 
         request.Pick(RequestFailureAction.EditCallbackUrl);
 

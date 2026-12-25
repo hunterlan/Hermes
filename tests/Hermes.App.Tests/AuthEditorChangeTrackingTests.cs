@@ -23,7 +23,7 @@ public class AuthEditorChangeTrackingTests
         editor.Changed += () => changes++;
 
         editor.BasicUsername = "alice";
-        editor.OAuthUsePkce = false;
+        editor.OAuth.OAuthUsePkce = false;
         editor.SelectedType = editor.Types.Single(type => type.Value == AuthType.Bearer);
 
         Assert.Equal(3, changes);
@@ -37,10 +37,10 @@ public class AuthEditorChangeTrackingTests
         var changes = 0;
         editor.Changed += () => changes++;
 
-        editor.Failure = new RequestFailureViewModel(OAuth2FailureDescriber.FromMessage("No token."), _ => Task.CompletedTask);
-        editor.IsFetchingToken = true;
-        editor.TokenStatus = "Requesting token…";
-        editor.AuthorizationUrl = "https://auth.test/authorize";
+        editor.OAuth.Failure = new RequestFailureViewModel(OAuth2FailureDescriber.FromMessage("No token."), _ => Task.CompletedTask);
+        editor.OAuth.IsFetchingToken = true;
+        editor.OAuth.TokenStatus = "Requesting token…";
+        editor.OAuth.AuthorizationUrl = "https://auth.test/authorize";
         editor.RefreshInherited();
 
         Assert.Equal(0, changes);
