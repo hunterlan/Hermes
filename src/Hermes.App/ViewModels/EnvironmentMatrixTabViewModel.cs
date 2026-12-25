@@ -190,23 +190,6 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         return true;
     }
 
-    // A variable as it was before the grid's edits reached it, to put it back when the write fails.
-    private sealed record VariableBackup(Variable Variable, bool Enabled, string Key, string Value, string? CurrentValue, VariableType Type)
-    {
-        public static VariableBackup Of(Variable variable) =>
-            new(variable, variable.Enabled, variable.Key, variable.Value, variable.CurrentValue, variable.Type);
-
-        public Variable Restore()
-        {
-            Variable.Enabled = Enabled;
-            Variable.Key = Key;
-            Variable.Value = Value;
-            Variable.CurrentValue = CurrentValue;
-            Variable.Type = Type;
-            return Variable;
-        }
-    }
-
     [RelayCommand]
     private Task Save() => SaveAsync();
 

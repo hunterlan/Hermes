@@ -19,6 +19,12 @@ public sealed partial class VariableRowViewModel(VariableListViewModel owner) : 
 
     public bool CanRemove => !IsPlaceholder;
 
+    /// <summary>The variable this row was loaded from, as it was then; null for a row the user added.</summary>
+    internal VariableBackup? Loaded { get; set; }
+
+    /// <summary>True when the row is new or differs from the variable it was loaded from.</summary>
+    internal bool IsEdited => Loaded is null || !Matches(Loaded, ToModel());
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
@@ -53,4 +59,39 @@ public sealed partial class VariableRowViewModel(VariableListViewModel owner) : 
         CurrentValue = CurrentValue.Length == 0 || CurrentValue == InitialValue ? null : CurrentValue,
         Type = IsSecret ? VariableType.Secret : VariableType.Default,
     };
+
+    /// <summary>Copies onto the variable only the fields the user changed in this row.</summary>
+    internal void ApplyEditsTo(Variable variable)
+    {
+        var edited = ToModel();
+        var loaded = Loaded!;
+        if (edited.Enabled != loaded.Enabled)
+        {
+            variable.Enabled = edited.Enabled;
+        }
+
+        if (edited.Key != loaded.Key)
+        {
+            variable.Key = edited.Key;
+        }
+
+        if (edited.Value != loaded.Value)
+        {
+            variable.Value = edited.Value;
+        }
+
+        if (edited.CurrentValue != loaded.CurrentValue)
+        {
+            variable.CurrentValue = edited.CurrentValue;
+        }
+
+        if (edited.Type != loaded.Type)
+        {
+            variable.Type = edited.Type;
+        }
+    }
+
+    private static bool Matches(VariableBackup loaded, Variable edited) =>
+        edited.Enabled == loaded.Enabled && edited.Key == loaded.Key && edited.Value == loaded.Value
+        && edited.CurrentValue == loaded.CurrentValue && edited.Type == loaded.Type;
 }
