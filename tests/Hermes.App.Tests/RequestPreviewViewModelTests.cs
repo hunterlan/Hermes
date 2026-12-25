@@ -52,9 +52,9 @@ public class RequestPreviewViewModelTests
         var request = new EditableRequest(temp.Workspace, model);
         var urlEditor = new RequestUrlEditorViewModel();
         urlEditor.Load(url, [], []);
-        var headersEditor = new RequestHeadersViewModel(request.BuildModel, request.CreateContext, _ => Task.CompletedTask, _ => Task.CompletedTask);
-        headersEditor.Load(model.Headers, []);
         var services = RequestTabTestServices.Create(temp, dialogs);
+        var headersEditor = new RequestHeadersViewModel(request, services);
+        headersEditor.Load(model.Headers, []);
         return new PreviewFixture(request, urlEditor, headersEditor, new RequestPreviewViewModel(request, services, urlEditor, headersEditor));
     }
 

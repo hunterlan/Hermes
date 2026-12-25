@@ -33,8 +33,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         UrlEditor = new RequestUrlEditorViewModel();
         UrlEditor.Changed += AfterEdit;
         UrlEditor.CurlPasted += OnCurlPasted;
-        HeadersEditor = new RequestHeadersViewModel(BuildModel, CreateContext,
-            id => Services.OpenContainerAsync?.Invoke(id) ?? Task.CompletedTask, services.Dialogs.CopyTextAsync);
+        HeadersEditor = new RequestHeadersViewModel(this, services);
         HeadersEditor.Headers.Changed += AfterEdit;
         // A skipped inherited header updates the header rows in place, keeping focus, so only the dirty check runs.
         HeadersEditor.Changed += UpdateDirty;

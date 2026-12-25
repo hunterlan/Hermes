@@ -23,25 +23,19 @@ public sealed class RequestHeadersViewModel : ObservableObject
     private const string InheritedSection = "inherited";
     private const string AutomaticSection = "automatic";
 
-    private readonly Func<HttpRequestModel> _buildModel;
-    private readonly Func<RequestContext> _createContext;
-    private readonly Func<Guid, Task> _openContainerAsync;
+    private readonly IRequestSource _request;
+    private readonly TabServices _services;
     private readonly HeaderRevealState _revealState;
-    private readonly Func<string, Task> _copyText;
     private List<string> _skippedInheritedHeaders = [];
 
-    public RequestHeadersViewModel(
-        Func<HttpRequestModel> buildModel,
-        Func<RequestContext> createContext,
-        Func<Guid, Task> openContainerAsync,
-        Func<string, Task> copyText)
+    /// <param name="request">The request whose headers these are.</param>
+    /// <param name="services">Copies values to the clipboard and opens the container an inherited header comes from.</param>
+    public RequestHeadersViewModel(IRequestSource request, TabServices services)
     {
-        _buildModel = buildModel;
-        _createContext = createContext;
-        _openContainerAsync = openContainerAsync;
-        _copyText = copyText;
-        _revealState = new HeaderRevealState(copyText);
-        Headers.CopyText = copyText;
+        _request = request;
+        _services = services;
+        _revealState = new HeaderRevealState(services.Dialogs.CopyTextAsync);
+        Headers.CopyText = services.Dialogs.CopyTextAsync;
     }
 
     /// <summary>Raised when the user skips or unskips an inherited header, so the owner can update its dirty state.</summary>
@@ -133,7 +127,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
     public void ShowFailure(Exception exception)
     {
         // Once logging exists (#92) this should be logged too.
-        Failure = new RequestFailureViewModel(PreviewFailureDescriber.FromUnexpected(exception), _copyText);
+        Failure = new RequestFailureViewModel(PreviewFailureDescriber.FromUnexpected(exception), _services.Dialogs.CopyTextAsync);
         Headers.SetRowTags([]);
         InheritedRows = [];
         AutomaticRows = [];
@@ -186,7 +180,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
             IsTagWarning = header.ReplacesAuthHeader,
             SourceName = source.Name,
             IsSourceCollection = source.Kind == HeaderSourceKind.Collection,
-            OpenSource = () => _ = _openContainerAsync(source.Id),
+            OpenSource = () => _services.OpenContainerAsync?.Invoke(source.Id),
             CanSkip = true,
             InitiallySent = header.State != HeaderState.Skipped,
             IsOverridden = header.State == HeaderState.Overridden || replacedByBody,
@@ -209,8 +203,8 @@ public sealed class RequestHeadersViewModel : ObservableObject
 
         try
         {
-            var model = _buildModel();
-            var context = _createContext();
+            var model = _request.BuildModel();
+            var context = _request.CreateContext();
             var prepared = RequestPreparer.Preview(model, context);
             var effective = context.ResolveHeaders(model);
             Failure = null;
