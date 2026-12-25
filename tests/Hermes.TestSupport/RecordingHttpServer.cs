@@ -19,7 +19,7 @@ public sealed class RecordingHttpServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<string, string> _answers = new();
     private readonly ConcurrentQueue<RecordedRequest> _requests = new();
-    private readonly ConcurrentDictionary<string, bool> _silentPaths = new();
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _silentPaths = new();
 
     public RecordingHttpServer()
     {
@@ -45,8 +45,16 @@ public sealed class RecordingHttpServer : IDisposable
     public void Answer(string path, int status, params string[] headers) =>
         _answers[path] = $"HTTP/1.1 {status} Test\r\n{string.Concat(headers.Select(header => header + "\r\n"))}Content-Length: 0\r\n\r\n";
 
-    /// <summary>Requests to <paramref name="path"/> are read and never answered.</summary>
-    public void NeverAnswer(string path) => _silentPaths[path] = true;
+    /// <summary>
+    /// Requests to <paramref name="path"/> are read and never answered. The task completes when the next one has
+    /// arrived, so a test can act then instead of after a guessed time.
+    /// </summary>
+    public Task NeverAnswer(string path)
+    {
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _silentPaths[path] = arrived;
+        return arrived.Task;
+    }
 
     public void ClearRequests() => _requests.Clear();
 
@@ -71,8 +79,9 @@ public sealed class RecordingHttpServer : IDisposable
             {
                 _requests.Enqueue(request);
                 var path = request.Target.Split('?')[0];
-                if (_silentPaths.ContainsKey(path))
+                if (_silentPaths.TryGetValue(path, out var arrived))
                 {
+                    arrived.TrySetResult();
                     await Task.Delay(Timeout.Infinite, _stop.Token);
                 }
 

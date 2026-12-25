@@ -311,16 +311,21 @@ public sealed partial class RedirectTests : IDisposable
     public async Task One_timeout_covers_the_chain_and_cancelling_works_after_a_redirect()
     {
         _server.Answer("/start", 302, "Location: /silent");
-        _server.NeverAnswer("/silent");
+        _ = _server.NeverAnswer("/silent");
         var request = Request("/start");
-        request.TimeoutMs = 300;
+        // Long enough to reach the redirect on a busy machine; the test always waits this long.
+        request.TimeoutMs = 2000;
 
-        Assert.Contains("timed out after 300 ms", (await Send(request)).Failure?.Facts);
+        Assert.Contains("timed out after 2000 ms", (await Send(request)).Failure?.Facts);
+        Assert.Equal(["/start", "/silent"], _server.Requests.Select(sent => sent.Target));
 
         request.TimeoutMs = 0;
-        using var cancellation = new CancellationTokenSource(300);
-        Assert.True((await Send(request, cancellation.Token)).Cancelled);
-        Assert.Equal(4, _server.Requests.Count);
+        var redirectArrived = _server.NeverAnswer("/silent");
+        using var cancellation = new CancellationTokenSource();
+        var sending = Send(request, cancellation.Token);
+        await redirectArrived.WaitAsync(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        Assert.True((await sending).Cancelled);
     }
 
     [Fact]
