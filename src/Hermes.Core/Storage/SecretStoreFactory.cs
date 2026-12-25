@@ -8,31 +8,47 @@ namespace Hermes.Core.Storage;
 /// Opens the secret store of a data folder. Each folder gets its own keychain entry, keyed by the folder's
 /// <see cref="WorkspaceIdentity">id</see> so that moving the folder keeps its secrets.
 /// </summary>
-public static class SecretStoreFactory
+public sealed class SecretStoreFactory
 {
+    private readonly HostPlatform _platform;
+    private readonly KeychainEntryOpener _open;
+
+    public SecretStoreFactory(HostPlatform platform)
+        : this(platform, key => MsalKeychainStorage.Open(key, AppPaths.ConfigDirectory))
+    {
+    }
+
+    /// <param name="platform">Decides how paths are compared and how a keychain failure is read.</param>
+    /// <param name="open">Opens the keychain entry for a key; replaced in tests.</param>
+    internal SecretStoreFactory(HostPlatform platform, KeychainEntryOpener open)
+    {
+        _platform = platform;
+        _open = open;
+    }
+
     /// <summary>
     /// The keychain store for <paramref name="dataDirectory"/>, or an unprotected store when the OS has no usable
     /// keychain (e.g. Linux without a keyring). Set <c>HERMES_SECRET_STORE=memory</c> to keep secrets in memory only
     /// (used by tests).
     /// </summary>
-    public static SecretStore Create(string dataDirectory)
+    public SecretStore Create(string dataDirectory)
     {
         if (Environment.GetEnvironmentVariable("HERMES_SECRET_STORE") == "memory")
         {
             return new InMemorySecretStore();
         }
 
-        return Create(dataDirectory, key => MsalKeychainStorage.Open(key, AppPaths.ConfigDirectory));
+        return OpenKeychain(dataDirectory);
     }
 
-    /// <param name="open">Opens the keychain entry for a key; replaced in tests.</param>
-    internal static SecretStore Create(string dataDirectory, KeychainEntryOpener open)
+    /// <summary>The keychain store for <paramref name="dataDirectory"/>, whatever the environment variable says.</summary>
+    internal SecretStore OpenKeychain(string dataDirectory)
     {
         var configDirectory = AppPaths.ConfigDirectory;
         WorkspaceIdentityState identity;
         try
         {
-            identity = WorkspaceIdentity.Resolve(dataDirectory);
+            identity = WorkspaceIdentity.Resolve(dataDirectory, _platform);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -41,13 +57,13 @@ public static class SecretStoreFactory
 
         try
         {
-            var storage = open(identity.Id.ToString("N"));
+            var storage = _open(identity.Id.ToString("N"));
             storage.VerifyPersistence();
 
             // A folder new to ids takes the secrets stored under the hash of its path (how entries used to be keyed);
             // a copied folder starts with a copy of the original's secrets.
-            var source = identity.IsNew ? open(PathKey(dataDirectory))
-                : identity.CopiedFrom is { } original ? open(original.ToString("N"))
+            var source = identity.IsNew ? _open(PathKey(dataDirectory))
+                : identity.CopiedFrom is { } original ? _open(original.ToString("N"))
                 : null;
             var data = source?.ReadData() ?? [];
             if (data.Length > 0)
@@ -72,11 +88,11 @@ public static class SecretStoreFactory
                 source!.Clear();
             }
 
-            return new KeychainSecretStore(storage, configDirectory);
+            return new KeychainSecretStore(storage, configDirectory, _platform);
         }
         catch (Exception ex)
         {
-            return SecretStore.Unprotected(KeychainErrorDescriber.Describe(ex, KeychainOperation.Open, configDirectory: configDirectory));
+            return SecretStore.Unprotected(KeychainErrorDescriber.Describe(ex, KeychainOperation.Open, _platform, configDirectory));
         }
     }
 

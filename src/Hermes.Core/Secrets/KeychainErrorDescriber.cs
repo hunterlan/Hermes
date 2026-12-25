@@ -11,13 +11,12 @@ public static class KeychainErrorDescriber
     private const string RestartHermes = "then restart Hermes.";
 
     /// <summary>Describes why the keychain failed during <paramref name="operation"/>.</summary>
-    /// <param name="platform">The platform the failure happened on; the current one when null.</param>
+    /// <param name="platform">The platform the failure happened on, which decides how it is read.</param>
     /// <param name="configDirectory">Where Windows keeps the encrypted secrets file; named in the next step when it can't be used.</param>
-    public static ProblemReport Describe(Exception exception, KeychainOperation operation, KeychainPlatform? platform = null,
+    public static ProblemReport Describe(Exception exception, KeychainOperation operation, HostPlatform platform,
         string? configDirectory = null)
     {
-        var current = platform ?? KeychainFailureClassifier.CurrentPlatform;
-        var reasonAndStep = ReasonFor(KeychainFailureClassifier.Classify(exception, current), configDirectory);
+        var reasonAndStep = ReasonFor(KeychainFailureClassifier.Classify(exception, platform), configDirectory);
         var reason = reasonAndStep.Reason;
         var summary = operation switch
         {
@@ -25,7 +24,7 @@ public static class KeychainErrorDescriber
             KeychainOperation.Write => $"Saving secrets to the keychain failed: {reason} Hermes now keeps secret values as plain text.",
             _ => reason,
         };
-        return new ProblemReport(summary, reasonAndStep.NextStep, DetailsOf(exception, operation, current));
+        return new ProblemReport(summary, reasonAndStep.NextStep, DetailsOf(exception, operation, platform));
     }
 
     private static KeychainReason ReasonFor(KeychainFailureKind kind, string? configDirectory) => kind switch
@@ -52,7 +51,7 @@ public static class KeychainErrorDescriber
             "Restart Hermes. If it keeps happening, copy the details when you report it."),
     };
 
-    private static string DetailsOf(Exception exception, KeychainOperation operation, KeychainPlatform platform)
+    private static string DetailsOf(Exception exception, KeychainOperation operation, HostPlatform platform)
     {
         var lines = new List<string> { $"Operation: {operation}", $"Platform: {platform}" };
         var prefix = "Error";

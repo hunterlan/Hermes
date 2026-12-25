@@ -124,7 +124,7 @@ public class JsonTextPinTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(WorkspaceIdentity.FileFor(_dir), """{ "id": "33333333-3333-3333-3333-333333333333" }""");
 
-        var state = WorkspaceIdentity.Resolve(_dir);
+        var state = WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux);
 
         Assert.Equal(new WorkspaceIdentityState(Guid.Parse("33333333-3333-3333-3333-333333333333"), IsNew: false, CopiedFrom: null, NeedsWrite: true), state);
     }
@@ -136,7 +136,7 @@ public class JsonTextPinTests : IDisposable
         var path = JsonSerializer.Serialize(Path.GetFullPath(_dir));
         File.WriteAllText(WorkspaceIdentity.FileFor(_dir), $$"""{ "id": "33333333-3333-3333-3333-333333333333", "path": {{path}} }""");
 
-        var state = WorkspaceIdentity.Resolve(_dir);
+        var state = WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux);
 
         Assert.Equal(new WorkspaceIdentityState(Guid.Parse("33333333-3333-3333-3333-333333333333"), IsNew: false, CopiedFrom: null, NeedsWrite: false), state);
     }

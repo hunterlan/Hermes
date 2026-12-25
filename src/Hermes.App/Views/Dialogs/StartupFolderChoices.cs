@@ -1,3 +1,4 @@
+using Hermes.Core;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.Views.Dialogs;
@@ -12,10 +13,10 @@ public static class StartupFolderChoices
     /// "Use default folder" (only when <paramref name="failedFolder"/> isn't the default folder already, or it would
     /// fail the same way again) and "Choose another folder".
     /// </summary>
-    public static IReadOnlyList<StorageDialogChoice> For(string failedFolder)
+    public static IReadOnlyList<StorageDialogChoice> For(string failedFolder, HostPlatform platform)
     {
         var choices = new List<StorageDialogChoice>();
-        if (!IsSameFolder(failedFolder, AppPaths.DefaultDataDirectory))
+        if (!FolderPaths.AreSame(Path.GetFullPath(failedFolder), Path.GetFullPath(AppPaths.DefaultDataDirectory), platform))
         {
             choices.Add(new StorageDialogChoice("Use default folder", UseDefaultFolder));
         }
@@ -23,8 +24,4 @@ public static class StartupFolderChoices
         choices.Add(new StorageDialogChoice("Choose another folder", ChooseFolder, "accent", PicksFolder: true));
         return choices;
     }
-
-    private static bool IsSameFolder(string a, string b) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
-            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 }

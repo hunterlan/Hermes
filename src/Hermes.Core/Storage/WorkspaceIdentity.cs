@@ -13,7 +13,7 @@ public static class WorkspaceIdentity
     public static string FileFor(string dataDirectory) => System.IO.Path.Combine(dataDirectory, "workspace.json");
 
     /// <exception cref="IOException">workspace.json exists but couldn't be read (an <see cref="UnreadableIdFileException"/> when its content is the problem).</exception>
-    public static WorkspaceIdentityState Resolve(string dataDirectory)
+    public static WorkspaceIdentityState Resolve(string dataDirectory, HostPlatform platform)
     {
         var current = System.IO.Path.GetFullPath(dataDirectory);
         if (Read(dataDirectory) is not { } info)
@@ -21,7 +21,7 @@ public static class WorkspaceIdentity
             return new WorkspaceIdentityState(Guid.NewGuid(), IsNew: true, CopiedFrom: null, NeedsWrite: true);
         }
 
-        if (info.Path is null || SamePath(info.Path, current))
+        if (info.Path is null || FolderPaths.AreSame(info.Path, current, platform))
         {
             return new WorkspaceIdentityState(info.Id, IsNew: false, CopiedFrom: null, NeedsWrite: info.Path is null);
         }
@@ -65,8 +65,4 @@ public static class WorkspaceIdentity
             return null;
         }
     }
-
-    private static bool SamePath(string a, string b) =>
-        string.Equals(System.IO.Path.TrimEndingDirectorySeparator(a), System.IO.Path.TrimEndingDirectorySeparator(b),
-            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 }
