@@ -11,10 +11,15 @@ If avalonia-docs MCP is available, use it when you need additional information r
 - Use descriptive names for variables and methods.
 - Follow the Avalonia UI coding conventions.
 - Each class, record, enum must have own file, unless they are private and used by other class.
+- Aim for files under 250-300 lines. Consider splitting any file over 500 lines.
 - Fields of the class/record must be above methods.
 - Prefer to return class over tuples.
 - Prefer constant variables over magic numbers.
 - Avoid using Func<T> since it is hard to read and maintain.
+- Static class: pure functions only; no files, network, environment, clock, randomness or mutable state.
+- Code that needs any of these is a service: an instance class with constructor injection, registered in `App.axaml.cs` (singleton unless owned by a window or tab). Never a static `Instance`.
+- Add an interface only for a second implementation or a failure tests can't produce with the real class.
+- Data types compute only from their own values and plain arguments; they never call services.
 
 ## UI instructions
 
