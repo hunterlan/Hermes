@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
 using Hermes.Core.Import;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.ViewModels;
@@ -14,7 +15,7 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] public partial string Text { get; set; } = "";
 
     /// <summary>Why the last import attempt brought nothing in; empty until then.</summary>
-    public ObservableCollection<StorageError> Errors { get; } = [];
+    public ObservableCollection<ProblemReport> Errors { get; } = [];
 
     public bool HasFiles => Files.Count > 0;
     public bool HasErrors => Errors.Count > 0;
@@ -76,7 +77,7 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
 
         if (result.IsEmpty)
         {
-            ShowErrors(result.Errors.Count > 0 ? result.Errors : [StorageError.Plain("Nothing to import.")]);
+            ShowErrors(result.Errors.Count > 0 ? result.Errors : [ProblemReport.Plain("Nothing to import.")]);
             return;
         }
         CloseRequested?.Invoke(result);
@@ -87,7 +88,7 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
         await dialogs.ShowStorageErrorsAsync("Nothing was imported", Errors.ToList());
 
     /// <summary>Replaces the errors shown under the paste box.</summary>
-    internal void ShowErrors(IEnumerable<StorageError> errors)
+    internal void ShowErrors(IEnumerable<ProblemReport> errors)
     {
         Errors.Clear();
         foreach (var error in errors)

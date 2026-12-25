@@ -39,7 +39,6 @@ public class ImportErrorTests
 
         var error = Assert.Single(result.Errors);
         Assert.Equal("pets.json isn't valid JSON (line 3, column 14).", error.Summary);
-        Assert.Equal(StorageErrorKind.InvalidJson, error.Kind);
         AssertPlain(result);
         Assert.Contains("System.Text.Json", error.Details);
     }
@@ -201,7 +200,6 @@ public class ImportErrorTests
         var result = Import("{\n  \"info\": { \"name\": \"a\", \"name\": \"b\" },\n  \"item\": []\n}", "dup.json");
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal(StorageErrorKind.InvalidJson, error.Kind);
         Assert.Equal("dup.json has a key that appears twice in the same object.", error.Summary);
         Assert.Contains("'name'", error.Details);
         Assert.True(result.IsEmpty);

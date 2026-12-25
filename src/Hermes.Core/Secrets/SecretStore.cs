@@ -1,6 +1,6 @@
 using System.Text.Json;
+using Hermes.Core.Problems;
 using Hermes.Core.Serialization;
-using Hermes.Core.Storage;
 
 namespace Hermes.Core.Secrets;
 
@@ -21,14 +21,14 @@ public abstract class SecretStore
     public bool IsProtected { get; private set; } = true;
 
     /// <summary>Why secrets aren't protected, for the warning shown to the user.</summary>
-    public StorageError? UnprotectedProblem { get; private set; }
+    public ProblemReport? UnprotectedProblem { get; private set; }
 
     /// <summary>Raised when the store stops protecting secrets after a keychain failure.</summary>
     public event Action? ProtectionLost;
 
-    public static SecretStore Unprotected(string reason) => new UnprotectedSecretStore(StorageError.Plain(reason));
+    public static SecretStore Unprotected(string reason) => new UnprotectedSecretStore(ProblemReport.Plain(reason));
 
-    public static SecretStore Unprotected(StorageError problem) => new UnprotectedSecretStore(problem);
+    public static SecretStore Unprotected(ProblemReport problem) => new UnprotectedSecretStore(problem);
 
     public IReadOnlyDictionary<string, string> Get(string owner)
     {
@@ -90,7 +90,7 @@ public abstract class SecretStore
 
     protected abstract void Write(byte[] data);
 
-    protected void MarkUnprotected(StorageError problem)
+    protected void MarkUnprotected(ProblemReport problem)
     {
         if (!IsProtected)
         {
@@ -133,7 +133,7 @@ public abstract class SecretStore
 
     private sealed class UnprotectedSecretStore : SecretStore
     {
-        public UnprotectedSecretStore(StorageError problem) => MarkUnprotected(problem);
+        public UnprotectedSecretStore(ProblemReport problem) => MarkUnprotected(problem);
 
         protected override byte[] Read() => [];
 

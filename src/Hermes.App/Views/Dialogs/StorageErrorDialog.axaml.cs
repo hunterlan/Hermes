@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Hermes.App.Services;
 using Hermes.App.ViewModels;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.Views.Dialogs;
@@ -23,7 +24,7 @@ public partial class StorageErrorDialog : Window
     /// <param name="errors">The errors to list.</param>
     /// <param name="choices">Extra buttons that end the dialog with a result, or empty for a plain notice.</param>
     /// <param name="closeText">Text of the button that closes the dialog without a choice.</param>
-    public StorageErrorDialog(string title, IReadOnlyList<StorageError> errors,
+    public StorageErrorDialog(string title, IReadOnlyList<ProblemReport> errors,
         IReadOnlyList<StorageDialogChoice> choices, string closeText = "Close")
         : this(title, closeText)
     {

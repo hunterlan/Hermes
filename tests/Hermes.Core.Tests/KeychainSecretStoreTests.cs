@@ -1,3 +1,4 @@
+using Hermes.Core.Problems;
 using Hermes.Core.Secrets;
 using Hermes.Core.Storage;
 using Microsoft.Identity.Client.Extensions.Msal;
@@ -24,7 +25,7 @@ public class KeychainSecretStoreTests : IDisposable
 
     private static MsalCachePersistenceException Failure() => new(RawMessage);
 
-    private static void AssertPlainReasonAndRawDetails(StorageError problem)
+    private static void AssertPlainReasonAndRawDetails(ProblemReport problem)
     {
         Assert.DoesNotContain("raw-library-text", problem.Summary);
         Assert.DoesNotContain("raw-library-text", problem.NextStep);
@@ -38,7 +39,7 @@ public class KeychainSecretStoreTests : IDisposable
         var store = KeychainSecretStore.Create(_dir, _ => throw Failure());
 
         Assert.False(store.IsProtected);
-        var problem = Assert.IsType<StorageError>(store.UnprotectedProblem);
+        var problem = store.UnprotectedProblem!;
         AssertPlainReasonAndRawDetails(problem);
         Assert.Null(problem.Location);
         Assert.Contains("Operation: Open", problem.Details);
@@ -49,7 +50,7 @@ public class KeychainSecretStoreTests : IDisposable
     {
         var store = KeychainSecretStore.Create(_dir, _ => new FakeStorage { OnVerify = () => throw Failure() });
 
-        AssertPlainReasonAndRawDetails(Assert.IsType<StorageError>(store.UnprotectedProblem));
+        AssertPlainReasonAndRawDetails(store.UnprotectedProblem!);
     }
 
     [Fact]
@@ -63,7 +64,7 @@ public class KeychainSecretStoreTests : IDisposable
         Assert.Empty(store.Get("owner"));
 
         Assert.False(store.IsProtected);
-        var problem = Assert.IsType<StorageError>(store.UnprotectedProblem);
+        var problem = store.UnprotectedProblem!;
         Assert.StartsWith("Reading secrets from the keychain failed:", problem.Summary);
         Assert.Contains("plain text", problem.Summary);
         AssertPlainReasonAndRawDetails(problem);
@@ -80,7 +81,7 @@ public class KeychainSecretStoreTests : IDisposable
         store.Set("owner", OneSecret);
 
         Assert.False(store.IsProtected);
-        var problem = Assert.IsType<StorageError>(store.UnprotectedProblem);
+        var problem = store.UnprotectedProblem!;
         Assert.StartsWith("Saving secrets to the keychain failed:", problem.Summary);
         Assert.Contains("plain text", problem.Summary);
         AssertPlainReasonAndRawDetails(problem);
@@ -109,7 +110,7 @@ public class KeychainSecretStoreTests : IDisposable
     public void An_id_file_that_cannot_be_read_is_described_by_its_cause()
     {
         var idFile = WorkspaceIdentity.FileFor(_dir);
-        var problem = KeychainErrorDescriber.DescribeIdFile(
+        var problem = IdFileErrorDescriber.Describe(
             new UnauthorizedAccessException("Access to the path is denied."), _dir, StorageOperation.Read);
 
         Assert.Equal(StorageErrorKind.PermissionDenied, problem.Kind);

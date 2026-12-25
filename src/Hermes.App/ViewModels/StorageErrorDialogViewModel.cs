@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.ViewModels;
@@ -10,13 +11,13 @@ namespace Hermes.App.ViewModels;
 /// <param name="copy">Puts text on the clipboard.</param>
 /// <param name="unreadableHistory">The errors about history entries, which have choices of their own, or null.</param>
 public sealed partial class StorageErrorDialogViewModel(
-    IReadOnlyList<StorageError> errors,
+    IReadOnlyList<ProblemReport> errors,
     Func<string, Task> reveal,
     Func<string, Task> copy,
     UnreadableHistoryViewModel? unreadableHistory = null) : ObservableObject
 {
     public IReadOnlyList<StorageErrorItemViewModel> Items { get; } =
-        errors.Where(error => unreadableHistory is null || error.Line is null)
+        errors.Where(error => unreadableHistory is null || error is not StorageError { Line: not null })
             .Select(error => new StorageErrorItemViewModel(error, reveal)).ToList();
 
     public UnreadableHistoryViewModel? UnreadableHistory { get; } = unreadableHistory;

@@ -41,7 +41,7 @@ public sealed class KeychainSecretStore : SecretStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Unprotected(KeychainErrorDescriber.DescribeIdFile(ex, dataDirectory, StorageOperation.Read));
+            return Unprotected(IdFileErrorDescriber.Describe(ex, dataDirectory, StorageOperation.Read));
         }
 
         try
@@ -69,7 +69,7 @@ public sealed class KeychainSecretStore : SecretStore
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    return Unprotected(KeychainErrorDescriber.DescribeIdFile(ex, dataDirectory, StorageOperation.Write));
+                    return Unprotected(IdFileErrorDescriber.Describe(ex, dataDirectory, StorageOperation.Write));
                 }
             }
             if (identity.IsNew && data.Length > 0)

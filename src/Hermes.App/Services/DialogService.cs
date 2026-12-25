@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Hermes.App.Views.Dialogs;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 using Hermes.Core.Web;
 
@@ -73,7 +74,7 @@ public sealed class DialogService
     /// Shows storage errors in plain words with their next steps, Reveal file / Move aside where they apply, and the
     /// raw text under Details / Copy details. Use this for every storage error the user should see.
     /// </summary>
-    public async Task ShowStorageErrorsAsync(string title, IReadOnlyList<StorageError> errors) =>
+    public async Task ShowStorageErrorsAsync(string title, IReadOnlyList<ProblemReport> errors) =>
         await ShowDialogAsync<StorageDialogResult>(new StorageErrorDialog(title, errors, []));
 
     /// <summary>Shows what couldn't be loaded, and lets the user fix or delete history entries that can't be read.</summary>

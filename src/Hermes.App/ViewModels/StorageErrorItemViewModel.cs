@@ -1,13 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.ViewModels;
 
 /// <summary>One storage error in the error dialog: its sentence, next step and the Reveal / Move aside actions.</summary>
-public sealed partial class StorageErrorItemViewModel(StorageError error, Func<string, Task> reveal) : ObservableObject
+public sealed partial class StorageErrorItemViewModel(ProblemReport error, Func<string, Task> reveal) : ObservableObject
 {
-    public StorageError Error { get; } = error;
+    public ProblemReport Error { get; } = error;
 
     public string Summary => Error.Summary;
     public bool CanReveal => Error.Location is not null;
@@ -28,7 +29,7 @@ public sealed partial class StorageErrorItemViewModel(StorageError error, Func<s
     public partial string? Outcome { get; private set; }
 
     [ObservableProperty]
-    public partial bool CanMoveAside { get; private set; } = error.CanMoveAside;
+    public partial bool CanMoveAside { get; private set; } = error is StorageError { CanMoveAside: true };
 
     public bool HasOutcome => Outcome is not null;
 
