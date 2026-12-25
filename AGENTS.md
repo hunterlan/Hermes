@@ -12,6 +12,7 @@ If avalonia-docs MCP is available, use it when you need additional information r
 - Follow the Avalonia UI coding conventions.
 - Each class, record, enum must have own file, unless they are private and used by other class.
 - Aim for files under 250-300 lines. Consider splitting any file over 500 lines.
+- Never use `partial` to make a file shorter; it is only for generated code. Move one job into a class of its own instead.
 - Fields of the class/record must be above methods.
 - Prefer to return class over tuples.
 - Prefer constant variables over magic numbers.
