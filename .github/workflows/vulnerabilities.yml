@@ -1,0 +1,76 @@
+# Fails when a NuGet package, direct or transitive, has a known vulnerability.
+# Kept apart from ci.yml so a newly published advisory does not block unrelated PRs.
+name: Vulnerabilities
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  pull_request:
+    branches: [develop, master]
+    paths:
+      - "Directory.Packages.props"
+      - "**/packages.lock.json"
+      - ".github/workflows/vulnerabilities.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vulnerabilities-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  vulnerable-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # Fails when a package reference changed without its packages.lock.json being updated.
+      - name: Restore
+        run: dotnet restore Hermes.slnx --locked-mode
+
+      # Exits 0 even when it finds vulnerable packages, so the report is checked in the next step.
+      - name: Audit
+        env:
+          REPORT_FILE: ${{ runner.temp }}/vulnerable.json
+        run: dotnet list Hermes.slnx package --vulnerable --include-transitive --format json > "$REPORT_FILE"
+
+      # Fails on a missing or invalid report, and on any vulnerable package.
+      - name: Fail on vulnerable packages
+        env:
+          REPORT_FILE: ${{ runner.temp }}/vulnerable.json
+        run: |
+          set -euo pipefail
+
+          if ! jq -e '.version == 1 and (.projects | type == "array")' "$REPORT_FILE" > /dev/null; then
+            echo "::error::dotnet list did not produce a valid vulnerability report"
+            exit 1
+          fi
+
+          findings=$(jq -r '
+            .projects[].frameworks[]?
+            | (.topLevelPackages[]? | . + {"kind": "direct"}),
+              (.transitivePackages[]? | . + {"kind": "transitive"})
+            | . as $package
+            | .vulnerabilities[]?
+            | [$package.kind, $package.id, $package.resolvedVersion, .severity, .advisoryurl]
+            | @tsv' "$REPORT_FILE")
+
+          if [ -n "$findings" ]; then
+            echo "Vulnerable packages (kind, package, version, severity, advisory):"
+            printf '%s\n' "$findings"
+            while IFS=$'\t' read -r kind package version severity advisory; do
+              echo "::error title=Vulnerable package::$package $version ($severity, $kind) $advisory"
+            done <<< "$findings"
+            exit 1
+          fi
+
+          echo "No vulnerable packages found."
