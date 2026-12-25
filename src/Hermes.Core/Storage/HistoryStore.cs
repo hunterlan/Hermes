@@ -11,6 +11,7 @@ namespace Hermes.Core.Storage;
 public sealed class HistoryStore(string directory, TimeProvider? timeProvider = null)
 {
     private const int MaxEntriesPerDay = 500;
+    private const int MaxDaysAwayAfterTimeZoneChange = 2;
     private const string FileExtension = ".jsonl";
     private const string DayFormat = "yyyy-MM-dd";
 
@@ -112,15 +113,23 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
     {
         lock (_lock)
         {
-            var file = FileFor(entry.Timestamp);
-            if (!File.Exists(file))
+            // After a time zone change the entry can sit in the file of a neighbouring day, so look there too.
+            foreach (var file in CandidateFilesFor(entry.Timestamp))
             {
+                if (!File.Exists(file))
+                {
+                    continue;
+                }
+                // Lines that can't be read are dropped by the rewrite; they were already reported when history loaded.
+                var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, [], SubjectFor(file));
+                if (entries.RemoveAll(e => e.Id == entry.Id) == 0)
+                {
+                    continue;
+                }
+
+                JsonFileStore.WriteLines(file, entries, HermesJsonContext.Default.HistoryEntry);
                 return;
             }
-            // Lines that can't be read are dropped by the rewrite; they were already reported when history loaded.
-            var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, [], SubjectFor(file));
-            entries.RemoveAll(e => e.Id == entry.Id);
-            JsonFileStore.WriteLines(file, entries, HermesJsonContext.Default.HistoryEntry);
         }
     }
 
@@ -162,6 +171,23 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(file), DayFormat, CultureInfo.InvariantCulture,
             DateTimeStyles.None, out day);
 
-    private string FileFor(DateTimeOffset timestamp) =>
-        Path.Combine(directory, timestamp.LocalDateTime.ToString(DayFormat, CultureInfo.InvariantCulture) + FileExtension);
+    /// <summary>
+    /// The file of the entry's day now, then the files of the days around it. Time zones are at most 26 hours apart,
+    /// so the day the entry was saved under is never more than two days away.
+    /// </summary>
+    private IEnumerable<string> CandidateFilesFor(DateTimeOffset timestamp)
+    {
+        var expected = timestamp.LocalDateTime;
+        yield return FileForDay(expected);
+        for (var distance = 1; distance <= MaxDaysAwayAfterTimeZoneChange; distance++)
+        {
+            yield return FileForDay(expected.AddDays(-distance));
+            yield return FileForDay(expected.AddDays(distance));
+        }
+    }
+
+    private string FileForDay(DateTime day) =>
+        Path.Combine(directory, day.ToString(DayFormat, CultureInfo.InvariantCulture) + FileExtension);
+
+    private string FileFor(DateTimeOffset timestamp) => FileForDay(timestamp.LocalDateTime);
 }
