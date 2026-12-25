@@ -6,11 +6,16 @@ namespace Hermes.Core.Formatting;
 
 public static class XmlFormatter
 {
+    /// <summary>
+    /// Formats the text as XML. Text with a DOCTYPE is refused and handed back
+    /// unchanged, so no entity is ever resolved from a response or request body.
+    /// </summary>
     public static bool TryFormat(string text, out string formatted)
     {
         try
         {
-            var doc = XDocument.Parse(text, LoadOptions.None);
+            using var reader = CreateUntrustedReader(text);
+            var doc = XDocument.Load(reader, LoadOptions.None);
             var sb = new StringBuilder();
             var settings = new XmlWriterSettings
             {
@@ -29,4 +34,11 @@ public static class XmlFormatter
             return false;
         }
     }
+
+    private static XmlReader CreateUntrustedReader(string text) => XmlReader.Create(new StringReader(text), new XmlReaderSettings
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        IgnoreWhitespace = true,
+    });
 }
