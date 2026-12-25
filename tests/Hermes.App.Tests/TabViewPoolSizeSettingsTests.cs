@@ -62,11 +62,11 @@ public class TabViewPoolSizeSettingsTests : IAsyncDisposable
         await dialog.SaveCommand.ExecuteAsync(null);
         UiTestHelpers.Pump();
 
-        Assert.Equal(7, vm.TabViewPoolSize);
+        Assert.Equal(7, vm.Tabs.TabViewPoolSize);
         Assert.Equal(7, host.MaxLiveViews);
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         window.Close();
@@ -79,13 +79,13 @@ public class TabViewPoolSizeSettingsTests : IAsyncDisposable
         CreateDialog();
 
         await _settings.UpdateAsync(new AppSettings { TabViewPoolSize = 500 });
-        Assert.Equal(SettingsDialogViewModel.MaxTabViewPoolSize, vm.TabViewPoolSize);
+        Assert.Equal(SettingsDialogViewModel.MaxTabViewPoolSize, vm.Tabs.TabViewPoolSize);
         await _settings.UpdateAsync(new AppSettings { TabViewPoolSize = -3 });
-        Assert.Equal(1, vm.TabViewPoolSize);
+        Assert.Equal(1, vm.Tabs.TabViewPoolSize);
 
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         window.Close();

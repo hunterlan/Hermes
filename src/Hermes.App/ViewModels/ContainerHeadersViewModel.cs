@@ -18,6 +18,7 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     private const string InheritedSection = "inherited";
 
     private readonly TabServices _services;
+    private readonly ITabHost _host;
     private readonly Guid _containerId;
     private readonly HeaderRevealState _revealState;
 
@@ -25,9 +26,10 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     private sealed record ContainerLocation(CollectionModel Collection, CollectionModel? OuterCollection,
         IReadOnlyList<FolderModel> Outer, FolderModel? Folder);
 
-    public ContainerHeadersViewModel(TabServices services, Guid containerId, bool isFolder)
+    public ContainerHeadersViewModel(TabServices services, ITabHost host, Guid containerId, bool isFolder)
     {
         _services = services;
+        _host = host;
         _containerId = containerId;
         IsFolder = isFolder;
         _revealState = new HeaderRevealState(services.Dialogs.CopyTextAsync);
@@ -206,7 +208,7 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
             OverriddenTagText = OverriddenHereTagText,
             SourceName = source.Name,
             IsSourceCollection = source.Kind == HeaderSourceKind.Collection,
-            OpenSource = () => _ = _services.OpenContainerAsync?.Invoke(source.Id),
+            OpenSource = () => _ = _host.OpenContainerAsync(source.Id),
             IsOverridden = header.State == HeaderState.Overridden,
         };
     }

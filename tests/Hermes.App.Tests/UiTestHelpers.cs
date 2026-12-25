@@ -27,7 +27,7 @@ internal static class UiTestHelpers
         App.Services.GetRequiredService<Services.WorkspaceService>()
             .TrySaveSessionAsync(new Core.Models.SessionState()).GetAwaiter().GetResult();
         var vm = new MainWindowViewModel(App.Services.GetRequiredService<TabServices>());
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         var window = new MainWindow { DataContext = vm, Width = 1400, Height = 860 };
         App.Services.GetRequiredService<Services.DialogService>().Owner = window;
         window.Show();

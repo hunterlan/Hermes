@@ -11,7 +11,8 @@ public abstract partial class ContainerTabViewModel : EntityTabViewModel, IAuthE
 {
     private readonly IRequestContainer _container;
 
-    protected ContainerTabViewModel(TabServices services, IRequestContainer container, Guid id, bool isFolder) : base(services)
+    protected ContainerTabViewModel(TabServices services, ITabHost host, IRequestContainer container, Guid id, bool isFolder)
+        : base(services, host)
     {
         _container = container;
         EntityId = id;
@@ -19,7 +20,7 @@ public abstract partial class ContainerTabViewModel : EntityTabViewModel, IAuthE
         Auth = services.CreateAuthEditor(allowInherit: isFolder, this);
         Auth.FailureActionRequested += OnAuthFailureActionRequested;
         Auth.Changed += UpdateDirty;
-        HeadersEditor = new ContainerHeadersViewModel(services, id, isFolder);
+        HeadersEditor = new ContainerHeadersViewModel(services, host, id, isFolder);
         HeadersEditor.Headers.Changed += UpdateDirty;
     }
 

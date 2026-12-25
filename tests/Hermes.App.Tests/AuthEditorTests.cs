@@ -53,8 +53,8 @@ public class AuthEditorTests
         var collection = await workspace.CreateCollectionAsync("Auth context " + Guid.NewGuid());
         try
         {
-            await vm.OpenCollectionAsync(collection);
-            var tab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenCollectionAsync(collection);
+            var tab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
             IAuthEditorContext context = tab;
 
             Assert.Null(context.ResolveInheritedAuth());
@@ -73,7 +73,7 @@ public class AuthEditorTests
     public void Token_requests_follow_the_request_SSL_setting()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         IAuthEditorContext context = tab;
         tab.Settings.VerifySslOverride = false;

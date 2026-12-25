@@ -75,7 +75,7 @@
             <Button Classes="icon" Width="28" Height="28" Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="Toggle sidebar (Ctrl+\)">
               <PathIcon Data="{StaticResource IconSidebar}" />
             </Button>
-            <Button Classes="ghost" Command="{Binding NewRequestCommand}" ToolTip.Tip="New request (Ctrl+T)" AutomationProperties.Name="New">
+            <Button Classes="ghost" Command="{Binding TabHost.NewRequestCommand}" ToolTip.Tip="New request (Ctrl+T)" AutomationProperties.Name="New">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing6}">
                 <PathIcon Width="14" Height="14" Data="{StaticResource IconPlus}" />
                 <TextBlock Text="New" />
@@ -162,7 +162,7 @@
                   </Grid>
                   <v:QuickLookTable DataContext="{Binding QuickLookGlobals}" Margin="14,0,14,8" />
 
-                  <Button Classes="picker-footer" Command="{Binding OpenEnvironmentMatrixCommand}">
+                  <Button Classes="picker-footer" Command="{Binding TabHost.OpenEnvironmentMatrixCommand}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Spacing8}">
                       <PathIcon Data="{StaticResource IconTable}" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}" />
                       <TextBlock Grid.Column="1" Text="Open environments matrix" VerticalAlignment="Center" />
@@ -218,11 +218,11 @@
       <Grid Grid.Column="1" RowDefinitions="Auto,*">
         <!-- tab strip -->
         <Border Background="{DynamicResource BgSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                Padding="8,6,8,0" IsVisible="{Binding IsTabStripVisible}">
+                Padding="8,6,8,0" IsVisible="{Binding Tabs.IsTabStripVisible}">
           <!-- The tabs scroll once they outgrow the strip; their width is capped in code so + stays right after the last tab or at the edge. -->
           <Grid Name="TabStripGrid" ColumnDefinitions="Auto,Auto">
             <ScrollViewer Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl Name="TabItems" ItemsSource="{Binding Tabs}">
+              <ItemsControl Name="TabItems" ItemsSource="{Binding Tabs.Items}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing2}" />
@@ -235,14 +235,14 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <Button Name="NewTabButton" Grid.Column="1" Classes="icon" Margin="4,0,0,2" VerticalAlignment="Center" Command="{Binding NewRequestCommand}" ToolTip.Tip="New tab (Ctrl+T)">
+            <Button Name="NewTabButton" Grid.Column="1" Classes="icon" Margin="4,0,0,2" VerticalAlignment="Center" Command="{Binding TabHost.NewRequestCommand}" ToolTip.Tip="New tab (Ctrl+T)">
               <PathIcon Data="{StaticResource IconPlus}" />
             </Button>
           </Grid>
         </Border>
 
         <!-- active tab, in a pool of views: recently used tabs stay alive, hidden, so switching back is instant -->
-        <c:TabViewHost Name="TabViews" Grid.Row="1" ActiveTab="{Binding ActiveTab}" Tabs="{Binding Tabs}" MaxLiveViews="{Binding TabViewPoolSize}">
+        <c:TabViewHost Name="TabViews" Grid.Row="1" ActiveTab="{Binding Tabs.ActiveTab}" Tabs="{Binding Tabs.Items}" MaxLiveViews="{Binding Tabs.TabViewPoolSize}">
           <c:TabViewHost.DataTemplates>
             <DataTemplate DataType="vm:RequestTabViewModel">
               <v:RequestTabView />
@@ -266,14 +266,14 @@
         </c:TabViewHost>
 
         <!-- no tabs -->
-        <ScrollViewer Grid.Row="1" Grid.RowSpan="1" IsVisible="{Binding !HasTabs}">
+        <ScrollViewer Grid.Row="1" Grid.RowSpan="1" IsVisible="{Binding !Tabs.HasTabs}">
           <StackPanel Width="440" Margin="56,48" HorizontalAlignment="Center" VerticalAlignment="Center">
             <PathIcon Data="{StaticResource IconLogo}" Width="40" Height="40" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
             <TextBlock Text="Send a request." FontSize="{StaticResource FontSizeDisplay}" FontWeight="SemiBold" Margin="0,14,0,6" TextAlignment="Center" />
             <TextBlock Classes="secondary" FontSize="{StaticResource FontSizeSubtitle}" TextWrapping="Wrap" Margin="0,0,0,24" TextAlignment="Center"
                        Text="There is no sign-up and no cloud. Everything is kept as plain JSON files in your data folder." />
             <StackPanel Spacing="{StaticResource Spacing10}">
-              <Button Classes="welcome" Command="{Binding NewRequestCommand}">
+              <Button Classes="welcome" Command="{Binding TabHost.NewRequestCommand}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <Border Classes="welcomeIcon"><PathIcon Data="{StaticResource IconPlus}" /></Border>
                   <StackPanel Grid.Column="1" Margin="14,0">
@@ -302,7 +302,7 @@
                   </StackPanel>
                 </Grid>
               </Button>
-              <Button Classes="welcome" Command="{Binding OpenManualCommand}" CommandParameter="{x:Null}">
+              <Button Classes="welcome" Command="{Binding TabHost.OpenManualCommand}" CommandParameter="{x:Null}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <Border Classes="welcomeIcon"><PathIcon Data="{StaticResource IconHelp}" /></Border>
                   <StackPanel Grid.Column="1" Margin="14,0">

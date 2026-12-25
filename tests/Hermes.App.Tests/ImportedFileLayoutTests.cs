@@ -30,7 +30,7 @@ public class ImportedFileLayoutTests
     public void The_tag_and_the_whole_path_are_visible(int windowWidth, ResponseLayout layout, string option)
     {
         var (window, viewModel) = UiTestHelpers.ShowMainWindow();
-        var tab = (RequestTabViewModel)viewModel.ActiveTab!;
+        var tab = (RequestTabViewModel)viewModel.Tabs.ActiveTab!;
         var previousLayout = tab.Response.Pane.IsSideBySide ? ResponseLayout.Horizontal : ResponseLayout.Vertical;
         try
         {

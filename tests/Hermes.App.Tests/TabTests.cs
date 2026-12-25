@@ -27,9 +27,9 @@ public class TabTests
     private static EmptyWindow ShowEmptyWindow()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         return new EmptyWindow(window, vm);
@@ -52,8 +52,8 @@ public class TabTests
         var (_, first, _) = await CreateRequestsAsync("Skipped headers");
         first.SkippedInheritedHeaders = ["X-Tenant"];
 
-        await vm.OpenRequestAsync(first);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenRequestAsync(first);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Name += " edited";
         await tab.SaveAsync();
 
@@ -70,8 +70,8 @@ public class TabTests
         var appVerifies = App.Services.GetRequiredService<SettingsService>().Current.VerifySsl;
         first.Settings.VerifySsl = appVerifies;
 
-        await vm.OpenRequestAsync(first);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenRequestAsync(first);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Name += " edited";
 
         Assert.Equal(appVerifies, tab.BuildModel().Settings.VerifySsl);
@@ -106,19 +106,19 @@ public class TabTests
         var (_, first, second) = await CreateRequestsAsync("Cancel");
         foreach (var request in new[] { first, second })
         {
-            await vm.OpenRequestAsync(request);
-            ((RequestTabViewModel)vm.ActiveTab!).Name += " edited";
+            await vm.TabHost.OpenRequestAsync(request);
+            ((RequestTabViewModel)vm.Tabs.ActiveTab!).Name += " edited";
         }
 
-        var closing = vm.CloseAllTabsCommand.ExecuteAsync(null);
+        var closing = vm.TabClosing.CloseAllTabsCommand.ExecuteAsync(null);
         Answer(window, "cancel");
 
         Assert.True(closing.IsCompleted);
         Assert.Empty(window.OwnedWindows);
-        Assert.Equal(2, vm.Tabs.Count);
-        foreach (var tab in vm.Tabs.ToList())
+        Assert.Equal(2, vm.Tabs.Items.Count);
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         window.Close();
@@ -128,11 +128,11 @@ public class TabTests
     public void Quitting_asks_about_edits_the_session_cannot_keep()
     {
         var (window, vm) = ShowEmptyWindow();
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         matrix.AddVariableCommand.Execute(null);
         matrix.Rows[^1].Name = "quitVar" + Guid.NewGuid().ToString("N")[..8];
-        Assert.True(vm.HasUnsavedEdits);
+        Assert.True(vm.TabClosing.HasUnsavedEdits);
 
         window.Close();
         window.Close(); // again while the prompt is up: still one prompt
@@ -142,7 +142,7 @@ public class TabTests
         window.Close();
         Answer(window, "discard");
         Assert.False(window.IsVisible);
-        vm.RemoveTab(matrix);
+        vm.Tabs.RemoveTab(matrix);
     }
 
     [AvaloniaFact]
@@ -167,7 +167,7 @@ public class TabTests
 
         var restored = new MainWindowViewModel(App.Services.GetRequiredService<TabServices>());
 
-        Assert.Equal(environments[1].Id, restored.ActiveTab?.EntityId);
+        Assert.Equal(environments[1].Id, restored.Tabs.ActiveTab?.EntityId);
         foreach (var env in environments)
         {
             await Workspace.DeleteEnvironmentAsync(env);
@@ -198,24 +198,24 @@ public class TabTests
     {
         var (window, vm) = ShowEmptyWindow();
         var (_, first, second) = await CreateRequestsAsync("Preview");
-        var before = vm.Tabs.Count;
+        var before = vm.Tabs.Items.Count;
 
-        await vm.PreviewRequestAsync(first);
-        var preview = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.PreviewRequestAsync(first);
+        var preview = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.True(preview.IsPreview);
 
-        await vm.PreviewRequestAsync(second);
-        Assert.Equal(before + 1, vm.Tabs.Count);
-        Assert.DoesNotContain(preview, vm.Tabs);
-        var edited = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.PreviewRequestAsync(second);
+        Assert.Equal(before + 1, vm.Tabs.Items.Count);
+        Assert.DoesNotContain(preview, vm.Tabs.Items);
+        var edited = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.Equal(second.Id, edited.RequestId);
 
         edited.UrlEditor.Url = "https://example.com/changed";
         Assert.False(edited.IsPreview);
 
-        await vm.PreviewRequestAsync(first);
-        Assert.Equal(before + 2, vm.Tabs.Count);
-        Assert.Contains(edited, vm.Tabs);
+        await vm.TabHost.PreviewRequestAsync(first);
+        Assert.Equal(before + 2, vm.Tabs.Items.Count);
+        Assert.Contains(edited, vm.Tabs.Items);
         window.Close();
     }
 
@@ -227,7 +227,7 @@ public class TabTests
         first.Method = "DELETE";
         first.Url = "https://api.test/palette-" + first.Id;
 
-        Assert.False(vm.HasTabs);
+        Assert.False(vm.Tabs.HasTabs);
         UiTestHelpers.Screenshot(window, "16-welcome");
 
         vm.OpenCommandPaletteCommand.Execute(null);
@@ -238,7 +238,7 @@ public class TabTests
 
         vm.CommandPalette.Run(hit);
         Assert.False(vm.CommandPalette.IsOpen);
-        Assert.Equal(first.Id, Assert.IsType<RequestTabViewModel>(vm.ActiveTab).RequestId);
+        Assert.Equal(first.Id, Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab).RequestId);
         window.Close();
     }
 
@@ -250,15 +250,15 @@ public class TabTests
         var (a, firstA, _) = await CreateRequestsAsync("Alpha", shared);
         var (b, firstB, _) = await CreateRequestsAsync("Beta", shared);
 
-        await vm.OpenRequestAsync(firstA);
-        var tabA = vm.ActiveTab!;
+        await vm.TabHost.OpenRequestAsync(firstA);
+        var tabA = vm.Tabs.ActiveTab!;
         Assert.Null(tabA.TitlePrefix);
 
-        await vm.OpenRequestAsync(firstB);
+        await vm.TabHost.OpenRequestAsync(firstB);
         Assert.Equal(a.Name, tabA.TitlePrefix);
-        Assert.Equal(b.Name, vm.ActiveTab!.TitlePrefix);
+        Assert.Equal(b.Name, vm.Tabs.ActiveTab!.TitlePrefix);
 
-        vm.RemoveTab(vm.ActiveTab);
+        vm.Tabs.RemoveTab(vm.Tabs.ActiveTab);
         Assert.Null(tabA.TitlePrefix);
         window.Close();
     }
@@ -269,16 +269,16 @@ public class TabTests
         var (window, vm) = ShowEmptyWindow();
         var (_, first, second) = await CreateRequestsAsync("Pin");
 
-        await vm.OpenRequestAsync(second);
-        await vm.OpenRequestAsync(first);
-        var pinned = vm.ActiveTab!;
-        vm.TogglePinCommand.Execute(pinned);
+        await vm.TabHost.OpenRequestAsync(second);
+        await vm.TabHost.OpenRequestAsync(first);
+        var pinned = vm.Tabs.ActiveTab!;
+        vm.Tabs.TogglePinCommand.Execute(pinned);
         Assert.True(pinned.IsPinned);
-        Assert.Same(pinned, vm.Tabs[0]);
+        Assert.Same(pinned, vm.Tabs.Items[0]);
 
-        vm.CloseAllTabsCommand.Execute(null);
+        vm.TabClosing.CloseAllTabsCommand.Execute(null);
         UiTestHelpers.Pump();
-        Assert.Same(pinned, Assert.Single(vm.Tabs));
+        Assert.Same(pinned, Assert.Single(vm.Tabs.Items));
         window.Close();
     }
 
@@ -305,9 +305,9 @@ public class TabTests
         finally
         {
             // Leave no drafts in the shared session for other tests.
-            foreach (var tab in vm.Tabs.ToList())
+            foreach (var tab in vm.Tabs.Items.ToList())
             {
-                vm.RemoveTab(tab);
+                vm.Tabs.RemoveTab(tab);
             }
 
             await Settings.UpdateAsync(original);
@@ -328,7 +328,7 @@ public class TabTests
 
     private static RequestTabViewModel EditActiveRequest(MainWindowViewModel vm)
     {
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = "https://example.com/edited-" + Guid.NewGuid();
         Assert.True(tab.IsDirty);
         return tab;
@@ -337,7 +337,7 @@ public class TabTests
     /// <summary>A settings dialog with Tabs switched off, about to be saved.</summary>
     private static SettingsDialogViewModel SettingsTurningTabsOff(MainWindowViewModel vm) =>
         new(Settings, App.Services.GetRequiredService<DialogService>(), App.Services.GetRequiredService<HttpClientProvider>(),
-            Workspace.DataDirectory, vm.CloseTabsForTurningTabsOffAsync)
+            Workspace.DataDirectory, vm.TabClosing.CloseTabsForTurningTabsOffAsync)
         { ShowTabs = false };
 
     private static string MessageOf(Avalonia.Controls.Window window)
@@ -369,25 +369,25 @@ public class TabTests
 
         var restored = new MainWindowViewModel(App.Services.GetRequiredService<TabServices>());
 
-        var only = Assert.IsType<RequestTabViewModel>(Assert.Single(restored.Tabs));
-        Assert.Same(only, restored.ActiveTab);
+        var only = Assert.IsType<RequestTabViewModel>(Assert.Single(restored.Tabs.Items));
+        Assert.Same(only, restored.Tabs.ActiveTab);
         Assert.Equal(first.Id, only.RequestId);
         Assert.Equal(draft.Url, only.UrlEditor.Url);
         Assert.True(only.IsDirty);
-        Assert.False(restored.IsTabStripVisible);
+        Assert.False(restored.Tabs.IsTabStripVisible);
         await Workspace.DeleteEnvironmentAsync(environment);
     });
 
     private static async Task<RequestTabViewModel> RestoreNeverSavedTabAsync(Action<RequestTabViewModel> edit)
     {
         var previousSession = Workspace.LoadSession();
-        using var original = new RequestTabViewModel(App.Services.GetRequiredService<TabServices>(), HttpRequestModel.CreateNew());
+        using var original = new RequestTabViewModel(App.Services.GetRequiredService<TabServices>(), new NullTabHost(), HttpRequestModel.CreateNew());
         edit(original);
         await Workspace.SaveSessionAsync(new SessionState { Tabs = [original.ToSession()], ActiveTabIndex = 0 });
         try
         {
             var restored = new MainWindowViewModel(App.Services.GetRequiredService<TabServices>());
-            return Assert.IsType<RequestTabViewModel>(Assert.Single(restored.Tabs));
+            return Assert.IsType<RequestTabViewModel>(Assert.Single(restored.Tabs.Items));
         }
         finally
         {
@@ -446,10 +446,10 @@ public class TabTests
     public Task Turning_tabs_off_closes_clean_tabs_only_once_confirmed() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (collection, first, second) = await CreateRequestsAsync("Turn off");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
-        FinishesAtOnce(vm.OpenCollectionAsync(collection));
-        FinishesAtOnce(vm.OpenRequestAsync(second));
-        var active = vm.ActiveTab!;
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenCollectionAsync(collection));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
+        var active = vm.Tabs.ActiveTab!;
         var dialog = SettingsTurningTabsOff(vm);
         var dialogClosed = false;
         dialog.CloseRequested += _ => dialogClosed = true;
@@ -462,7 +462,7 @@ public class TabTests
         Assert.True(Settings.Current.ShowTabs);
         Assert.True(dialog.ShowTabs);
         Assert.False(dialogClosed);
-        Assert.Equal(3, vm.Tabs.Count);
+        Assert.Equal(3, vm.Tabs.Items.Count);
 
         dialog.ShowTabs = false;
         saving = dialog.SaveCommand.ExecuteAsync(null);
@@ -472,18 +472,18 @@ public class TabTests
         await saving;
         Assert.False(Settings.Current.ShowTabs);
         Assert.True(dialogClosed);
-        Assert.Same(active, Assert.Single(vm.Tabs));
-        Assert.False(vm.IsTabStripVisible);
+        Assert.Same(active, Assert.Single(vm.Tabs.Items));
+        Assert.False(vm.Tabs.IsTabStripVisible);
     });
 
     [AvaloniaFact]
     public Task Turning_tabs_off_closes_pinned_tabs_too() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (_, first, second) = await CreateRequestsAsync("Turn off pinned");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
-        vm.TogglePinCommand.Execute(vm.ActiveTab);
-        FinishesAtOnce(vm.OpenRequestAsync(second));
-        var active = vm.ActiveTab!;
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
+        vm.Tabs.TogglePinCommand.Execute(vm.Tabs.ActiveTab);
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
+        var active = vm.Tabs.ActiveTab!;
 
         var saving = SettingsTurningTabsOff(vm).SaveCommand.ExecuteAsync(null);
         Assert.Contains("1 tab will be closed", MessageOf(window));
@@ -491,19 +491,19 @@ public class TabTests
 
         // The setting is written off the UI thread; the dialog finishes once it is on disk.
         await saving;
-        Assert.Same(active, Assert.Single(vm.Tabs));
+        Assert.Same(active, Assert.Single(vm.Tabs.Items));
     });
 
     [AvaloniaFact]
     public Task Turning_tabs_off_asks_to_save_each_unsaved_tab_and_stops_on_cancel() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (collection, first, second) = await CreateRequestsAsync("Turn off dirty");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         var firstTab = EditActiveRequest(vm);
-        FinishesAtOnce(vm.OpenRequestAsync(second));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
         var secondTab = EditActiveRequest(vm);
-        FinishesAtOnce(vm.OpenCollectionAsync(collection));
-        var active = vm.ActiveTab!;
+        FinishesAtOnce(vm.TabHost.OpenCollectionAsync(collection));
+        var active = vm.Tabs.ActiveTab!;
         var dialog = SettingsTurningTabsOff(vm);
         var dialogClosed = false;
         dialog.CloseRequested += _ => dialogClosed = true;
@@ -521,7 +521,7 @@ public class TabTests
         Assert.True(Settings.Current.ShowTabs);
         Assert.True(dialog.ShowTabs);
         Assert.False(dialogClosed);
-        Assert.Equal([secondTab, active], vm.Tabs);
+        Assert.Equal([secondTab, active], vm.Tabs.Items);
 
         // Again, saving the second: the setting is saved and only the active tab is left.
         dialog.ShowTabs = false;
@@ -535,7 +535,7 @@ public class TabTests
         await saving;
         Assert.False(Settings.Current.ShowTabs);
         Assert.True(dialogClosed);
-        Assert.Same(active, Assert.Single(vm.Tabs));
+        Assert.Same(active, Assert.Single(vm.Tabs.Items));
         Assert.Equal(savedUrl, StoredUrl(second.Id));
         Assert.Equal(first.Url, StoredUrl(first.Id));
     });
@@ -544,8 +544,8 @@ public class TabTests
     public Task Turning_tabs_off_keeps_the_active_tab_even_when_unsaved() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (_, first, second) = await CreateRequestsAsync("Turn off active dirty");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
-        FinishesAtOnce(vm.OpenRequestAsync(second));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
         var active = EditActiveRequest(vm);
 
         var saving = SettingsTurningTabsOff(vm).SaveCommand.ExecuteAsync(null);
@@ -554,7 +554,7 @@ public class TabTests
         Assert.Empty(window.OwnedWindows);
         await saving;
         Assert.False(Settings.Current.ShowTabs);
-        Assert.Same(active, Assert.Single(vm.Tabs));
+        Assert.Same(active, Assert.Single(vm.Tabs.Items));
         Assert.True(active.IsDirty);
     });
 
@@ -562,7 +562,7 @@ public class TabTests
     public Task Turning_tabs_off_with_one_tab_does_not_ask() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (_, first, _) = await CreateRequestsAsync("Turn off single");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         var only = EditActiveRequest(vm);
 
         var saving = SettingsTurningTabsOff(vm).SaveCommand.ExecuteAsync(null);
@@ -572,7 +572,7 @@ public class TabTests
         Assert.Empty(window.OwnedWindows);
         await saving;
         Assert.False(Settings.Current.ShowTabs);
-        Assert.Same(only, Assert.Single(vm.Tabs));
+        Assert.Same(only, Assert.Single(vm.Tabs.Items));
     });
 
     [AvaloniaFact]
@@ -585,14 +585,14 @@ public class TabTests
 
         Func<Task>[] opens =
         [
-            () => vm.OpenRequestAsync(first), () => vm.OpenFolderAsync(folder), () => vm.OpenCollectionAsync(collection),
-            () => vm.OpenEnvironmentAsync(environment), () => vm.NewRequestCommand.ExecuteAsync(null),
+            () => vm.TabHost.OpenRequestAsync(first), () => vm.TabHost.OpenFolderAsync(folder), () => vm.TabHost.OpenCollectionAsync(collection),
+            () => vm.TabHost.OpenEnvironmentAsync(environment), () => vm.TabHost.NewRequestCommand.ExecuteAsync(null),
         ];
         foreach (var open in opens)
         {
             FinishesAtOnce(open());
-            Assert.Single(vm.Tabs);
-            Assert.False(vm.IsTabStripVisible);
+            Assert.Single(vm.Tabs.Items);
+            Assert.False(vm.Tabs.IsTabStripVisible);
         }
         await Workspace.DeleteEnvironmentAsync(environment);
     });
@@ -602,11 +602,11 @@ public class TabTests
     {
         var (_, first, second) = await CreateRequestsAsync("Pinned");
 
-        FinishesAtOnce(vm.OpenRequestAsync(first));
-        vm.TogglePinCommand.Execute(vm.ActiveTab);
-        FinishesAtOnce(vm.OpenRequestAsync(second));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
+        vm.Tabs.TogglePinCommand.Execute(vm.Tabs.ActiveTab);
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
 
-        Assert.Equal(second.Id, Assert.Single(vm.Tabs).EntityId);
+        Assert.Equal(second.Id, Assert.Single(vm.Tabs.Items).EntityId);
     });
 
     private static string StoredUrl(Guid requestId) => ((HttpRequestModel)Workspace.Find(requestId)!.Node).Url;
@@ -615,22 +615,22 @@ public class TabTests
     public Task Without_tabs_opening_while_the_tab_is_unsaved_asks_to_save_it_first() => WithTabsOffAsync(async (window, vm) =>
     {
         var (_, first, second) = await CreateRequestsAsync("Prompt");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         var firstTab = EditActiveRequest(vm);
 
         // Cancel: nothing changes and the new request isn't opened.
-        var opening = vm.NewRequestCommand.ExecuteAsync(null);
+        var opening = vm.TabHost.NewRequestCommand.ExecuteAsync(null);
         Assert.Contains($"\"{firstTab.Title}\" has unsaved changes", MessageOf(window));
         Answer(window, "cancel");
         Assert.True(opening.IsCompleted);
-        Assert.Same(firstTab, Assert.Single(vm.Tabs));
+        Assert.Same(firstTab, Assert.Single(vm.Tabs.Items));
         Assert.True(firstTab.IsDirty);
 
         // Don't save: the edits are dropped and the item replaces the tab.
-        opening = vm.OpenRequestAsync(second);
+        opening = vm.TabHost.OpenRequestAsync(second);
         Answer(window, "discard");
         Assert.True(opening.IsCompleted);
-        Assert.Equal(second.Id, Assert.Single(vm.Tabs).EntityId);
+        Assert.Equal(second.Id, Assert.Single(vm.Tabs.Items).EntityId);
         Assert.Equal(first.Url, StoredUrl(first.Id));
 
         // Save: the edits are saved, then the item (here from History) replaces the tab.
@@ -640,25 +640,25 @@ public class TabTests
         // The save is written off the UI thread; the item opens once it is on disk.
         await opening;
         Assert.Equal(editedUrl, StoredUrl(second.Id));
-        Assert.False(Assert.IsType<RequestTabViewModel>(Assert.Single(vm.Tabs)).IsPersisted);
-        Assert.False(vm.IsTabStripVisible);
+        Assert.False(Assert.IsType<RequestTabViewModel>(Assert.Single(vm.Tabs.Items)).IsPersisted);
+        Assert.False(vm.Tabs.IsTabStripVisible);
     });
 
     [AvaloniaFact]
     public Task Without_tabs_a_save_that_does_not_happen_keeps_the_tab() => WithTabsOffAsync(async (window, vm) =>
     {
         var (_, first, _) = await CreateRequestsAsync("Failed save");
-        FinishesAtOnce(vm.NewRequestCommand.ExecuteAsync(null));
+        FinishesAtOnce(vm.TabHost.NewRequestCommand.ExecuteAsync(null));
         var neverSaved = EditActiveRequest(vm);
 
         // Saving a new request asks where to put it; closing that dialog means nothing was saved.
-        var opening = vm.OpenRequestAsync(first);
+        var opening = vm.TabHost.OpenRequestAsync(first);
         Answer(window, "save");
         Assert.IsType<SaveRequestDialog>(Assert.Single(window.OwnedWindows)).Close();
         UiTestHelpers.Pump();
 
         Assert.True(opening.IsCompleted);
-        Assert.Same(neverSaved, Assert.Single(vm.Tabs));
+        Assert.Same(neverSaved, Assert.Single(vm.Tabs.Items));
         Assert.True(neverSaved.IsDirty);
     });
 
@@ -673,17 +673,17 @@ public class TabTests
 
         // A History draft shows as modified from the start, yet the next entry replaces it without asking.
         FinishesAtOnce(vm.History.OpenCommand.ExecuteAsync(historyA));
-        Assert.True(vm.ActiveTab!.IsDirty);
+        Assert.True(vm.Tabs.ActiveTab!.IsDirty);
         FinishesAtOnce(vm.History.OpenCommand.ExecuteAsync(historyB));
         UiTestHelpers.Pump();
         Assert.Empty(window.OwnedWindows);
-        Assert.Equal(historyB.Entry.Request.Url, Assert.IsType<RequestTabViewModel>(Assert.Single(vm.Tabs)).UrlEditor.Url);
+        Assert.Equal(historyB.Entry.Request.Url, Assert.IsType<RequestTabViewModel>(Assert.Single(vm.Tabs.Items)).UrlEditor.Url);
 
         var edited = EditActiveRequest(vm);
         var opening = vm.History.OpenCommand.ExecuteAsync(historyA);
         Answer(window, "cancel");
         Assert.True(opening.IsCompleted);
-        Assert.Same(edited, Assert.Single(vm.Tabs));
+        Assert.Same(edited, Assert.Single(vm.Tabs.Items));
         return Task.CompletedTask;
     });
 
@@ -693,13 +693,13 @@ public class TabTests
         var import = new ImportResult();
         ImportService.ImportText("curl https://example.com/imported", import);
         FinishesAtOnce(vm.ApplyImportAsync(import));
-        var draft = Assert.Single(vm.Tabs);
+        var draft = Assert.Single(vm.Tabs.Items);
 
-        var opening = vm.NewRequestCommand.ExecuteAsync(null);
+        var opening = vm.TabHost.NewRequestCommand.ExecuteAsync(null);
         Answer(window, "cancel");
 
         Assert.True(opening.IsCompleted);
-        Assert.Same(draft, Assert.Single(vm.Tabs));
+        Assert.Same(draft, Assert.Single(vm.Tabs.Items));
         return Task.CompletedTask;
     });
 
@@ -707,28 +707,28 @@ public class TabTests
     public Task Without_tabs_opening_the_current_item_does_not_ask() => WithTabsOffAsync(async (window, vm) =>
     {
         var (_, first, _) = await CreateRequestsAsync("Current");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         var tab = EditActiveRequest(vm);
 
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         UiTestHelpers.Pump();
 
         Assert.Empty(window.OwnedWindows);
-        Assert.Same(tab, Assert.Single(vm.Tabs));
+        Assert.Same(tab, Assert.Single(vm.Tabs.Items));
     });
 
     [AvaloniaFact]
     public Task With_tabs_an_item_opens_beside_an_unsaved_tab_without_asking() => WithShowTabsAsync(true, async (window, vm) =>
     {
         var (_, first, second) = await CreateRequestsAsync("Tabs on");
-        FinishesAtOnce(vm.OpenRequestAsync(first));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(first));
         var dirty = EditActiveRequest(vm);
 
-        FinishesAtOnce(vm.OpenRequestAsync(second));
+        FinishesAtOnce(vm.TabHost.OpenRequestAsync(second));
         UiTestHelpers.Pump();
 
         Assert.Empty(window.OwnedWindows);
-        Assert.Equal([dirty.RequestId, second.Id], vm.Tabs.Select(t => t.EntityId));
-        Assert.True(vm.IsTabStripVisible);
+        Assert.Equal([dirty.RequestId, second.Id], vm.Tabs.Items.Select(t => t.EntityId));
+        Assert.True(vm.Tabs.IsTabStripVisible);
     });
 }

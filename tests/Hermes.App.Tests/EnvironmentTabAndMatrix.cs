@@ -18,9 +18,9 @@ internal static class EnvironmentTabAndMatrix
         OpenBothAsync(TempWorkspace temp, EnvironmentModel environment)
     {
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenEnvironmentAsync(environment);
-        await main.OpenEnvironmentMatrixAsync();
-        return (main, main.Tabs.OfType<EnvironmentTabViewModel>().Single(), main.Tabs.OfType<EnvironmentMatrixTabViewModel>().Single());
+        await main.TabHost.OpenEnvironmentAsync(environment);
+        await main.TabHost.OpenEnvironmentMatrixAsync();
+        return (main, main.Tabs.Items.OfType<EnvironmentTabViewModel>().Single(), main.Tabs.Items.OfType<EnvironmentMatrixTabViewModel>().Single());
     }
 
     public static MatrixCell CellOf(EnvironmentMatrixTabViewModel matrix, string name, EnvironmentModel environment) =>

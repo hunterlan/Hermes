@@ -25,8 +25,8 @@ public class InheritedVariablesTests
         try
         {
             vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == stagingEnvironment);
-            await vm.OpenCollectionAsync(collection);
-            var tab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenCollectionAsync(collection);
+            var tab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
             tab.SelectedSection = 1;
             SelectBearer(tab.Auth);
             UiTestHelpers.Pump();
@@ -62,8 +62,8 @@ public class InheritedVariablesTests
         try
         {
             vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == stagingEnvironment);
-            await vm.OpenFolderAsync(folder);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(folder);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             tab.SelectedSection = 1;
             SelectBearer(tab.Auth);
             UiTestHelpers.Pump();
@@ -94,7 +94,7 @@ public class InheritedVariablesTests
         try
         {
             vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == environment);
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Params.Load([new KeyValueItem("page", "1")]);
             tab.HeadersEditor.Headers.Load([new KeyValueItem("Accept", "application/json")]);
             SelectBearer(tab.Auth);
@@ -123,7 +123,7 @@ public class InheritedVariablesTests
         var environment = await CreateEnvironmentAsync("requestVar");
         try
         {
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
             var urlBox = VisibleBoxes(window).Single(box => box.PlaceholderText == "Enter URL or paste cURL");
             Assert.False(urlBox.Variables!.TryGet("requestVar", out _));

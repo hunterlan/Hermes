@@ -19,7 +19,7 @@ public class RequestFailureViewTests
     private static async Task<SentRequest> SendAsync(string url, Action<RequestTabViewModel>? configure = null)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = url;
         configure?.Invoke(tab);
         await tab.Sending.SendCommand.ExecuteAsync(null);
@@ -109,7 +109,7 @@ public class RequestFailureViewTests
     public void Chosen_file_replaces_the_binary_path_that_failed()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Body.SelectedBodyMode = RequestBodyViewModel.BodyModes.Single(mode => mode.Value == BodyMode.Binary);
         tab.Body.BinaryFilePath = "/old/payload.bin";
 
@@ -123,7 +123,7 @@ public class RequestFailureViewTests
     public void Chosen_file_does_not_overwrite_a_binary_variable_and_shows_the_body_instead()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Body.SelectedBodyMode = RequestBodyViewModel.BodyModes.Single(mode => mode.Value == BodyMode.Binary);
         tab.Body.BinaryFilePath = "{{payloadFile}}";
         tab.Sections.BodyExpanded = false;
@@ -142,7 +142,7 @@ public class RequestFailureViewTests
     public async Task Choose_file_for_a_path_from_a_variable_shows_the_body_without_asking_for_a_file()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Body.SelectedBodyMode = RequestBodyViewModel.BodyModes.Single(mode => mode.Value == BodyMode.Binary);
         tab.Body.BinaryFilePath = "{{payloadFile}}";
         tab.Sections.BodyExpanded = false;
@@ -163,7 +163,7 @@ public class RequestFailureViewTests
     public void Chosen_file_replaces_only_the_form_data_rows_with_the_failed_path()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Body.SelectedBodyMode = RequestBodyViewModel.BodyModes.Single(mode => mode.Value == BodyMode.FormData);
         tab.Body.FormData.Load([
             new KeyValueItem("a", "/old/a.txt") { Kind = KeyValueKind.File },

@@ -21,7 +21,7 @@ public class TabStripTests
             var scroller = window.FindControl<ScrollViewer>("TabScroller")!;
             Assert.True(scroller.Extent.Width > scroller.Viewport.Width);
             // New tabs open right after the active one, so the newest tab is the active one.
-            Assert.True(IsInView(scroller, TabContainer(window, vm.Tabs.IndexOf(vm.ActiveTab!))));
+            Assert.True(IsInView(scroller, TabContainer(window, vm.Tabs.Items.IndexOf(vm.Tabs.ActiveTab!))));
             Assert.True(IsButtonInsideWindow(window));
         }
         finally
@@ -38,7 +38,7 @@ public class TabStripTests
         {
             var scroller = window.FindControl<ScrollViewer>("TabScroller")!;
 
-            vm.ActiveTab = vm.Tabs[0];
+            vm.Tabs.ActiveTab = vm.Tabs.Items[0];
             UiTestHelpers.Pump();
 
             Assert.Equal(0, scroller.Offset.X);
@@ -96,8 +96,8 @@ public class TabStripTests
             var scroller = window.FindControl<ScrollViewer>("TabScroller")!;
             Assert.True(scroller.Extent.Width <= scroller.Viewport.Width);
 
-            var lastTabRight = TabContainer(window, vm.Tabs.Count - 1).TranslatePoint(
-                new Point(TabContainer(window, vm.Tabs.Count - 1).Bounds.Width, 0), window)!.Value.X;
+            var lastTabRight = TabContainer(window, vm.Tabs.Items.Count - 1).TranslatePoint(
+                new Point(TabContainer(window, vm.Tabs.Items.Count - 1).Bounds.Width, 0), window)!.Value.X;
             var buttonLeft = window.FindControl<Button>("NewTabButton")!.TranslatePoint(new Point(0, 0), window)!.Value.X;
             var gap = buttonLeft - lastTabRight;
             Assert.InRange(gap, 0, NewTabGapTolerance);
@@ -120,7 +120,7 @@ public class TabStripTests
         RemoveAllTabs(vm);
         for (var i = 0; i < tabCount; i++)
         {
-            vm.NewRequestCommand.Execute(null);
+            vm.TabHost.NewRequestCommand.Execute(null);
         }
 
         UiTestHelpers.Pump();
@@ -135,9 +135,9 @@ public class TabStripTests
 
     private static void RemoveAllTabs(MainWindowViewModel vm)
     {
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
     }
 

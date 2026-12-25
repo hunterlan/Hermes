@@ -29,7 +29,7 @@ public class RequestTabSendTests
         var collection = await temp.Workspace.CreateCollectionAsync("Pets");
         var request = new HttpRequestModel { Name = "List", Url = url };
         await temp.Workspace.AddNodeAsync(collection, null, request);
-        return new TabFixture(new RequestTabViewModel(services, request), request, window);
+        return new TabFixture(new RequestTabViewModel(services, new NullTabHost(), request), request, window);
     }
 
     /// <summary>Answers once <paramref name="answer"/> is completed, or never if the test is over first.</summary>

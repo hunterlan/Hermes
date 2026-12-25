@@ -35,7 +35,7 @@ public class SavedResponsesLoadTests
     {
         using var temp = new TempWorkspace();
         var request = await SavedRequestWithResponsesAsync(temp, 200, 201, 202);
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), ModelCloner.Clone(request));
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), ModelCloner.Clone(request));
 
         Assert.False(tab.Response.Saved.HasItems);
         Assert.True(tab.Response.IsEmpty);
@@ -54,7 +54,7 @@ public class SavedResponsesLoadTests
     {
         using var temp = new TempWorkspace();
         var request = await SavedRequestWithResponsesAsync(temp, 200, 201);
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), ModelCloner.Clone(request));
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), ModelCloner.Clone(request));
         Assert.False(tab.Response.Saved.HasItems);
 
         tab.IsActive = true;
@@ -85,14 +85,14 @@ public class SavedResponsesLoadTests
         });
 
         using var vm = new MainWindowViewModel(RequestTabTestServices.Create(temp));
-        var requestTab = vm.Tabs.OfType<RequestTabViewModel>().Single();
+        var requestTab = vm.Tabs.Items.OfType<RequestTabViewModel>().Single();
         await temp.Workspace.FlushWritesAsync();
 
         Assert.True(requestTab.IsDirty);
         Assert.False(requestTab.Response.Saved.HasItems);
         Assert.Empty(temp.Problems);
 
-        vm.ActiveTab = requestTab;
+        vm.Tabs.ActiveTab = requestTab;
         await requestTab.LoadSavedResponsesAsync();
 
         Assert.Equal("Saved · 2 earlier responses", requestTab.Response.Saved.Label);
@@ -106,7 +106,7 @@ public class SavedResponsesLoadTests
         var secrets = new GatedSecretStore();
         using var temp = new TempWorkspace(secrets);
         var request = await SavedRequestWithResponsesAsync(temp, 200);
-        var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), ModelCloner.Clone(request));
+        var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), ModelCloner.Clone(request));
         var holdQueue = await HoldTheQueueAsync(temp, secrets);
 
         var loading = tab.LoadSavedResponsesAsync();
@@ -125,7 +125,7 @@ public class SavedResponsesLoadTests
         var secrets = new GatedSecretStore();
         using var temp = new TempWorkspace(secrets);
         var request = await SavedRequestWithResponsesAsync(temp, 200, 201);
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), ModelCloner.Clone(request));
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), ModelCloner.Clone(request));
         var holdQueue = await HoldTheQueueAsync(temp, secrets);
 
         var loading = tab.LoadSavedResponsesAsync();

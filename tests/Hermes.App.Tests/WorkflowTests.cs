@@ -42,14 +42,14 @@ public class WorkflowTests
 
         var collection = Assert.Single(Workspace.Collections, c => c.Id == result.Collections[0].Id);
         Assert.Equal("Imported API", collection.Name);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.Equal("https://api.example.com/health", tab.UrlEditor.Url);
         Assert.True(tab.IsDirty);
 
         // Open the imported POST request: body and collection variables come along.
         var create = (HttpRequestModel)((FolderModel)collection.Items[0]).Items[1];
-        await vm.OpenRequestAsync(create);
-        var createTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenRequestAsync(create);
+        var createTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.True(createTab.Body.IsBodyRaw);
         Assert.Equal("{\"name\":\"Ada\"}", createTab.Body.RawBody);
         Assert.True(createTab.Preview.Variables.TryGet("base", out var baseUrl));
@@ -67,51 +67,51 @@ public class WorkflowTests
         var request = new HttpRequestModel { Name = "Persisted", Url = "https://example.com/a" };
         await Workspace.AddNodeAsync(collection, null, request);
 
-        await vm.OpenRequestAsync(request);
-        var persistedTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenRequestAsync(request);
+        var persistedTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         persistedTab.UrlEditor.Url = "https://example.com/changed";
-        vm.NewRequestCommand.Execute(null);
-        var draftTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var draftTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         draftTab.UrlEditor.Url = "https://example.com/draft";
-        await vm.OpenCollectionAsync(collection);
+        await vm.TabHost.OpenCollectionAsync(collection);
 
         await vm.SaveSessionAsync();
         window.Close();
 
         // A fresh view model (as on next launch) restores from session.json.
         var restored = new MainWindowViewModel(TabServices);
-        var restoredPersisted = restored.Tabs.OfType<RequestTabViewModel>().Single(t => t.RequestId == request.Id);
+        var restoredPersisted = restored.Tabs.Items.OfType<RequestTabViewModel>().Single(t => t.RequestId == request.Id);
         Assert.Equal("https://example.com/changed", restoredPersisted.UrlEditor.Url);
         Assert.True(restoredPersisted.IsDirty);
         Assert.True(restoredPersisted.IsPersisted);
 
-        var restoredDraft = restored.Tabs.OfType<RequestTabViewModel>().Single(t => t.RequestId == draftTab.RequestId);
+        var restoredDraft = restored.Tabs.Items.OfType<RequestTabViewModel>().Single(t => t.RequestId == draftTab.RequestId);
         Assert.Equal("https://example.com/draft", restoredDraft.UrlEditor.Url);
         Assert.False(restoredDraft.IsPersisted);
 
-        Assert.Contains(restored.Tabs, t => t is CollectionTabViewModel && t.EntityId == collection.Id);
-        Assert.IsType<CollectionTabViewModel>(restored.ActiveTab);
+        Assert.Contains(restored.Tabs.Items, t => t is CollectionTabViewModel && t.EntityId == collection.Id);
+        Assert.IsType<CollectionTabViewModel>(restored.Tabs.ActiveTab);
     }
 
     [AvaloniaFact]
     public async Task Session_restores_each_tabs_response_pane()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var collapsedTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var collapsedTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         collapsedTab.Response.Pane.ResponseSplitRatio = 0.25;
         collapsedTab.Response.Pane.ToggleCollapsedCommand.Execute(null);
-        vm.NewRequestCommand.Execute(null);
-        var splitTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var splitTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         splitTab.Response.Pane.ResponseSplitRatio = 0.7;
 
         await vm.SaveSessionAsync();
         window.Close();
 
         var restored = new MainWindowViewModel(TabServices);
-        var restoredCollapsed = restored.Tabs.OfType<RequestTabViewModel>().Single(t => t.RequestId == collapsedTab.RequestId);
+        var restoredCollapsed = restored.Tabs.Items.OfType<RequestTabViewModel>().Single(t => t.RequestId == collapsedTab.RequestId);
         Assert.True(restoredCollapsed.Response.Pane.IsResponseCollapsed);
         Assert.Equal(0.25, restoredCollapsed.Response.Pane.ResponseSplitRatio);
-        var restoredSplit = restored.Tabs.OfType<RequestTabViewModel>().Single(t => t.RequestId == splitTab.RequestId);
+        var restoredSplit = restored.Tabs.Items.OfType<RequestTabViewModel>().Single(t => t.RequestId == splitTab.RequestId);
         Assert.False(restoredSplit.Response.Pane.IsResponseCollapsed);
         Assert.Equal(0.7, restoredSplit.Response.Pane.ResponseSplitRatio);
     }
@@ -125,7 +125,7 @@ public class WorkflowTests
         try
         {
             var dialog = new SettingsDialogViewModel(settings, App.Services.GetRequiredService<DialogService>(),
-                App.Services.GetRequiredService<HttpClientProvider>(), Workspace.DataDirectory, vm.CloseTabsForTurningTabsOffAsync);
+                App.Services.GetRequiredService<HttpClientProvider>(), Workspace.DataDirectory, vm.TabClosing.CloseTabsForTurningTabsOffAsync);
             dialog.SelectedLayout = dialog.Layouts.Single(l => l.Value == ResponseLayout.Horizontal);
             dialog.SelectedTheme = dialog.Themes.Single(t => t.Value == ThemePreference.Light);
             dialog.TimeoutText = "1500";
@@ -134,8 +134,8 @@ public class WorkflowTests
             Assert.Equal(ResponseLayout.Horizontal, settings.Current.Layout);
             Assert.Equal(1500, settings.Current.RequestTimeoutMs);
 
-            vm.NewRequestCommand.Execute(null);
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            vm.TabHost.NewRequestCommand.Execute(null);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Url = "https://example.com";
             var prepared = RequestPreparer.Prepare(tab.BuildModel(), Workspace.CreateContext(tab.RequestId));
             Assert.Equal(1500, prepared.TimeoutMs);
@@ -154,8 +154,8 @@ public class WorkflowTests
     {
         using var server = new JsonServer();
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        vm.NewRequestCommand.Execute(null);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = server.Url;
         await tab.Sending.SendCommand.ExecuteAsync(null);
 
@@ -174,8 +174,8 @@ public class WorkflowTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            vm.NewRequestCommand.Execute(null);
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            vm.TabHost.NewRequestCommand.Execute(null);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Url = "https://example.com/items/{{$guid}}";
             tab.ApplyPendingEdits();
 
@@ -200,8 +200,8 @@ public class WorkflowTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            vm.NewRequestCommand.Execute(null);
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            vm.TabHost.NewRequestCommand.Execute(null);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Url = url;
 
             Assert.Equal(expectedVisible, tab.UrlEditor.HasUrlSubstitutions);
@@ -218,8 +218,8 @@ public class WorkflowTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            vm.NewRequestCommand.Execute(null);
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            vm.TabHost.NewRequestCommand.Execute(null);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Url = "https://example.com/users";
             var raised = new List<string?>();
             tab.UrlEditor.PropertyChanged += (_, e) => raised.Add(e.PropertyName);

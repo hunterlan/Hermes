@@ -22,8 +22,8 @@ public class ContainerTabHeaderTests
         var collection = await Workspace.CreateCollectionAsync("Header " + Guid.NewGuid());
         try
         {
-            await vm.OpenCollectionAsync(collection);
-            var tab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenCollectionAsync(collection);
+            var tab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
 
             var header = Assert.Single(window.GetVisualDescendants().OfType<ContainerTabHeader>());
@@ -53,8 +53,8 @@ public class ContainerTabHeaderTests
         await Workspace.AddNodeAsync(collection, null, folder);
         try
         {
-            await vm.OpenFolderAsync(folder);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(folder);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
 
             var header = Assert.Single(window.GetVisualDescendants().OfType<ContainerTabHeader>());
@@ -78,13 +78,13 @@ public class ContainerTabHeaderTests
         await Workspace.AddNodeAsync(collection, null, folder);
         try
         {
-            await vm.OpenCollectionAsync(collection);
-            ((CollectionTabViewModel)vm.ActiveTab!).SelectedSection = 1;
+            await vm.TabHost.OpenCollectionAsync(collection);
+            ((CollectionTabViewModel)vm.Tabs.ActiveTab!).SelectedSection = 1;
             UiTestHelpers.Pump();
             Assert.Contains(AuthorizationTexts(window), text => text.EndsWith("in this collection that inherits auth from its parent."));
 
-            await vm.OpenFolderAsync(folder);
-            ((FolderTabViewModel)vm.ActiveTab!).SelectedSection = 1;
+            await vm.TabHost.OpenFolderAsync(folder);
+            ((FolderTabViewModel)vm.Tabs.ActiveTab!).SelectedSection = 1;
             UiTestHelpers.Pump();
             Assert.Contains(AuthorizationTexts(window), text => text.EndsWith("in this folder that inherits auth from its parent."));
         }
@@ -107,8 +107,8 @@ public class ContainerTabHeaderTests
         var environment = await Workspace.CreateEnvironmentAsync("Header " + Guid.NewGuid());
         try
         {
-            await vm.OpenEnvironmentAsync(environment);
-            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenEnvironmentAsync(environment);
+            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
 
             var header = Assert.Single(window.GetVisualDescendants().OfType<ContainerTabHeader>());
@@ -134,7 +134,7 @@ public class ContainerTabHeaderTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            await vm.OpenEnvironmentAsync(Workspace.Globals);
+            await vm.TabHost.OpenEnvironmentAsync(Workspace.Globals);
             UiTestHelpers.Pump();
 
             var header = Assert.Single(window.GetVisualDescendants().OfType<ContainerTabHeader>());

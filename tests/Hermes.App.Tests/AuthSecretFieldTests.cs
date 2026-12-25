@@ -69,7 +69,7 @@ public class AuthSecretFieldTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.Auth.Load(Bearer(Token));
             tab.Auth.BearerTokenSecret.ToggleRevealCommand.Execute(null);
             Assert.False(tab.Auth.BearerTokenSecret.ShowMask);

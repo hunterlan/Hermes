@@ -11,7 +11,7 @@ namespace Hermes.App.Tests;
 public class RequestTabPropertiesTests
 {
     private static RequestTabViewModel OpenTab(TempWorkspace temp) =>
-        new(RequestTabTestServices.Create(temp), new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe" });
+        new(RequestTabTestServices.Create(temp), new NullTabHost(), new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe" });
 
     [AvaloniaFact]
     public async Task Renaming_marks_the_tab_dirty_and_the_old_name_makes_it_clean_again()

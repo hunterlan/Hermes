@@ -28,9 +28,9 @@ public class QuitWithDraftsTests
 
     private static RequestTabViewModel OpenEditedRequest(MainWindowViewModel viewModel)
     {
-        viewModel.NewRequestCommand.Execute(null);
+        viewModel.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
-        var tab = Assert.IsType<RequestTabViewModel>(viewModel.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(viewModel.Tabs.ActiveTab);
         tab.UrlEditor.Url = "https://example.com/draft";
         Assert.True(tab.IsDirty);
         Assert.True(tab.KeepsDraftInSession);

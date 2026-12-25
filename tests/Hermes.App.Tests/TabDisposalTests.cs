@@ -22,12 +22,12 @@ public class TabDisposalTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var workspace = App.Services.GetRequiredService<Services.WorkspaceService>();
         var historyBefore = workspace.History.Count;
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = server.Url;
 
         tab.Sending.SendButtonCommand.Execute(null);
         await UiTestHelpers.WaitUntil(() => tab.Sending.IsSending);
-        vm.RemoveTab(tab);
+        vm.Tabs.RemoveTab(tab);
         await UiTestHelpers.WaitUntil(() => !tab.Sending.IsSending);
 
         Assert.False(tab.Response.HasResponse);

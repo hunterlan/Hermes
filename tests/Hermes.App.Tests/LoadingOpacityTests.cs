@@ -14,7 +14,7 @@ public class LoadingOpacityTests
     public void The_response_items_dim_while_loading_and_return_when_done()
     {
         var main = UiTestHelpers.ShowMainWindow();
-        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.ActiveTab).Response;
+        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.Tabs.ActiveTab).Response;
         var view = new ResponseView { DataContext = response };
         var host = new Window { Width = 900, Height = 300, Content = view };
         host.Show();

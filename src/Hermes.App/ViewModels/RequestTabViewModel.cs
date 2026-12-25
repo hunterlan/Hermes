@@ -27,13 +27,14 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
 
     public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
-    public RequestTabViewModel(TabServices services, HttpRequestModel model, string? savedSnapshot = null) : base(services)
+    public RequestTabViewModel(TabServices services, ITabHost host, HttpRequestModel model, string? savedSnapshot = null)
+        : base(services, host)
     {
         RequestId = model.Id;
         UrlEditor = new RequestUrlEditorViewModel();
         UrlEditor.Changed += AfterEdit;
         UrlEditor.CurlPasted += OnCurlPasted;
-        HeadersEditor = new RequestHeadersViewModel(this, services);
+        HeadersEditor = new RequestHeadersViewModel(this, services.Dialogs, host);
         HeadersEditor.Headers.Changed += AfterEdit;
         // A skipped inherited header updates the header rows in place, keeping focus, so only the dirty check runs.
         HeadersEditor.Changed += UpdateDirty;

@@ -25,8 +25,8 @@ public class EnvironmentMatrixTests
         await Workspace.AddNodeAsync(collection, null, new HttpRequestModel { Name = "Uses it", Url = "https://x/{{" + key + "}}" });
         Workspace.ActiveEnvironment = staging;
 
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         var row = Assert.Single(matrix.Rows, r => r.Name == key);
         Assert.Equal(1, row.UsedBy);
         Assert.Contains(key, matrix.MissingWarning);
@@ -50,8 +50,8 @@ public class EnvironmentMatrixTests
     public async Task Matrix_minimum_width_grows_with_each_environment_column()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         const double fixedColumnsWidth = 190 + 110;
         const double environmentColumnMinWidth = 230;
         Assert.Equal(fixedColumnsWidth + matrix.Columns.Count * environmentColumnMinWidth, matrix.TableMinWidth);
@@ -74,8 +74,8 @@ public class EnvironmentMatrixTests
         await Workspace.SaveEnvironmentAsync(production);
         var staging = await Workspace.CreateEnvironmentAsync("Staging " + Guid.NewGuid());
 
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         var row = Assert.Single(matrix.Rows, r => r.Name == key);
         row.Cells.Single(c => c.Column.Model == staging).Value = "stg-secret";
         row.Name = key + "Renamed";
@@ -100,8 +100,8 @@ public class EnvironmentMatrixTests
         env.Variables.AddRange([new Variable(a, "value of a"), new Variable(b, "value of b")]);
         await Workspace.SaveEnvironmentAsync(env);
 
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         var (rowA, rowB) = (matrix.Rows.Single(r => r.Name == a), matrix.Rows.Single(r => r.Name == b));
         rowA.Name = b;
         rowB.Name = a;
@@ -121,8 +121,8 @@ public class EnvironmentMatrixTests
         doomed.Variables.Add(new Variable("matrixDoomed" + Guid.NewGuid().ToString("N")[..8], "v"));
         await Workspace.SaveEnvironmentAsync(doomed);
 
-        vm.OpenEnvironmentMatrixCommand.Execute(null);
-        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+        vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+        var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
         matrix.Rows.First().Cells.First(c => c.Column.Model == doomed).Value = "edited";
         Assert.True(matrix.IsDirty);
         await Workspace.DeleteEnvironmentAsync(doomed);

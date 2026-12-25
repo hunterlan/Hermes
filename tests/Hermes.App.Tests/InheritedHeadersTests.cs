@@ -52,9 +52,9 @@ public class InheritedHeadersTests
 
     private static async Task<RequestTabViewModel> OpenRequestAsync(MainWindowViewModel vm, HttpRequestModel request)
     {
-        await vm.OpenRequestAsync(request);
+        await vm.TabHost.OpenRequestAsync(request);
         UiTestHelpers.Pump();
-        return Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        return Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
     }
 
     private static List<string> ConfiguredHeaderNamesInSentOrder(RequestTabViewModel tab)
@@ -337,12 +337,12 @@ public class InheritedHeadersTests
             var tab = await OpenRequestAsync(vm, setup.Request);
 
             tab.HeadersEditor.InheritedRows.First(h => h.SourceName == "Users").OpenSourceTabCommand.Execute(null);
-            await UiTestHelpers.WaitUntil(() => vm.ActiveTab is FolderTabViewModel);
-            Assert.Equal(setup.Folder.Id, vm.ActiveTab!.EntityId);
+            await UiTestHelpers.WaitUntil(() => vm.Tabs.ActiveTab is FolderTabViewModel);
+            Assert.Equal(setup.Folder.Id, vm.Tabs.ActiveTab!.EntityId);
 
             tab.HeadersEditor.InheritedRows.First(h => h.IsSourceCollection).OpenSourceTabCommand.Execute(null);
-            await UiTestHelpers.WaitUntil(() => vm.ActiveTab is CollectionTabViewModel);
-            Assert.Equal(setup.Collection.Id, vm.ActiveTab!.EntityId);
+            await UiTestHelpers.WaitUntil(() => vm.Tabs.ActiveTab is CollectionTabViewModel);
+            Assert.Equal(setup.Collection.Id, vm.Tabs.ActiveTab!.EntityId);
         }
         finally
         {

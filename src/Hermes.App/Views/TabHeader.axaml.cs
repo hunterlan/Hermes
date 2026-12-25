@@ -20,11 +20,11 @@ public partial class TabHeader : UserControl
             return;
         }
 
-        main.SelectTabCommand.Execute(tab);
+        main.Tabs.SelectTabCommand.Execute(tab);
         // Double-clicking a preview tab keeps it.
         if (e.ClickCount >= 2)
         {
-            main.KeepTabCommand.Execute(tab);
+            main.Tabs.KeepTabCommand.Execute(tab);
         }
     }
 
@@ -32,7 +32,7 @@ public partial class TabHeader : UserControl
     {
         if (Tab is { } tab)
         {
-            Main?.KeepTabCommand.Execute(tab);
+            Main?.Tabs.KeepTabCommand.Execute(tab);
         }
     }
 
@@ -40,7 +40,7 @@ public partial class TabHeader : UserControl
     {
         if (Tab is { } tab)
         {
-            Main?.TogglePinCommand.Execute(tab);
+            Main?.Tabs.TogglePinCommand.Execute(tab);
         }
     }
 
@@ -49,7 +49,7 @@ public partial class TabHeader : UserControl
         // Middle click closes, like browsers and Postman.
         if (e.InitialPressMouseButton == MouseButton.Middle && Tab is { } tab && Main is { } main)
         {
-            _ = main.CloseTabCommand.ExecuteAsync(tab);
+            _ = main.TabClosing.CloseTabCommand.ExecuteAsync(tab);
         }
     }
 
@@ -57,7 +57,7 @@ public partial class TabHeader : UserControl
     {
         if (Tab is { } tab && Main is { } main)
         {
-            _ = main.CloseTabCommand.ExecuteAsync(tab);
+            _ = main.TabClosing.CloseTabCommand.ExecuteAsync(tab);
         }
 
         e.Handled = true;
@@ -67,17 +67,17 @@ public partial class TabHeader : UserControl
     {
         if (Tab is { } tab && Main is { } main)
         {
-            _ = main.CloseOtherTabsCommand.ExecuteAsync(tab);
+            _ = main.TabClosing.CloseOtherTabsCommand.ExecuteAsync(tab);
         }
     }
 
-    private void OnCloseAll(object? sender, RoutedEventArgs e) => _ = Main?.CloseAllTabsCommand.ExecuteAsync(null);
+    private void OnCloseAll(object? sender, RoutedEventArgs e) => _ = Main?.TabClosing.CloseAllTabsCommand.ExecuteAsync(null);
 
     private void OnDuplicate(object? sender, RoutedEventArgs e)
     {
         if (Tab is { } tab)
         {
-            Main?.DuplicateTabCommand.Execute(tab);
+            Main?.TabHost.DuplicateTabCommand.Execute(tab);
         }
     }
 }

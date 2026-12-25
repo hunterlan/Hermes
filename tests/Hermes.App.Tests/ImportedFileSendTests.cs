@@ -52,7 +52,7 @@ public sealed class ImportedFileSendTests : IDisposable
         var collection = await _temp.Workspace.CreateCollectionAsync("Shared");
         await _temp.Workspace.AddNodeAsync(collection, null, model);
         var services = RequestTabTestServices.Create(_temp, new DialogService { Owner = _window });
-        return new RequestTabViewModel(services, model);
+        return new RequestTabViewModel(services, new NullTabHost(), model);
     }
 
     private async Task<MessageDialog> NextDialog()

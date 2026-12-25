@@ -21,7 +21,7 @@ public class CancellationTests
     {
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = server.Url;
 
         tab.Sending.SendButtonCommand.Execute(null);
@@ -42,7 +42,7 @@ public class CancellationTests
     {
         using var server = SlowServer(TimeSpan.FromMinutes(1));
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = server.Url;
 
         vm.SendActiveCommand.Execute(null);

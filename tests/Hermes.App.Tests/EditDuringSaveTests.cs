@@ -14,8 +14,8 @@ public class EditDuringSaveTests
     {
         var collection = await temp.Workspace.CreateCollectionAsync("Pets");
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenCollectionAsync(collection);
-        return main.Tabs.OfType<CollectionTabViewModel>().Single();
+        await main.TabHost.OpenCollectionAsync(collection);
+        return main.Tabs.Items.OfType<CollectionTabViewModel>().Single();
     }
 
     private static async Task<FolderTabViewModel> OpenFolderAsync(TempWorkspace temp)
@@ -24,8 +24,8 @@ public class EditDuringSaveTests
         var folder = new FolderModel { Name = "Cats" };
         await temp.Workspace.AddNodeAsync(collection, null, folder);
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenFolderAsync(folder);
-        return main.Tabs.OfType<FolderTabViewModel>().Single();
+        await main.TabHost.OpenFolderAsync(folder);
+        return main.Tabs.Items.OfType<FolderTabViewModel>().Single();
     }
 
     private static async Task<EnvironmentModel> AddEnvironmentAsync(TempWorkspace temp)
@@ -39,16 +39,16 @@ public class EditDuringSaveTests
     {
         var environment = await AddEnvironmentAsync(temp);
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenEnvironmentAsync(environment);
-        return main.Tabs.OfType<EnvironmentTabViewModel>().Single();
+        await main.TabHost.OpenEnvironmentAsync(environment);
+        return main.Tabs.Items.OfType<EnvironmentTabViewModel>().Single();
     }
 
     private static async Task<EnvironmentMatrixTabViewModel> OpenMatrixAsync(TempWorkspace temp)
     {
         await AddEnvironmentAsync(temp);
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenEnvironmentMatrixAsync();
-        return main.Tabs.OfType<EnvironmentMatrixTabViewModel>().Single();
+        await main.TabHost.OpenEnvironmentMatrixAsync();
+        return main.Tabs.Items.OfType<EnvironmentMatrixTabViewModel>().Single();
     }
 
     private static WorkspaceRepository Disk(TempWorkspace temp) => new(temp.Root, null);
@@ -72,8 +72,8 @@ public class EditDuringSaveTests
         var request = new HttpRequestModel { Name = "R", Url = "https://one.example.com" };
         await held.Temp.Workspace.AddNodeAsync(collection, null, request);
         var main = TabTestServices.CreateMain(held.Temp);
-        await main.OpenRequestAsync(request);
-        var tab = main.Tabs.OfType<RequestTabViewModel>().Single(t => t.RequestId == request.Id);
+        await main.TabHost.OpenRequestAsync(request);
+        var tab = main.Tabs.Items.OfType<RequestTabViewModel>().Single(t => t.RequestId == request.Id);
         tab.UrlEditor.Url = "https://two.example.com";
 
         Assert.True(await held.SaveAsync(tab, () => tab.UrlEditor.Url = "https://three.example.com"));
@@ -212,12 +212,12 @@ public class EditDuringSaveTests
         var collection = await held.Temp.Workspace.CreateCollectionAsync("Pets");
         var window = new Window { Width = 800, Height = 600 };
         var main = TabTestServices.CreateMain(held.Temp, window);
-        await main.OpenCollectionAsync(collection);
-        var tab = main.Tabs.OfType<CollectionTabViewModel>().Single();
+        await main.TabHost.OpenCollectionAsync(collection);
+        var tab = main.Tabs.Items.OfType<CollectionTabViewModel>().Single();
         tab.Description = "first";
 
         held.Hold();
-        var close = main.CloseTab(tab);
+        var close = main.TabClosing.CloseTab(tab);
         var first = await WaitForPrompt(window, null);
         first.Close("save");
         await UiTestHelpers.WaitUntil(() => collection.Description == "first");
@@ -227,7 +227,7 @@ public class EditDuringSaveTests
         second.Close("cancel");
         await UiTestHelpers.WaitUntil(() => close.IsCompleted);
 
-        Assert.Contains(tab, main.Tabs);
+        Assert.Contains(tab, main.Tabs.Items);
         Assert.True(tab.IsDirty);
         Assert.Equal("second", tab.Description);
         window.Close();

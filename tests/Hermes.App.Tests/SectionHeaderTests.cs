@@ -15,7 +15,7 @@ public class SectionHeaderTests
     public void Clicking_the_arrow_of_a_section_header_toggles_the_section()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         var headersHeader = window.GetVisualDescendants().OfType<ToggleButton>()
             .First(button => button.Classes.Contains("sectionHeader")
                              && button.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Headers"));

@@ -70,7 +70,7 @@ public class VariableSuggestionTests
     public void Url_bar_suggests_variables_from_the_active_scope()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<ViewModels.RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<ViewModels.RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.Preview.Variables = new VariableScopeBuilder().Set("baseUrl", "https://api.example.com").Set("userId", "42").Build();
         var url = window.GetVisualDescendants().OfType<VariableTextBox>().First(b => b.Name == "UrlBox");
         url.FocusEditor();

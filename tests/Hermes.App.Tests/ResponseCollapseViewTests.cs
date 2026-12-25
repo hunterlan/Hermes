@@ -26,7 +26,7 @@ public class ResponseCollapseViewTests
     private static Shown Show()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         var view = window.GetVisualDescendants().OfType<RequestTabView>().Single(v => v.IsEffectivelyVisible);
         return new Shown(window, vm, tab, view);
     }

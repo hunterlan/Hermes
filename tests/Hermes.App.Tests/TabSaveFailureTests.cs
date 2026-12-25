@@ -53,7 +53,7 @@ public class TabSaveFailureTests
         using var temp = new TempWorkspace();
         var collection = await temp.Workspace.CreateCollectionAsync("Pets");
         var (services, window) = CreateServices(temp);
-        var tab = new CollectionTabViewModel(services, collection);
+        var tab = new CollectionTabViewModel(services, new NullTabHost(), collection);
         using var locked = temp.Lock("collections");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         tab.Name = "Animals";
@@ -81,7 +81,7 @@ public class TabSaveFailureTests
         using var temp = new TempWorkspace();
         var collection = await temp.Workspace.CreateCollectionAsync("Pets");
         var (services, window) = CreateServices(temp);
-        var tab = new CollectionTabViewModel(services, collection);
+        var tab = new CollectionTabViewModel(services, new NullTabHost(), collection);
         using var locked = temp.Lock("collections");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         tab.Name = "Animals";
@@ -106,7 +106,7 @@ public class TabSaveFailureTests
         using var temp = new TempWorkspace();
         var collection = await temp.Workspace.CreateCollectionAsync("Pets");
         var (services, window) = CreateServices(temp);
-        var tab = new CollectionTabViewModel(services, collection);
+        var tab = new CollectionTabViewModel(services, new NullTabHost(), collection);
         using var locked = temp.Lock("collections");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         tab.Name = "Animals";
@@ -130,7 +130,7 @@ public class TabSaveFailureTests
         using var temp = new TempWorkspace();
         var environment = await temp.Workspace.CreateEnvironmentAsync("Staging");
         var (services, window) = CreateServices(temp);
-        var tab = new EnvironmentTabViewModel(services, environment);
+        var tab = new EnvironmentTabViewModel(services, new NullTabHost(), environment);
         using var locked = temp.Lock("environments");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         tab.Name = "Production";
@@ -153,7 +153,7 @@ public class TabSaveFailureTests
         var request = new HttpRequestModel { Name = "List", Url = "https://old.example.com" };
         await temp.Workspace.AddNodeAsync(collection, null, request);
         var (services, window) = CreateServices(temp);
-        var tab = new RequestTabViewModel(services, request);
+        var tab = new RequestTabViewModel(services, new NullTabHost(), request);
         using var locked = temp.Lock("collections");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         tab.UrlEditor.Url = "https://new.example.com";
@@ -178,7 +178,7 @@ public class TabSaveFailureTests
         environment.Variables.Add(new Variable("host", "old.example.com"));
         await temp.Workspace.SaveEnvironmentAsync(environment);
         var (services, window) = CreateServices(temp);
-        var tab = new EnvironmentMatrixTabViewModel(services);
+        var tab = new EnvironmentMatrixTabViewModel(services, new NullTabHost());
         using var locked = temp.Lock("environments");
         Assert.SkipUnless(locked.IsEffective, TempWorkspace.NotEnforced);
         var cell = tab.Rows.Single(row => row.Name == "host").Cells.Single(c => c.Column.Model == environment);

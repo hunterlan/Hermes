@@ -155,7 +155,7 @@ public class RequestTabRoundTripTests
         using var temp = new TempWorkspace();
         var model = Cases()[caseName];
 
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), ModelCloner.Clone(model));
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), ModelCloner.Clone(model));
 
         Assert.Equal(ModelCloner.Serialize(model), ModelCloner.Serialize(tab.BuildModel()));
         Assert.False(tab.IsDirty);
@@ -171,10 +171,10 @@ public class RequestTabRoundTripTests
         await temp.Workspace.AddNodeAsync(collection, null, ModelCloner.Clone(model));
         var services = RequestTabTestServices.Create(temp);
 
-        using var first = new RequestTabViewModel(services, ModelCloner.Clone(model));
+        using var first = new RequestTabViewModel(services, new NullTabHost(), ModelCloner.Clone(model));
         Assert.True(await first.SaveAsync());
         var saved = Assert.IsType<HttpRequestModel>(temp.Workspace.Find(model.Id)!.Node);
-        using var reopened = new RequestTabViewModel(services, ModelCloner.Clone(saved));
+        using var reopened = new RequestTabViewModel(services, new NullTabHost(), ModelCloner.Clone(saved));
 
         Assert.False(first.IsDirty);
         Assert.False(reopened.IsDirty);
@@ -188,13 +188,13 @@ public class RequestTabRoundTripTests
         using var temp = new TempWorkspace();
         var services = RequestTabTestServices.Create(temp);
         var model = Cases()[caseName];
-        using var original = new RequestTabViewModel(services, ModelCloner.Clone(model));
+        using var original = new RequestTabViewModel(services, new NullTabHost(), ModelCloner.Clone(model));
 
         var draft = original.ToSession().RequestDraft;
 
         // MainWindowViewModel restores a draft that isn't in a collection against a blank request's snapshot.
         Assert.NotNull(draft);
-        using var restored = new RequestTabViewModel(services, ModelCloner.Clone(draft),
+        using var restored = new RequestTabViewModel(services, new NullTabHost(), ModelCloner.Clone(draft),
             ModelCloner.Serialize(HttpRequestModel.CreateNew()));
         Assert.Equal(ModelCloner.Serialize(model), ModelCloner.Serialize(restored.BuildModel()));
     }
@@ -204,13 +204,13 @@ public class RequestTabRoundTripTests
     {
         using var temp = new TempWorkspace();
         var services = RequestTabTestServices.Create(temp);
-        using var original = new RequestTabViewModel(services, HttpRequestModel.CreateNew());
+        using var original = new RequestTabViewModel(services, new NullTabHost(), HttpRequestModel.CreateNew());
         original.Response.Pane.ResponseSplitRatio = 0.3;
         original.Response.Pane.SideBySideResponseSplitRatio = 0.65;
         original.Response.Pane.ToggleCollapsedCommand.Execute(null);
 
         var saved = original.ToSession();
-        using var restored = new RequestTabViewModel(services, ModelCloner.Clone(saved.RequestDraft!));
+        using var restored = new RequestTabViewModel(services, new NullTabHost(), ModelCloner.Clone(saved.RequestDraft!));
         restored.RestoreSession(saved);
 
         Assert.True(restored.Response.Pane.IsResponseCollapsed);
@@ -230,7 +230,7 @@ public class RequestTabRoundTripTests
             SideBySideResponseSplitRatio = 1.5,
         };
 
-        using var restored = new RequestTabViewModel(services, saved.RequestDraft);
+        using var restored = new RequestTabViewModel(services, new NullTabHost(), saved.RequestDraft);
         restored.RestoreSession(saved);
 
         Assert.Equal(SessionTab.DefaultResponseSplitRatio, restored.Response.Pane.SideBySideResponseSplitRatio);
@@ -244,7 +244,7 @@ public class RequestTabRoundTripTests
         // What an older session file gives: no response pane values, so their defaults.
         var saved = new SessionTab { Kind = SessionTabKind.Request, RequestDraft = HttpRequestModel.CreateNew() };
 
-        using var restored = new RequestTabViewModel(services, saved.RequestDraft);
+        using var restored = new RequestTabViewModel(services, new NullTabHost(), saved.RequestDraft);
         restored.RestoreSession(saved);
 
         Assert.False(restored.Response.Pane.IsResponseCollapsed);

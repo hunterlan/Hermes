@@ -7,7 +7,7 @@ namespace Hermes.App.Tests;
 /// <summary>The preview and the dirty check read the whole request, so they run once typing pauses.</summary>
 public class RequestEditDebounceTests
 {
-    private static RequestTabViewModel OpenTab(TempWorkspace temp) => new(RequestTabTestServices.Create(temp),
+    private static RequestTabViewModel OpenTab(TempWorkspace temp) => new(RequestTabTestServices.Create(temp), new NullTabHost(),
         new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe", Url = "https://example.com/a" });
 
     [AvaloniaFact]
