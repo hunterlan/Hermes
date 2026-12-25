@@ -31,7 +31,7 @@ public class RenameTests
     public void Enter_commits_the_request_name_edit()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         TypeRequestName(window, tab, "Get users");
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -46,7 +46,7 @@ public class RenameTests
     public void Losing_focus_commits_the_request_name_edit()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         TypeRequestName(window, tab, "Get orders");
         window.GetVisualDescendants().OfType<Button>().First(button => button.Focusable && button.IsEffectivelyVisible).Focus();
@@ -63,7 +63,7 @@ public class RenameTests
     public void A_blank_request_name_becomes_untitled(string blankName)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         tab.StartRenameCommand.Execute(null);
         UiTestHelpers.Pump();
@@ -81,7 +81,7 @@ public class RenameTests
     public void Escape_cancels_the_request_name_edit()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         var originalName = tab.Name;
 
         tab.StartRenameCommand.Execute(null);
@@ -156,7 +156,7 @@ public class RenameTests
     public void Clicking_the_request_name_lets_you_type_a_new_one()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         var nameButton = window.GetVisualDescendants().OfType<Button>().First(b => b.Command == tab.StartRenameCommand);
         var point = nameButton.TranslatePoint(new Point(nameButton.Bounds.Width / 2, nameButton.Bounds.Height / 2), window)!.Value;

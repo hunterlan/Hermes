@@ -33,7 +33,7 @@ public class SidebarTests
         await vm.Collections.CommitRenameAsync(folder, "Users");
 
         await vm.Collections.AddRequestCommand.ExecuteAsync(vm.Collections.Find(folder.Id));
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.True(tab.IsPersisted);
         Assert.False(tab.IsDirty);
         Assert.Equal($"{collection.Model.Name} / Users", tab.Preview.Breadcrumb);
@@ -63,7 +63,7 @@ public class SidebarTests
         folder.Items.Add(request);
         await Workspace.AddNodeAsync(collection, null, folder);
 
-        await vm.OpenRequestAsync(request);
+        await vm.TabHost.OpenRequestAsync(request);
 
         Assert.Equal(request.Id, vm.Collections.SelectedNode?.Id);
         Assert.True(vm.Collections.Find(folder.Id)!.IsExpanded);
@@ -77,7 +77,7 @@ public class SidebarTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var collection = await CreateCollectionAsync(vm, "Rename test " + Guid.NewGuid());
         await vm.Collections.AddRequestCommand.ExecuteAsync(collection);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         var node = vm.Collections.Find(tab.RequestId)!;
         await vm.Collections.CommitRenameAsync(node, "Renamed");
@@ -93,14 +93,14 @@ public class SidebarTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var collection = await CreateCollectionAsync(vm, "Delete test " + Guid.NewGuid());
         await vm.Collections.AddRequestCommand.ExecuteAsync(collection);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         // Same steps as the Delete command, minus the confirmation dialog. The tree was rebuilt, so look the node up again.
         var ids = vm.Collections.Find(collection.Id)!.SelfAndDescendants().Select(n => n.Id).ToList();
         await Workspace.DeleteCollectionAsync(collection.Model);
-        vm.CloseTabsFor(ids);
+        vm.TabHost.CloseTabsFor(ids);
 
-        Assert.DoesNotContain(tab, vm.Tabs);
+        Assert.DoesNotContain(tab, vm.Tabs.Items);
         Assert.Null(vm.Collections.Find(collection.Id));
         window.Close();
     }
@@ -193,8 +193,8 @@ public class SidebarTests
         Assert.Same(env, Workspace.ActiveEnvironment);
         Assert.Contains(vm.QuickLookEnvironment.Rows, r => r.Key == "baseUrl");
 
-        vm.NewRequestCommand.Execute(null);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = "{{baseUrl}}/env-test";
         Assert.True(tab.Preview.Variables.TryGet("baseUrl", out _));
         Assert.Empty(tab.Sending.FindUnresolvedVariables());
@@ -206,8 +206,8 @@ public class SidebarTests
         Assert.Equal(historyBefore + 1, Workspace.History.Count);
         Assert.Equal("{{baseUrl}}/env-test", Workspace.History[0].Request.Url);
 
-        await vm.OpenEnvironmentAsync(env);
-        Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenEnvironmentAsync(env);
+        Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
         vm.SelectedPane = SidebarPane.Environments;
         UiTestHelpers.Screenshot(window, "11-environment");
 
@@ -225,8 +225,8 @@ public class SidebarTests
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         var collection = await CreateCollectionAsync(vm, "Auth test " + Guid.NewGuid());
-        await vm.OpenCollectionAsync(collection.Model);
-        var collectionTab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenCollectionAsync(collection.Model);
+        var collectionTab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
 
         collectionTab.Auth.SelectedType = collectionTab.Auth.Types.Single(t => t.Value == AuthType.Bearer);
         collectionTab.Auth.BearerToken = "{{token}}";
@@ -238,7 +238,7 @@ public class SidebarTests
         Assert.False(collectionTab.IsDirty);
 
         await vm.Collections.AddRequestCommand.ExecuteAsync(vm.Collections.Find(collection.Id));
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         Assert.Contains(tab.HeadersEditor.AutomaticRows, h => h.Key == "Authorization" && h.Value == "Bearer secret-123");
         Assert.Contains("Bearer Token", tab.Auth.InheritedDescription);
 
@@ -246,7 +246,7 @@ public class SidebarTests
         Assert.True(tab.Auth.Chain[0].IsSource);
         Assert.Equal("Inherits", tab.Auth.Chain[1].Status);
 
-        await vm.OpenCollectionAsync(collection.Model);
+        await vm.TabHost.OpenCollectionAsync(collection.Model);
         collectionTab.SelectedSection = 1;
         Assert.Equal("Used by 1 request.", collectionTab.Auth.UsageSummary);
         UiTestHelpers.Screenshot(window, "13-collection-settings");

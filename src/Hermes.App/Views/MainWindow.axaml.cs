@@ -73,12 +73,14 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.Tabs.PropertyChanged -= OnTabsPropertyChanged;
             _viewModel.CommandPalette.PropertyChanged -= OnPaletteChanged;
         }
         _viewModel = DataContext as MainWindowViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.Tabs.PropertyChanged += OnTabsPropertyChanged;
             _viewModel.CommandPalette.PropertyChanged += OnPaletteChanged;
             SidebarColumn.Width = new GridLength(_viewModel.SidebarWidth);
         }
@@ -111,12 +113,12 @@ public partial class MainWindow : Window
     // A tab that was just added has no container or bounds until the strip is laid out, so lay it out first.
     private void ScrollActiveTabIntoView() => Dispatcher.UIThread.Post(() =>
     {
-        if (_viewModel?.ActiveTab is not { } activeTab)
+        if (_viewModel?.Tabs.ActiveTab is not { } activeTab)
         {
             return;
         }
 
-        var index = _viewModel.Tabs.IndexOf(activeTab);
+        var index = _viewModel.Tabs.Items.IndexOf(activeTab);
         TabScroller.UpdateLayout();
         TabItems.ContainerFromIndex(index)?.BringIntoView();
     }, DispatcherPriority.Loaded);
@@ -172,13 +174,16 @@ public partial class MainWindow : Window
 
     private void OnPaletteBackdropPressed(object? sender, PointerPressedEventArgs e) => _viewModel?.CommandPalette.Close();
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainWindowViewModel.ActiveTab))
+        if (e.PropertyName == nameof(TabsViewModel.ActiveTab))
         {
             ScrollActiveTabIntoView();
-            return;
         }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
         if (e.PropertyName != nameof(MainWindowViewModel.IsSidebarVisible) || _viewModel is null)
         {
             return;
@@ -255,14 +260,14 @@ public partial class MainWindow : Window
             e.Cancel = true;
             return;
         }
-        if (_viewModel.HasUnsavedEdits && !_quitConfirmed && e.CloseReason != WindowCloseReason.OSShutdown)
+        if (_viewModel.TabClosing.HasUnsavedEdits && !_quitConfirmed && e.CloseReason != WindowCloseReason.OSShutdown)
         {
             e.Cancel = true;
             _confirmingQuit = true;
             bool confirmed;
             try
             {
-                confirmed = await _viewModel.ConfirmQuitAsync();
+                confirmed = await _viewModel.TabClosing.ConfirmQuitAsync();
             }
             finally
             {
@@ -400,7 +405,7 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.F1)
         {
-            vm.OpenManualCommand.Execute(null);
+            vm.TabHost.OpenManualCommand.Execute(null);
             e.Handled = true;
             return;
         }
@@ -422,10 +427,10 @@ public partial class MainWindow : Window
                 Run(vm.SaveActiveCommand);
                 break;
             case Key.T or Key.N when !shift:
-                Run(vm.NewRequestCommand);
+                Run(vm.TabHost.NewRequestCommand);
                 break;
             case Key.W:
-                Run(vm.CloseTabCommand);
+                Run(vm.TabClosing.CloseTabCommand);
                 break;
             case Key.O:
                 Run(vm.OpenImportCommand);
@@ -450,13 +455,13 @@ public partial class MainWindow : Window
                 this.GetVisualDescendants().OfType<RequestTabView>().FirstOrDefault(view => view.IsEffectivelyVisible)?.FocusUrl();
                 break;
             case Key.Tab:
-                Run(shift ? vm.PreviousTabCommand : vm.NextTabCommand);
+                Run(shift ? vm.Tabs.PreviousTabCommand : vm.Tabs.NextTabCommand);
                 break;
             case Key.PageDown:
-                Run(vm.NextTabCommand);
+                Run(vm.Tabs.NextTabCommand);
                 break;
             case Key.PageUp:
-                Run(vm.PreviousTabCommand);
+                Run(vm.Tabs.PreviousTabCommand);
                 break;
             default:
                 return;

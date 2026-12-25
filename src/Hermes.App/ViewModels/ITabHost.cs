@@ -1,10 +1,10 @@
 using Hermes.Core.Models;
 
-namespace Hermes.App.ViewModels.Sidebar;
+namespace Hermes.App.ViewModels;
 
 /// <summary>
-/// What sidebar panes need from the main window: opening and closing tabs. With tabs off, opening an item may first
-/// ask to save the current tab; the returned task finishes once that's answered.
+/// What sidebar panes and the tabs themselves need from the main window: opening and closing tabs. With tabs off,
+/// opening an item may first ask to save the current tab; the returned task finishes once that's answered.
 /// </summary>
 public interface ITabHost
 {
@@ -17,6 +17,9 @@ public interface ITabHost
     Task PreviewRequestAsync(HttpRequestModel model);
     Task OpenCollectionAsync(CollectionModel collection);
     Task OpenFolderAsync(FolderModel folder);
+
+    /// <summary>Opens the tab of the collection or folder with this id, if it still exists.</summary>
+    Task OpenContainerAsync(Guid id);
     Task OpenEnvironmentAsync(EnvironmentModel environment);
 
     /// <summary>Opens the side-by-side view of every variable in every environment.</summary>
@@ -24,6 +27,9 @@ public interface ITabHost
 
     /// <summary>Opens an unsaved copy of a History entry. With tabs off, it's replaced without asking until edited.</summary>
     Task OpenHistoryDraftAsync(HttpRequestModel model);
+
+    /// <summary>Shows the app's Settings dialog.</summary>
+    Task OpenSettingsAsync();
 
     /// <summary>Closes tabs bound to the given entities without prompting (they were deleted).</summary>
     void CloseTabsFor(IEnumerable<Guid> entityIds);

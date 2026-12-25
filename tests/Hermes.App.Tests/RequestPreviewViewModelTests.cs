@@ -53,7 +53,7 @@ public class RequestPreviewViewModelTests
         var urlEditor = new RequestUrlEditorViewModel();
         urlEditor.Load(url, [], []);
         var services = RequestTabTestServices.Create(temp, dialogs);
-        var headersEditor = new RequestHeadersViewModel(request, services);
+        var headersEditor = new RequestHeadersViewModel(request, services.Dialogs, new NullTabHost());
         headersEditor.Load(model.Headers, []);
         return new PreviewFixture(request, urlEditor, headersEditor, new RequestPreviewViewModel(request, services, urlEditor, headersEditor));
     }

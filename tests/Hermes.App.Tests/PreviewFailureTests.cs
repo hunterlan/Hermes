@@ -46,9 +46,9 @@ public class PreviewFailureTests
 
     private static async Task<RequestTabViewModel> OpenRequestAsync(MainWindowViewModel vm, HttpRequestModel request)
     {
-        await vm.OpenRequestAsync(request);
+        await vm.TabHost.OpenRequestAsync(request);
         UiTestHelpers.Pump();
-        return Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        return Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
     }
 
     private static void SelectHeadersTab(Window window)
@@ -176,7 +176,7 @@ public class PreviewFailureTests
     {
         var setup = await CreateSetupAsync();
         using var temp = new TempWorkspace();
-        var headers = new ContainerHeadersViewModel(RequestTabTestServices.Create(temp), Guid.NewGuid(), isFolder: true);
+        var headers = new ContainerHeadersViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), Guid.NewGuid(), isFolder: true);
         headers.Headers.Load([new KeyValueItem("X-Own", "1")]);
         var thrown = new List<Exception>();
         var thread = Environment.CurrentManagedThreadId;
@@ -214,8 +214,8 @@ public class PreviewFailureTests
         var setup = await CreateSetupAsync();
         try
         {
-            await vm.OpenFolderAsync(setup.Folder);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(setup.Folder);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             Assert.False(tab.HeadersEditor.HasFailure);
             Assert.Single(tab.HeadersEditor.InheritedRows);
 

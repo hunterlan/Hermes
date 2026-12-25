@@ -83,9 +83,9 @@ public class SensitiveHeadersTests
         };
         await Workspace.AddNodeAsync(collection, null, request);
         await Workspace.SaveCollectionAsync(collection);
-        await vm.OpenRequestAsync(request);
+        await vm.TabHost.OpenRequestAsync(request);
         UiTestHelpers.Pump();
-        return Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        return Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
     }
 
     private static AuthConfig BearerAuth() => new() { Type = AuthType.Bearer, Bearer = { Token = Jwt["Bearer ".Length..] } };

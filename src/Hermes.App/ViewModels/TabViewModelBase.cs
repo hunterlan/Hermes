@@ -7,7 +7,7 @@ using Hermes.Core.Storage;
 
 namespace Hermes.App.ViewModels;
 
-public abstract partial class TabViewModelBase(TabServices services) : ObservableObject, IDisposable
+public abstract partial class TabViewModelBase(TabServices services, ITabHost host) : ObservableObject, IDisposable
 {
     protected TabServices Services { get; } = services;
 
@@ -29,7 +29,7 @@ public abstract partial class TabViewModelBase(TabServices services) : Observabl
 
     /// <summary>Shows the app's Settings dialog.</summary>
     [RelayCommand]
-    private Task OpenAppSettings() => Services.OpenSettingsAsync?.Invoke() ?? Task.CompletedTask;
+    private Task OpenAppSettings() => host.OpenSettingsAsync();
 
     /// <summary>
     /// The next steps of an Auth panel's failure that a tab without request settings can take. A tab with its own

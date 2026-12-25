@@ -31,8 +31,8 @@ public class MatrixSecretMaskTests
 
         try
         {
-            vm.OpenEnvironmentMatrixCommand.Execute(null);
-            var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.ActiveTab);
+            vm.TabHost.OpenEnvironmentMatrixCommand.Execute(null);
+            var matrix = Assert.IsType<EnvironmentMatrixTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
             var plainCell = Assert.Single(matrix.Rows, r => r.Name == plainKey).Cells.Single(c => c.Column.Model == environment);
             var secretCell = Assert.Single(matrix.Rows, r => r.Name == secretKey).Cells.Single(c => c.Column.Model == environment);

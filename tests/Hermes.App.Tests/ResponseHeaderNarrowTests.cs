@@ -46,7 +46,7 @@ public class ResponseHeaderNarrowTests
     private static Shown Show(double width, Action<ResponseViewModel>? prepare = null)
     {
         var main = UiTestHelpers.ShowMainWindow();
-        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.ActiveTab).Response;
+        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.Tabs.ActiveTab).Response;
         response.Pane.SetLayoutCommand.Execute(ResponseLayout.Horizontal);
         response.ShowNow(Created(), new EnvironmentModel { Name = "Production environment", Color = EnvironmentColor.Teal });
         prepare?.Invoke(response);
@@ -697,7 +697,7 @@ public class ResponseHeaderNarrowTests
     private static ShownBar ShowBar(double width, Action<ResponseViewModel> prepare)
     {
         var main = UiTestHelpers.ShowMainWindow();
-        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.ActiveTab).Response;
+        var response = Assert.IsType<RequestTabViewModel>(main.ViewModel.Tabs.ActiveTab).Response;
         prepare(response);
         response.Pane.SetLayoutCommand.Execute(ResponseLayout.Vertical);
         response.Pane.ToggleCollapsedCommand.Execute(null);

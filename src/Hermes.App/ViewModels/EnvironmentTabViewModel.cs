@@ -14,7 +14,7 @@ public sealed partial class EnvironmentTabViewModel : EntityTabViewModel
     private bool _loadedConfirmBeforeSend;
     private EnvironmentColor _loadedColor;
 
-    public EnvironmentTabViewModel(TabServices services, EnvironmentModel environment) : base(services)
+    public EnvironmentTabViewModel(TabServices services, ITabHost host, EnvironmentModel environment) : base(services, host)
     {
         _environment = environment;
         Variables.Changed += UpdateDirty;

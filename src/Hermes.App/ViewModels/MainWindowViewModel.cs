@@ -1,17 +1,17 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
 using Hermes.App.ViewModels.Sidebar;
 using Hermes.Core.Models;
-using Hermes.Core.Serialization;
 using Hermes.Core.Storage;
 using Hermes.Core.Variables;
 
 namespace Hermes.App.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, IDisposable
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     private readonly TabServices _services;
     private readonly List<StorageError> _problemsBeforeWindowOpened = [];
@@ -19,71 +19,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private bool _windowClosed;
     private bool _syncingEnvironment;
 
-    private sealed record HistoryDraft(RequestTabViewModel Tab, string OpenedContent);
-
-    /// <summary>The last History draft opened and its content then; with tabs off an untouched one is replaced without asking.</summary>
-    private HistoryDraft? _historyDraft;
-
     public MainWindowViewModel(TabServices services)
     {
         _services = services;
-        services.OpenContainerAsync = OpenContainerAsync;
-        services.OpenSettingsAsync = OpenSettings;
-        Collections = new CollectionsPaneViewModel(services.Workspace, services.Dialogs, this);
-        Environments = new EnvironmentsPaneViewModel(services.Workspace, services.Dialogs, this);
-        History = new HistoryPaneViewModel(services.Workspace, services.Dialogs, this);
+        Tabs = new TabsViewModel(services.Workspace, services.Settings);
+        TabClosing = new TabClosingViewModel(Tabs, services.Dialogs);
+        TabHost = new TabHostViewModel(services, Tabs, TabClosing);
+        Collections = new CollectionsPaneViewModel(services.Workspace, services.Dialogs, TabHost);
+        Environments = new EnvironmentsPaneViewModel(services.Workspace, services.Dialogs, TabHost);
+        History = new HistoryPaneViewModel(services.Workspace, services.Dialogs, TabHost);
 
-        Workspace.VariablesChanged += () =>
-        {
-            foreach (var tab in Tabs)
-            {
-                tab.OnVariablesChanged();
-            }
-
-            RefreshEnvironmentOptions();
-        };
-        Workspace.EnvironmentsChanged += () =>
-        {
-            RefreshEnvironmentOptions();
-            foreach (var matrix in Tabs.OfType<EnvironmentMatrixTabViewModel>())
-            {
-                matrix.OnVariablesChanged();
-            }
-        };
-        Tabs.CollectionChanged += (_, e) =>
-        {
-            foreach (var tab in e.NewItems?.OfType<TabViewModelBase>() ?? [])
-            {
-                tab.PropertyChanged += OnTabPropertyChanged;
-            }
-
-            foreach (var tab in e.OldItems?.OfType<TabViewModelBase>() ?? [])
-            {
-                tab.PropertyChanged -= OnTabPropertyChanged;
-            }
-
-            OnTabsChanged();
-        };
+        // The tabs subscribed first, so they are up to date when these run.
+        Workspace.VariablesChanged += RefreshEnvironmentOptions;
+        Workspace.EnvironmentsChanged += RefreshEnvironmentOptions;
+        Tabs.PropertyChanged += OnTabsPropertyChanged;
         services.Settings.Changed += () =>
         {
-            foreach (var tab in Tabs)
-            {
-                tab.OnSettingsChanged();
-            }
-
             Collections.OnShowTabsChanged();
             History.OnShowTabsChanged();
-            OnPropertyChanged(nameof(ShowTabs));
-            OnPropertyChanged(nameof(IsTabStripVisible));
-            OnPropertyChanged(nameof(TabViewPoolSize));
         };
-        Workspace.CollectionChanged += _ => NotifyWorkspaceChanged();
         Workspace.Secrets.ProtectionLost += () => Dispatcher.UIThread.Post(() =>
         {
             OnPropertyChanged(nameof(AreSecretsUnprotected));
             OnPropertyChanged(nameof(SecretsWarning));
         });
-        Workspace.CollectionsListChanged += NotifyWorkspaceChanged;
         Workspace.StorageProblem += ReportStorageProblem;
         _services.Settings.StorageProblem += ReportStorageProblem;
         RefreshEnvironmentOptions();
@@ -139,12 +98,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         foreach (var (request, path) in CommandPaletteViewModel.Requests(Workspace.Collections))
         {
-            yield return new PaletteItem(request.Name, $"{path} · {request.Url}", request.Method, null, () => OpenRequestCommand.Execute(request));
+            yield return new PaletteItem(request.Name, $"{path} · {request.Url}", request.Method, null, () => TabHost.OpenRequestCommand.Execute(request));
         }
 
-        yield return new PaletteItem("New request", null, null, "Ctrl T", () => NewRequestCommand.Execute(null));
+        yield return new PaletteItem("New request", null, null, "Ctrl T", () => TabHost.NewRequestCommand.Execute(null));
         yield return new PaletteItem("Import…", "Postman collection or environment, cURL", null, "Ctrl O", () => _ = OpenImport());
-        yield return new PaletteItem("Open environments matrix", null, null, null, () => OpenEnvironmentMatrixCommand.Execute(null));
+        yield return new PaletteItem("Open environments matrix", null, null, null, () => TabHost.OpenEnvironmentMatrixCommand.Execute(null));
         foreach (var option in EnvironmentOptions)
         {
             yield return new PaletteItem($"Use environment: {option.Name}", null, null, null, () => SelectedEnvironment = option);
@@ -158,7 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         yield return new PaletteItem("Toggle light / dark theme", null, null, null, () => ToggleThemeCommand.Execute(null));
         yield return new PaletteItem("Manage cookies", null, null, null, () => _ = OpenCookies());
         yield return new PaletteItem("Settings", null, null, "Ctrl ,", () => _ = OpenSettings());
-        yield return new PaletteItem("Open manual", null, null, "F1", () => OpenManualCommand.Execute(null));
+        yield return new PaletteItem("Open manual", null, null, "F1", () => TabHost.OpenManualCommand.Execute(null));
     }
 
     private WorkspaceService Workspace => _services.Workspace;
@@ -168,13 +127,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     public EnvironmentsPaneViewModel Environments { get; }
     public HistoryPaneViewModel History { get; }
 
-    public ObservableCollection<TabViewModelBase> Tabs { get; } = [];
+    /// <summary>The open tabs.</summary>
+    public TabsViewModel Tabs { get; }
 
-    [ObservableProperty] public partial TabViewModelBase? ActiveTab { get; set; }
+    /// <summary>Closes tabs, asking about unsaved changes.</summary>
+    public TabClosingViewModel TabClosing { get; }
+
+    /// <summary>Opens items in tabs.</summary>
+    public TabHostViewModel TabHost { get; }
+
     [ObservableProperty] public partial SidebarPane SelectedPane { get; set; }
     [ObservableProperty] public partial bool IsSidebarVisible { get; set; } = true;
 
-    public bool HasTabs => Tabs.Count > 0;
     public bool IsCollectionsPane => SelectedPane == SidebarPane.Collections;
     public bool IsEnvironmentsPane => SelectedPane == SidebarPane.Environments;
     public bool IsHistoryPane => SelectedPane == SidebarPane.History;
@@ -215,16 +179,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     }
 
     public string AppVersion { get; } = "Hermes " + (typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(2) ?? "");
-
-    private void NotifyWorkspaceChanged()
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.OnWorkspaceChanged();
-        }
-
-        UpdateTitlePrefixes();
-    }
 
     // ---- environment selector ----
 
@@ -300,438 +254,41 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         if (Workspace.ActiveEnvironment is { } env)
         {
-            await OpenEnvironmentAsync(env);
+            await TabHost.OpenEnvironmentAsync(env);
         }
     }
 
     [RelayCommand]
-    private Task EditGlobals() => OpenEnvironmentAsync(Workspace.Globals);
+    private Task EditGlobals() => TabHost.OpenEnvironmentAsync(Workspace.Globals);
 
-    // ---- ITabHost ----
+    // ---- active tab ----
 
-    public Task OpenCollectionAsync(CollectionModel collection) =>
-        OpenOrFocusAsync(collection.Id, () => new CollectionTabViewModel(_services, collection));
-
-    public Task OpenFolderAsync(FolderModel folder) =>
-        OpenOrFocusAsync(folder.Id, () => new FolderTabViewModel(_services, folder));
-
-    /// <summary>Opens the tab of the collection or folder with this id, if it still exists.</summary>
-    public Task OpenContainerAsync(Guid id)
+    private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (Workspace.FindCollection(id) is { } collection)
+        if (e.PropertyName == nameof(TabsViewModel.ActiveTab) && Tabs.ActiveTab is { } active and not EnvironmentTabViewModel)
         {
-            return OpenCollectionAsync(collection);
+            Collections.Reveal(active.EntityId);
         }
-
-        if (Workspace.Find(id)?.Node is FolderModel folder)
-        {
-            return OpenFolderAsync(folder);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    public Task OpenEnvironmentMatrixAsync() =>
-        OpenOrFocusAsync(EnvironmentMatrixTabViewModel.MatrixId, () => new EnvironmentMatrixTabViewModel(_services));
-
-    /// <summary>Opens the manual, at <paramref name="fileName"/> when given.</summary>
-    [RelayCommand]
-    public async Task OpenManualAsync(string? fileName = null)
-    {
-        if (await OpenOrFocusAsync(HelpTabViewModel.HelpId, () => new HelpTabViewModel(_services))
-            && fileName is not null && ActiveTab is HelpTabViewModel help)
-        {
-            help.Navigate(fileName);
-        }
-    }
-
-    public Task OpenEnvironmentAsync(EnvironmentModel environment) =>
-        OpenOrFocusAsync(environment.Id, () => new EnvironmentTabViewModel(_services, environment));
-
-    public async Task OpenHistoryDraftAsync(HttpRequestModel model)
-    {
-        RequestTabViewModel? draft = null;
-        if (await OpenNewTabAsync(() => draft = DraftTab(model)) && draft is not null)
-        {
-            _historyDraft = new HistoryDraft(draft, ContentOf(draft));
-        }
-    }
-
-    /// <summary>A tab for an unsaved request, compared against a blank one so it shows as modified.</summary>
-    private RequestTabViewModel DraftTab(HttpRequestModel model) =>
-        new(_services, model, ModelCloner.Serialize(HttpRequestModel.CreateNew()));
-
-    private static string ContentOf(RequestTabViewModel tab) => ModelCloner.SerializeContent(tab.BuildModel());
-
-    /// <summary>
-    /// A History draft the user hasn't edited shows as modified but holds nothing to lose (History still has it),
-    /// so single-tab mode replaces it without asking.
-    /// </summary>
-    private bool IsUntouchedHistoryDraft(TabViewModelBase tab) =>
-        _historyDraft is { } history && history.Tab == tab && ContentOf(history.Tab) == history.OpenedContent;
-
-    public void CloseTabsFor(IEnumerable<Guid> entityIds)
-    {
-        var ids = entityIds.ToHashSet();
-        foreach (var tab in Tabs.Where(t => ids.Contains(t.EntityId)).ToList())
-        {
-            RemoveTab(tab);
-        }
-    }
-
-    public void OnRequestRenamed(Guid requestId, string name)
-    {
-        if (Tabs.OfType<RequestTabViewModel>().FirstOrDefault(t => t.RequestId == requestId) is { } tab)
-        {
-            tab.ApplyExternalRename(name);
-        }
-    }
-
-    partial void OnActiveTabChanged(TabViewModelBase? oldValue, TabViewModelBase? newValue)
-    {
-        if (oldValue is not null)
-        {
-            oldValue.IsActive = false;
-        }
-
-        if (newValue is not null)
-        {
-            newValue.IsActive = true;
-            if (newValue is not EnvironmentTabViewModel)
-            {
-                Collections.Reveal(newValue.EntityId);
-            }
-        }
-    }
-
-    // ---- tabs ----
-
-    [RelayCommand]
-    public Task NewRequest() => OpenNewTabAsync(() => new RequestTabViewModel(_services, HttpRequestModel.CreateNew()));
-
-    /// <summary>
-    /// Opens a tab next to the active one. With tabs off it replaces the active tab instead, pinned or not, once
-    /// the user has saved or discarded its changes. False when the user cancelled or the save didn't happen.
-    /// </summary>
-    /// <param name="create">Called only once the tab will open, so nothing is built for a cancelled open.</param>
-    private async Task<bool> OpenNewTabAsync(Func<TabViewModelBase> create)
-    {
-        if (ShowTabs || ActiveTab is not { } current)
-        {
-            InsertTab(create());
-            return true;
-        }
-        if (!IsUntouchedHistoryDraft(current) && !await ConfirmDiscardAsync(current))
-        {
-            return false;
-        }
-
-        var tab = create();
-        var index = Tabs.IndexOf(current);
-        if (index < 0)
-        {
-            // The tab went away while the prompt was up (e.g. its entity was deleted).
-            InsertTab(tab);
-            return true;
-        }
-        Tabs[index] = tab;
-        current.Dispose();
-        ActiveTab = tab;
-        return true;
-    }
-
-    private void InsertTab(TabViewModelBase tab)
-    {
-        var index = ActiveTab is null ? Tabs.Count : Tabs.IndexOf(ActiveTab) + 1;
-        Tabs.Insert(index, tab);
-        ActiveTab = tab;
-    }
-
-    /// <summary>Focuses an open tab for the entity, or opens a new one. False when the user cancelled.</summary>
-    private async Task<bool> OpenOrFocusAsync(Guid entityId, Func<TabViewModelBase> create)
-    {
-        if (Tabs.FirstOrDefault(t => t.EntityId == entityId) is { } open)
-        {
-            ActiveTab = open;
-            return true;
-        }
-        return await OpenNewTabAsync(create);
-    }
-
-    [RelayCommand]
-    public async Task OpenRequestAsync(HttpRequestModel model)
-    {
-        var opened = await OpenOrFocusAsync(model.Id, () => new RequestTabViewModel(_services, ModelCloner.Clone(model)));
-        if (opened && ActiveTab is not null)
-        {
-            ActiveTab.IsPreview = false;
-        }
-    }
-
-    public async Task PreviewRequestAsync(HttpRequestModel model)
-    {
-        if (Tabs.FirstOrDefault(t => t.EntityId == model.Id) is { } open)
-        {
-            ActiveTab = open;
-            return;
-        }
-        RequestTabViewModel CreatePreview() => new(_services, ModelCloner.Clone(model)) { IsPreview = true };
-        if (Tabs.FirstOrDefault(t => t is { IsPreview: true, IsDirty: false }) is { } previous)
-        {
-            var tab = CreatePreview();
-            Tabs[Tabs.IndexOf(previous)] = tab;
-            previous.Dispose();
-            ActiveTab = tab;
-        }
-        else
-        {
-            await OpenNewTabAsync(CreatePreview);
-        }
-    }
-
-    [RelayCommand]
-    private void KeepTab(TabViewModelBase tab) => tab.IsPreview = false;
-
-    [RelayCommand]
-    private void TogglePin(TabViewModelBase tab)
-    {
-        tab.IsPinned = !tab.IsPinned;
-        // Pinned tabs sit together at the start of the strip.
-        var target = tab.IsPinned ? Tabs.Count(t => t.IsPinned && t != tab) : Tabs.Count(t => t.IsPinned);
-        Tabs.Move(Tabs.IndexOf(tab), target);
-    }
-
-    // ---- tab strip ----
-
-    public bool ShowTabs => _services.Settings.Current.ShowTabs;
-
-    /// <summary>How many tab views stay alive for instant switching; clamped in case the settings file was edited by hand.</summary>
-    public int TabViewPoolSize => Math.Clamp(_services.Settings.Current.TabViewPoolSize, 1, SettingsDialogViewModel.MaxTabViewPoolSize);
-
-    /// <summary>With tabs turned off there's only ever one tab, so the strip is hidden.</summary>
-    public bool IsTabStripVisible => ShowTabs;
-
-    /// <summary>Tabs single-tab mode doesn't keep: every tab but the active one, pinned or not.</summary>
-    private IEnumerable<TabViewModelBase> TabsNotKeptInSingleTabMode => Tabs.Where(t => t != ActiveTab);
-
-    /// <summary>
-    /// Run before Tabs is turned off: once the user confirms, closes every tab but the active one, asking to save
-    /// each with unsaved changes. False when the user cancelled; tabs closed by then stay closed.
-    /// </summary>
-    public async Task<bool> CloseTabsForTurningTabsOffAsync()
-    {
-        var closing = TabsNotKeptInSingleTabMode.ToList();
-        if (closing.Count == 0)
-        {
-            return true;
-        }
-
-        var confirmed = await Dialogs.ConfirmAsync("Turn off tabs?",
-            $"{closing.Count} {(closing.Count == 1 ? "tab" : "tabs")} will be closed: every tab except the current one, " +
-            "including pinned tabs. You'll be asked to save any with unsaved changes.",
-            "Close tabs");
-        if (!confirmed)
-        {
-            return false;
-        }
-
-        foreach (var tab in closing)
-        {
-            if (!await TryCloseTabAsync(tab))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void OnTabPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(TabViewModelBase.Title))
-        {
-            UpdateTitlePrefixes();
-        }
-    }
-
-    private void OnTabsChanged()
-    {
-        OnPropertyChanged(nameof(HasTabs));
-        UpdateTitlePrefixes();
-    }
-
-    /// <summary>Same-named tabs show their collection so they can be told apart.</summary>
-    private void UpdateTitlePrefixes()
-    {
-        var duplicates = Tabs.GroupBy(t => t.Title).Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
-        foreach (var tab in Tabs)
-        {
-            tab.TitlePrefix = duplicates.Contains(tab) ? tab.CollectionName : null;
-        }
-    }
-
-    [RelayCommand]
-    private void SelectTab(TabViewModelBase tab) => ActiveTab = tab;
-
-    [RelayCommand]
-    public async Task CloseTab(TabViewModelBase? tab)
-    {
-        tab ??= ActiveTab;
-        if (tab is not null)
-        {
-            await TryCloseTabAsync(tab);
-        }
-    }
-
-    /// <summary>Closes the tab after asking about unsaved changes. False when the user cancelled.</summary>
-    private async Task<bool> TryCloseTabAsync(TabViewModelBase tab)
-    {
-        if (!await ConfirmDiscardAsync(tab))
-        {
-            return false;
-        }
-
-        RemoveTab(tab);
-        return true;
-    }
-
-    /// <summary>Asks to save a dirty tab. False when the user cancelled or the save didn't happen.</summary>
-    private async Task<bool> ConfirmDiscardAsync(TabViewModelBase tab)
-    {
-        if (!tab.IsDirty)
-        {
-            return true;
-        }
-
-        return await Dialogs.AskSaveChangesAsync(tab.Title) switch
-        {
-            SaveChangesResult.Cancel => false,
-            // Asks again when the user went on editing while the tab was being saved.
-            SaveChangesResult.Save => await tab.SaveAsync() && await ConfirmDiscardAsync(tab),
-            _ => true,
-        };
-    }
-
-    /// <summary>Tabs whose edits quitting would lose: dirty, and the session can't keep a draft of them.</summary>
-    private IEnumerable<TabViewModelBase> TabsLosingEditsOnQuit => Tabs.Where(t => t.IsDirty && !t.KeepsDraftInSession);
-
-    public bool HasUnsavedEdits => TabsLosingEditsOnQuit.Any();
-
-    /// <summary>Asks to save each tab that would lose edits on quitting. False when the user cancelled.</summary>
-    public async Task<bool> ConfirmQuitAsync()
-    {
-        foreach (var tab in TabsLosingEditsOnQuit.ToList())
-        {
-            ActiveTab = tab;
-            if (!await ConfirmDiscardAsync(tab))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /// <summary>Cancels what the open tabs still have running; called when the app exits.</summary>
-    public void Dispose()
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.Dispose();
-        }
-    }
-
-    /// <summary>Removes a tab without prompting (e.g. its entity was deleted).</summary>
-    public void RemoveTab(TabViewModelBase tab)
-    {
-        var index = Tabs.IndexOf(tab);
-        if (index < 0)
-        {
-            return;
-        }
-
-        Tabs.RemoveAt(index);
-        tab.Dispose();
-        if (ActiveTab == tab)
-        {
-            ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
-        }
-
-        OnPropertyChanged(nameof(HasTabs));
-    }
-
-    [RelayCommand]
-    private async Task CloseOtherTabs(TabViewModelBase tab)
-    {
-        foreach (var other in Tabs.Where(t => t != tab && !t.IsPinned).ToList())
-        {
-            if (!await TryCloseTabAsync(other))
-            {
-                return;
-            }
-        }
-    }
-
-    [RelayCommand]
-    private async Task CloseAllTabs()
-    {
-        foreach (var tab in Tabs.Where(t => !t.IsPinned).ToList())
-        {
-            if (!await TryCloseTabAsync(tab))
-            {
-                return;
-            }
-        }
-    }
-
-    [RelayCommand]
-    private async Task DuplicateTab(TabViewModelBase tab)
-    {
-        if (tab is not RequestTabViewModel request)
-        {
-            return;
-        }
-
-        var copy = request.BuildModel();
-        copy.Id = Guid.NewGuid();
-        copy.Name += " Copy";
-        await OpenNewTabAsync(() => DraftTab(copy));
-    }
-
-    [RelayCommand]
-    private void NextTab() => CycleTab(1);
-
-    [RelayCommand]
-    private void PreviousTab() => CycleTab(-1);
-
-    private void CycleTab(int delta)
-    {
-        if (Tabs.Count == 0)
-        {
-            return;
-        }
-
-        var index = ActiveTab is null ? 0 : Tabs.IndexOf(ActiveTab);
-        ActiveTab = Tabs[(index + delta + Tabs.Count) % Tabs.Count];
     }
 
     [RelayCommand]
     private async Task SaveActive()
     {
-        if (ActiveTab is not null)
+        if (Tabs.ActiveTab is { } active)
         {
-            await ActiveTab.SaveAsync();
+            await active.SaveAsync();
         }
     }
 
     /// <summary>Sends the active request, or cancels it while it's in flight.</summary>
     [RelayCommand]
-    private void SendActive() => (ActiveTab as RequestTabViewModel)?.Sending.SendOrCancel();
+    private void SendActive() => (Tabs.ActiveTab as RequestTabViewModel)?.Sending.SendOrCancel();
 
     /// <summary>Collapses or expands the active request's response pane, in either layout.</summary>
     [RelayCommand]
     private void ToggleActiveResponse()
     {
-        if (ActiveTab is RequestTabViewModel tab)
+        if (Tabs.ActiveTab is RequestTabViewModel tab)
         {
             tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
         }
@@ -786,7 +343,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         foreach (var request in result.Requests)
         {
             // With tabs off each draft replaces the last; cancelling a save prompt stops opening the rest.
-            if (!await OpenNewTabAsync(() => DraftTab(request)))
+            if (!await TabHost.OpenDraftAsync(request))
             {
                 break;
             }
@@ -815,20 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     }
 
     [RelayCommand]
-    private async Task OpenSettings()
-    {
-        var vm = new SettingsDialogViewModel(_services.Settings, Dialogs, _services.Http, Workspace.DataDirectory, CloseTabsForTurningTabsOffAsync);
-        await Dialogs.ShowDialogAsync<bool>(new Views.Dialogs.SettingsDialog { DataContext = vm });
-        if (vm.ManualRequested)
-        {
-            await OpenManualAsync();
-        }
-
-        foreach (var tab in Tabs)
-        {
-            tab.OnVariablesChanged();
-        }
-    }
+    private Task OpenSettings() => TabHost.OpenSettingsAsync();
 
     [RelayCommand]
     private async Task RevealDataDirectory() => await Dialogs.RevealFolderAsync(DataDirectory);
@@ -860,7 +404,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     /// </summary>
     public StorageError? SaveSessionBeforeQuit() =>
         Workspace.TrySaveSessionAsync(CurrentSession()).GetAwaiter().GetResult() is { } error
-        && Tabs.Any(t => t.IsDirty && t.KeepsDraftInSession)
+        && Tabs.Items.Any(t => t.IsDirty && t.KeepsDraftInSession)
             ? error
             : null;
 
@@ -869,8 +413,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
 
     private SessionState CurrentSession() => new()
     {
-        Tabs = Tabs.Select(t => t.ToSession()).ToList(),
-        ActiveTabIndex = ActiveTab is null ? 0 : Tabs.IndexOf(ActiveTab),
+        Tabs = Tabs.Items.Select(t => t.ToSession()).ToList(),
+        ActiveTabIndex = Tabs.ActiveTab is null ? 0 : Tabs.Items.IndexOf(Tabs.ActiveTab),
         ActiveEnvironmentId = Workspace.ActiveEnvironment?.Id,
         SidebarWidth = SidebarWidth,
     };
@@ -885,97 +429,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
 
         SidebarWidth = Math.Clamp(session.SidebarWidth, 200, 600);
 
-        // ActiveTabIndex counts the saved tabs, some of which may not come back (their entity was deleted).
-        var restored = new List<TabViewModelBase>();
-        TabViewModelBase? active = null;
-        foreach (var (saved, index) in session.Tabs.Select((t, i) => (t, i)))
-        {
-            var tab = RestoreTab(saved);
-            if (tab is not null)
-            {
-                tab.IsPinned = saved.IsPinned;
-                (tab as RequestTabViewModel)?.RestoreSession(saved);
-                restored.Add(tab);
-                if (index <= session.ActiveTabIndex || active is null)
-                {
-                    active = tab;
-                }
-            }
-        }
-
-        // With tabs turned off only the active tab comes back. Through the UI a Tabs-off session holds just that one
-        // tab: turning tabs off closes the others first, asking to save any unsaved ones.
-        foreach (var tab in restored)
-        {
-            if (ShowTabs || tab == active)
-            {
-                Tabs.Add(tab);
-            }
-            else
-            {
-                tab.Dispose();
-            }
-        }
-
-        if (active is null)
-        {
-            InsertTab(new RequestTabViewModel(_services, HttpRequestModel.CreateNew()));
-        }
-        else
-        {
-            ActiveTab = active;
-        }
-
-        OnPropertyChanged(nameof(HasTabs));
+        TabHost.Restore(session.Tabs, session.ActiveTabIndex);
     }
 
-    private TabViewModelBase? RestoreTab(SessionTab saved)
-    {
-        var id = saved.EntityId ?? Guid.Empty;
-        switch (saved.Kind)
-        {
-            case SessionTabKind.Request:
-                if (Workspace.Find(id)?.Node is HttpRequestModel persisted)
-                {
-                    // Load the draft (if any) but compare against what's saved, so the tab shows as modified.
-                    return saved.RequestDraft is { } draft
-                        ? new RequestTabViewModel(_services, draft, SnapshotOf(persisted))
-                        : new RequestTabViewModel(_services, ModelCloner.Clone(persisted));
-                }
-                return saved.RequestDraft is { } orphan
-                    ? new RequestTabViewModel(_services, orphan, BlankSnapshotFor(orphan))
-                    : null;
-
-            case SessionTabKind.Collection:
-                return Workspace.FindCollection(id) is { } collection ? new CollectionTabViewModel(_services, collection) : null;
-            case SessionTabKind.Folder:
-                return Workspace.Find(id)?.Node is FolderModel folder ? new FolderTabViewModel(_services, folder) : null;
-            case SessionTabKind.Environment:
-                return Workspace.FindEnvironment(id) is { } environment ? new EnvironmentTabViewModel(_services, environment) : null;
-            case SessionTabKind.EnvironmentMatrix:
-                return new EnvironmentMatrixTabViewModel(_services);
-            case SessionTabKind.Help:
-                return new HelpTabViewModel(_services);
-            default:
-                return null;
-        }
-    }
-
-    /// <summary>
-    /// The snapshot of a blank request that has <paramref name="draft"/>'s Id, so an untouched blank tab comes back
-    /// clean while an edited one stays modified. A blank request with a fresh Id would never match its draft.
-    /// </summary>
-    private string BlankSnapshotFor(HttpRequestModel draft)
-    {
-        var blank = HttpRequestModel.CreateNew();
-        blank.Id = draft.Id;
-        return SnapshotOf(blank);
-    }
-
-    /// <summary>The snapshot a clean tab would have for <paramref name="model"/> (normalised through the view model).</summary>
-    private string SnapshotOf(HttpRequestModel model)
-    {
-        using var throwaway = new RequestTabViewModel(_services, ModelCloner.Clone(model));
-        return ModelCloner.SerializeContent(throwaway.BuildModel());
-    }
+    /// <summary>Cancels what the open tabs still have running; called when the app exits.</summary>
+    public void Dispose() => Tabs.Dispose();
 }

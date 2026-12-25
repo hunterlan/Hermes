@@ -16,13 +16,13 @@ public class TabViewHostTests
     public void Switching_back_to_a_recent_tab_shows_its_own_view_again()
     {
         var (window, vm, host) = ShowWindow(poolSize: 3);
-        var first = vm.ActiveTab!;
+        var first = vm.Tabs.ActiveTab!;
         var firstView = ActiveView(host);
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
         var secondView = ActiveView(host);
 
-        vm.ActiveTab = first;
+        vm.Tabs.ActiveTab = first;
         UiTestHelpers.Pump();
 
         Assert.NotSame(firstView, secondView);
@@ -36,26 +36,26 @@ public class TabViewHostTests
     public void A_full_pool_hands_the_least_recently_used_view_to_the_new_tab()
     {
         var (window, vm, host) = ShowWindow(poolSize: 2);
-        var oldest = vm.ActiveTab!;
+        var oldest = vm.Tabs.ActiveTab!;
         var oldestView = ActiveView(host);
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
-        var recent = vm.ActiveTab!;
+        var recent = vm.Tabs.ActiveTab!;
 
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
 
         Assert.Equal(2, host.LiveViewCount);
         Assert.Equal(2, RequestViews(host).Count);
         Assert.Same(oldestView, ActiveView(host));
-        Assert.Same(vm.ActiveTab, oldestView.DataContext);
+        Assert.Same(vm.Tabs.ActiveTab, oldestView.DataContext);
         Assert.NotSame(oldest, oldestView.DataContext);
 
         // The recent tab kept its view; the oldest one gets a view back when it's opened again.
-        vm.ActiveTab = recent;
+        vm.Tabs.ActiveTab = recent;
         UiTestHelpers.Pump();
         Assert.Same(recent, ActiveView(host).DataContext);
-        vm.ActiveTab = oldest;
+        vm.Tabs.ActiveTab = oldest;
         UiTestHelpers.Pump();
         Assert.Same(oldest, ActiveView(host).DataContext);
         Assert.Equal(2, RequestViews(host).Count);
@@ -66,12 +66,12 @@ public class TabViewHostTests
     public void Closing_a_tab_drops_its_view()
     {
         var (window, vm, host) = ShowWindow(poolSize: 3);
-        var closing = vm.ActiveTab!;
-        vm.NewRequestCommand.Execute(null);
+        var closing = vm.Tabs.ActiveTab!;
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
         Assert.Equal(2, host.LiveViewCount);
 
-        vm.RemoveTab(closing);
+        vm.Tabs.RemoveTab(closing);
         UiTestHelpers.Pump();
 
         Assert.Equal(1, host.LiveViewCount);
@@ -83,8 +83,8 @@ public class TabViewHostTests
     public void Lowering_the_pool_size_drops_the_oldest_views()
     {
         var (window, vm, host) = ShowWindow(poolSize: 3);
-        vm.NewRequestCommand.Execute(null);
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
         Assert.Equal(3, host.LiveViewCount);
 
@@ -92,7 +92,7 @@ public class TabViewHostTests
         UiTestHelpers.Pump();
 
         Assert.Equal(1, host.LiveViewCount);
-        Assert.Same(vm.ActiveTab, ActiveView(host).DataContext);
+        Assert.Same(vm.Tabs.ActiveTab, ActiveView(host).DataContext);
         Close(window, vm);
     }
 
@@ -100,7 +100,7 @@ public class TabViewHostTests
     public void Ctrl_L_focuses_the_url_of_the_tab_on_screen()
     {
         var (window, vm, host) = ShowWindow(poolSize: 3);
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
 
         window.KeyPressQwerty(PhysicalKey.L, RawInputModifiers.Control);
@@ -115,7 +115,7 @@ public class TabViewHostTests
     public void Typing_after_a_switch_never_reaches_the_hidden_tab()
     {
         var (window, vm, host) = ShowWindow(poolSize: 3);
-        var first = (RequestTabViewModel)vm.ActiveTab!;
+        var first = (RequestTabViewModel)vm.Tabs.ActiveTab!;
         ActiveView(host).FocusUrl();
         UiTestHelpers.Pump();
         window.KeyTextInput("a");
@@ -123,7 +123,7 @@ public class TabViewHostTests
         var firstUrl = first.UrlEditor.Url;
         Assert.EndsWith("a", firstUrl);
 
-        vm.NewRequestCommand.Execute(null);
+        vm.TabHost.NewRequestCommand.Execute(null);
         UiTestHelpers.Pump();
         window.KeyTextInput("b");
         UiTestHelpers.Pump();
@@ -153,9 +153,9 @@ public class TabViewHostTests
 
     private static void Close(Window window, MainWindowViewModel vm)
     {
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         window.Close();

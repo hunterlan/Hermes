@@ -14,7 +14,7 @@ public sealed partial class HelpTabViewModel : TabViewModelBase
 
     private readonly ManualService _manual;
 
-    public HelpTabViewModel(TabServices services, string? fileName = null) : base(services)
+    public HelpTabViewModel(TabServices services, ITabHost host, string? fileName = null) : base(services, host)
     {
         _manual = services.Manual;
         Title = "Manual";

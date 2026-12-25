@@ -23,7 +23,7 @@ public class CertificateFailureViewTests
     private static async Task<SentRequest> SendToSelfSignedServerAsync(LocalHttpsServer server)
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = server.Url;
         await tab.Sending.SendCommand.ExecuteAsync(null);
         UiTestHelpers.Pump();
@@ -133,7 +133,7 @@ public class CertificateFailureViewTests
     {
         using var listener = new PlainHttpListener();
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         tab.UrlEditor.Url = $"https://127.0.0.1:{listener.Port}/";
 
         await tab.Sending.SendCommand.ExecuteAsync(null);
@@ -158,12 +158,9 @@ public class CertificateFailureViewTests
     [AvaloniaFact]
     public async Task Every_failure_action_is_handled_by_the_request_tab()
     {
-        var (window, vm) = UiTestHelpers.ShowMainWindow();
-        // "Open settings" would show the real dialog, which the main window installs when it is created.
-        var services = App.Services.GetRequiredService<TabServices>();
-        var originalOpenSettings = services.OpenSettingsAsync;
-        services.OpenSettingsAsync = () => Task.CompletedTask;
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        using var temp = new TempWorkspace();
+        // Opens no settings, where the main window would show the real dialog.
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), HttpRequestModel.CreateNew());
         tab.Response.SetFailure(RequestFailure.FromMessage("A failure to act on."));
 
         foreach (var action in Enum.GetValues<RequestFailureAction>())
@@ -172,9 +169,7 @@ public class CertificateFailureViewTests
             Assert.True(exception is null, $"{action} is not handled by the request tab: {exception?.Message}");
         }
 
-        // Turning verification off, retrying and choosing a file start work; let it finish before the window goes.
+        // Turning verification off, retrying and choosing a file start work; let it finish before the tab goes.
         await UiTestHelpers.WaitUntil(() => !tab.Sending.IsSending && !tab.FailureActions.TurnOffVerificationAndResendCommand.IsRunning && !tab.FailureActions.ChooseBodyFileCommand.IsRunning);
-        services.OpenSettingsAsync = originalOpenSettings;
-        window.Close();
     }
 }

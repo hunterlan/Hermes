@@ -254,7 +254,7 @@ public class ComposerSectionsViewModelTests
             Name = "Raw",
             Body = new RequestBody { Mode = BodyMode.Raw, Raw = "x" },
         };
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), model);
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), model);
         tab.Body.RawBody = "edited";
         Assert.True(tab.Sections.IsBodySectionVisible);
 

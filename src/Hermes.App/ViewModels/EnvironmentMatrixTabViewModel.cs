@@ -21,7 +21,7 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
     private bool _saving;
     private string _loadedFingerprint = "";
 
-    public EnvironmentMatrixTabViewModel(TabServices services) : base(services)
+    public EnvironmentMatrixTabViewModel(TabServices services, ITabHost host) : base(services, host)
     {
         Title = "Environments";
         Columns.CollectionChanged += (_, _) => OnPropertyChanged(nameof(TableMinWidth));

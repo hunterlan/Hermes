@@ -22,8 +22,8 @@ public class RenameElsewhereTests
         if (type == TabType.Environment)
         {
             var environment = await temp.Workspace.CreateEnvironmentAsync("Pets");
-            await main.OpenEnvironmentAsync(environment);
-            var environmentTab = main.Tabs.OfType<EnvironmentTabViewModel>().Single();
+            await main.TabHost.OpenEnvironmentAsync(environment);
+            var environmentTab = main.Tabs.Items.OfType<EnvironmentTabViewModel>().Single();
             return new OpenTab(environmentTab, () => environment.Name,
                 name => main.Environments.CommitRenameAsync(main.Environments.Items.Single(i => i.Model == environment), name),
                 () => environmentTab.Color = EnvironmentColor.Red, () => environmentTab.Color == EnvironmentColor.Red);
@@ -35,15 +35,15 @@ public class RenameElsewhereTests
         {
             var folder = new FolderModel { Name = "Pets" };
             await temp.Workspace.AddNodeAsync(collection, null, folder);
-            await main.OpenFolderAsync(folder);
+            await main.TabHost.OpenFolderAsync(folder);
             container = folder;
         }
         else
         {
-            await main.OpenCollectionAsync(collection);
+            await main.TabHost.OpenCollectionAsync(collection);
         }
 
-        var tab = main.Tabs.OfType<ContainerTabViewModel>().Single();
+        var tab = main.Tabs.Items.OfType<ContainerTabViewModel>().Single();
         return new OpenTab(tab, () => container.Name, name => main.Collections.CommitRenameAsync(main.Collections.Find(tab.EntityId)!, name),
             () => tab.Description = "edited", () => tab.Description == "edited");
     }

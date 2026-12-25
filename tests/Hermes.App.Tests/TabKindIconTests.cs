@@ -29,22 +29,22 @@ public class TabKindIconTests
             var environment = new EnvironmentModel { Name = "Env " + Guid.NewGuid() };
             Workspace.Environments.Add(environment);
 
-            var requestTab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var requestTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             Assert.Null(requestTab.KindIconKey);
             Assert.Null(requestTab.KindName);
 
-            await vm.OpenCollectionAsync(collection);
-            AssertKind(vm.ActiveTab, "IconCollections", "Collection");
-            await vm.OpenFolderAsync(folder);
-            AssertKind(vm.ActiveTab, "IconFolderOutline", "Folder");
-            await vm.OpenEnvironmentAsync(environment);
-            AssertKind(vm.ActiveTab, "IconEnvironment", "Environment");
-            await vm.OpenEnvironmentAsync(Workspace.Globals);
-            AssertKind(vm.ActiveTab, "IconGlobals", "Globals");
-            await vm.OpenEnvironmentMatrixAsync();
-            AssertKind(vm.ActiveTab, "IconTable", "Environment matrix");
-            await vm.OpenManualAsync();
-            AssertKind(vm.ActiveTab, "IconHelp", "Manual");
+            await vm.TabHost.OpenCollectionAsync(collection);
+            AssertKind(vm.Tabs.ActiveTab, "IconCollections", "Collection");
+            await vm.TabHost.OpenFolderAsync(folder);
+            AssertKind(vm.Tabs.ActiveTab, "IconFolderOutline", "Folder");
+            await vm.TabHost.OpenEnvironmentAsync(environment);
+            AssertKind(vm.Tabs.ActiveTab, "IconEnvironment", "Environment");
+            await vm.TabHost.OpenEnvironmentAsync(Workspace.Globals);
+            AssertKind(vm.Tabs.ActiveTab, "IconGlobals", "Globals");
+            await vm.TabHost.OpenEnvironmentMatrixAsync();
+            AssertKind(vm.Tabs.ActiveTab, "IconTable", "Environment matrix");
+            await vm.TabHost.OpenManualAsync();
+            AssertKind(vm.Tabs.ActiveTab, "IconHelp", "Manual");
         }
         finally
         {
@@ -58,16 +58,16 @@ public class TabKindIconTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            await vm.OpenEnvironmentAsync(Workspace.Globals);
-            await vm.OpenEnvironmentMatrixAsync();
+            await vm.TabHost.OpenEnvironmentAsync(Workspace.Globals);
+            await vm.TabHost.OpenEnvironmentMatrixAsync();
             UiTestHelpers.Pump();
 
-            var requestHeader = HeaderOf(window, vm.Tabs.First(tab => tab is RequestTabViewModel));
+            var requestHeader = HeaderOf(window, vm.Tabs.Items.First(tab => tab is RequestTabViewModel));
             Assert.True(requestHeader.GetVisualDescendants().OfType<MethodBadge>().Single().IsVisible);
             Assert.DoesNotContain(KindIcons(requestHeader), icon => icon.IsVisible);
 
-            AssertIconOnly(HeaderOf(window, vm.Tabs.OfType<EnvironmentTabViewModel>().Single()), "Globals");
-            AssertIconOnly(HeaderOf(window, vm.Tabs.OfType<EnvironmentMatrixTabViewModel>().Single()), "Environment matrix");
+            AssertIconOnly(HeaderOf(window, vm.Tabs.Items.OfType<EnvironmentTabViewModel>().Single()), "Globals");
+            AssertIconOnly(HeaderOf(window, vm.Tabs.Items.OfType<EnvironmentMatrixTabViewModel>().Single()), "Environment matrix");
         }
         finally
         {
@@ -87,14 +87,14 @@ public class TabKindIconTests
             var collection = await Workspace.CreateCollectionAsync("Strip " + Guid.NewGuid());
             var folder = new FolderModel { Name = "Users" };
             await Workspace.AddNodeAsync(collection, null, folder);
-            await vm.OpenCollectionAsync(collection);
-            await vm.OpenFolderAsync(folder);
-            await vm.OpenEnvironmentAsync(Workspace.Globals);
-            await vm.OpenEnvironmentMatrixAsync();
-            await vm.OpenManualAsync();
+            await vm.TabHost.OpenCollectionAsync(collection);
+            await vm.TabHost.OpenFolderAsync(folder);
+            await vm.TabHost.OpenEnvironmentAsync(Workspace.Globals);
+            await vm.TabHost.OpenEnvironmentMatrixAsync();
+            await vm.TabHost.OpenManualAsync();
             UiTestHelpers.Pump();
 
-            foreach (var tab in vm.Tabs.Where(tab => tab.KindIconKey is not null))
+            foreach (var tab in vm.Tabs.Items.Where(tab => tab.KindIconKey is not null))
             {
                 var header = HeaderOf(window, tab);
                 var icon = KindIcons(header).Single(candidate => candidate.IsVisible);

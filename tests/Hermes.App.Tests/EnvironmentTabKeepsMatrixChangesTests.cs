@@ -29,10 +29,10 @@ public class EnvironmentTabKeepsMatrixChangesTests
         temp.Workspace.Globals.Variables.Add(new Variable("g", "g1"));
         Assert.True(await temp.Workspace.SaveEnvironmentAsync(temp.Workspace.Globals));
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenEnvironmentAsync(temp.Workspace.Globals);
-        await main.OpenEnvironmentMatrixAsync();
-        var tab = main.Tabs.OfType<EnvironmentTabViewModel>().Single();
-        var matrix = main.Tabs.OfType<EnvironmentMatrixTabViewModel>().Single();
+        await main.TabHost.OpenEnvironmentAsync(temp.Workspace.Globals);
+        await main.TabHost.OpenEnvironmentMatrixAsync();
+        var tab = main.Tabs.Items.OfType<EnvironmentTabViewModel>().Single();
+        var matrix = main.Tabs.Items.OfType<EnvironmentMatrixTabViewModel>().Single();
 
         matrix.Rows.Single(r => r.Name == "g").Cells.Single(c => c.Column.IsGlobals).Value = "g2";
         Assert.True(await matrix.SaveAsync());
@@ -150,8 +150,8 @@ public class EnvironmentTabKeepsMatrixChangesTests
         var environment = new EnvironmentModel { Name = "Twice", Variables = [new Variable("k", "first"), new Variable("k", "second")] };
         Assert.True(await temp.Workspace.AddEnvironmentAsync(environment));
         var main = TabTestServices.CreateMain(temp);
-        await main.OpenEnvironmentAsync(environment);
-        var tab = main.Tabs.OfType<EnvironmentTabViewModel>().Single();
+        await main.TabHost.OpenEnvironmentAsync(environment);
+        var tab = main.Tabs.Items.OfType<EnvironmentTabViewModel>().Single();
         Edit(tab.Variables.Rows[1], "changed");
 
         Assert.True(await tab.SaveAsync());

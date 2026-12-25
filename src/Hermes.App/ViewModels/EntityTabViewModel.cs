@@ -8,7 +8,7 @@ namespace Hermes.App.ViewModels;
 /// A tab that edits one named thing of the workspace: a collection, a folder or an environment. It loads the model,
 /// tells whether the tab has unsaved edits, follows a rename made elsewhere, and saves, with undo when that fails.
 /// </summary>
-public abstract partial class EntityTabViewModel(TabServices services) : TabViewModelBase(services)
+public abstract partial class EntityTabViewModel(TabServices services, ITabHost host) : TabViewModelBase(services, host)
 {
     private readonly ChangeTracker _changes = new();
 

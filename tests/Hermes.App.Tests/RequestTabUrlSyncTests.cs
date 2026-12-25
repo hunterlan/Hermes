@@ -11,7 +11,7 @@ namespace Hermes.App.Tests;
 public class RequestTabUrlSyncTests
 {
     private static RequestTabViewModel OpenTab(TempWorkspace temp, HttpRequestModel? model = null) =>
-        new(RequestTabTestServices.Create(temp), model ?? new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe" });
+        new(RequestTabTestServices.Create(temp), new NullTabHost(), model ?? new HttpRequestModel { Id = Guid.NewGuid(), Name = "Probe" });
 
     private static List<string> Pairs(KeyValueListViewModel list) =>
         list.ToModels().Select(item => $"{(item.Enabled ? "" : "!")}{item.Key}={item.Value}").ToList();

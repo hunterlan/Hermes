@@ -131,7 +131,7 @@ public class TokenFailureViewTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             IAuthEditorContext context = tab;
             Assert.Equal(SslSettingSource.AppWide, context.SslSource);
 
@@ -150,67 +150,33 @@ public class TokenFailureViewTests
     [AvaloniaFact]
     public void A_request_tab_handles_the_next_steps_of_its_auth_failure()
     {
-        var (window, vm) = UiTestHelpers.ShowMainWindow();
-        // Set after the window: the main window installs the real dialog when it is created.
-        var services = App.Services.GetRequiredService<TabServices>();
-        var appSettingsOpened = 0;
-        var originalOpenSettings = services.OpenSettingsAsync;
-        services.OpenSettingsAsync = () =>
-        {
-            appSettingsOpened++;
-            return Task.CompletedTask;
-        };
-        try
-        {
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
-            Assert.False(tab.Sections.IsSettingsSectionVisible);
+        using var temp = new TempWorkspace();
+        var host = new NullTabHost();
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), host, HttpRequestModel.CreateNew());
+        Assert.False(tab.Sections.IsSettingsSectionVisible);
 
-            ShowAuthFailure(tab.Auth, RequestFailureAction.OpenRequestSettings);
-            tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
-            Assert.True(tab.Sections.SettingsExpanded);
+        ShowAuthFailure(tab.Auth, RequestFailureAction.OpenRequestSettings);
+        tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
+        Assert.True(tab.Sections.SettingsExpanded);
+        Assert.Equal(0, host.SettingsOpened);
 
-            ShowAuthFailure(tab.Auth, RequestFailureAction.OpenAppSettings);
-            tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
-            Assert.Equal(1, appSettingsOpened);
-        }
-        finally
-        {
-            services.OpenSettingsAsync = originalOpenSettings;
-            window.Close();
-        }
+        ShowAuthFailure(tab.Auth, RequestFailureAction.OpenAppSettings);
+        tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
+        Assert.Equal(1, host.SettingsOpened);
     }
 
     [AvaloniaFact]
     public async Task A_collection_tab_opens_the_app_settings_for_its_auth_failure()
     {
-        var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var services = App.Services.GetRequiredService<TabServices>();
-        var appSettingsOpened = 0;
-        var originalOpenSettings = services.OpenSettingsAsync;
-        // Set after the window: the main window installs the real dialog when it is created.
-        services.OpenSettingsAsync = () =>
-        {
-            appSettingsOpened++;
-            return Task.CompletedTask;
-        };
-        var workspace = App.Services.GetRequiredService<WorkspaceService>();
-        var collection = await workspace.CreateCollectionAsync("Auth failure " + Guid.NewGuid());
-        try
-        {
-            await vm.OpenCollectionAsync(collection);
-            var tab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+        using var temp = new TempWorkspace();
+        var collection = await temp.Workspace.CreateCollectionAsync("Auth failure");
+        var host = new NullTabHost();
+        using var tab = new CollectionTabViewModel(RequestTabTestServices.Create(temp), host, collection);
 
-            ShowAuthFailure(tab.Auth, RequestFailureAction.OpenAppSettings);
-            tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
+        ShowAuthFailure(tab.Auth, RequestFailureAction.OpenAppSettings);
+        tab.Auth.OAuth.RunFailureActionCommand.Execute(null);
 
-            Assert.Equal(1, appSettingsOpened);
-        }
-        finally
-        {
-            services.OpenSettingsAsync = originalOpenSettings;
-            await workspace.DeleteCollectionAsync(collection);
-            window.Close();
-        }
+        Assert.Equal(1, host.SettingsOpened);
     }
 
     private static void ShowAuthFailure(AuthEditorViewModel auth, RequestFailureAction action) =>

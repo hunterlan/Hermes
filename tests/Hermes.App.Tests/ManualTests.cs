@@ -17,9 +17,9 @@ public partial class ManualTests
     private static EmptyWindow ShowEmptyWindow()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        foreach (var tab in vm.Tabs.ToList())
+        foreach (var tab in vm.Tabs.Items.ToList())
         {
-            vm.RemoveTab(tab);
+            vm.Tabs.RemoveTab(tab);
         }
 
         return new EmptyWindow(window, vm);
@@ -31,12 +31,12 @@ public partial class ManualTests
         var (window, vm) = ShowEmptyWindow();
 
         window.KeyPressQwerty(PhysicalKey.F1, RawInputModifiers.None);
-        var help = Assert.IsType<HelpTabViewModel>(vm.ActiveTab);
-        vm.NewRequestCommand.Execute(null);
+        var help = Assert.IsType<HelpTabViewModel>(vm.Tabs.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
         window.KeyPressQwerty(PhysicalKey.F1, RawInputModifiers.None);
 
-        Assert.Same(help, vm.ActiveTab);
-        Assert.Single(vm.Tabs.OfType<HelpTabViewModel>());
+        Assert.Same(help, vm.Tabs.ActiveTab);
+        Assert.Single(vm.Tabs.Items.OfType<HelpTabViewModel>());
         window.Close();
     }
 
@@ -50,7 +50,7 @@ public partial class ManualTests
         var hit = Assert.Single(vm.CommandPalette.Results);
         vm.CommandPalette.Run(hit);
 
-        Assert.IsType<HelpTabViewModel>(vm.ActiveTab);
+        Assert.IsType<HelpTabViewModel>(vm.Tabs.ActiveTab);
         window.Close();
     }
 
@@ -59,8 +59,8 @@ public partial class ManualTests
     {
         var (window, vm) = ShowEmptyWindow();
 
-        await vm.OpenManualAsync();
-        var help = Assert.IsType<HelpTabViewModel>(vm.ActiveTab);
+        await vm.TabHost.OpenManualAsync();
+        var help = Assert.IsType<HelpTabViewModel>(vm.Tabs.ActiveTab);
         help.OpenLinkCommand.Execute("09-settings.md");
 
         Assert.Equal("09-settings.md", help.SelectedPage?.FileName);

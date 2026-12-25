@@ -25,8 +25,8 @@ public class EnvironmentColorEditorTests
         var env = await Workspace.CreateEnvironmentAsync("Color " + Guid.NewGuid());
         try
         {
-            await vm.OpenEnvironmentAsync(env);
-            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenEnvironmentAsync(env);
+            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
             Assert.Equal(EnvironmentColor.None, tab.Color);
             Assert.False(tab.IsDirty);
 
@@ -60,8 +60,8 @@ public class EnvironmentColorEditorTests
         var (window, vm) = UiTestHelpers.ShowMainWindow();
         try
         {
-            await vm.OpenEnvironmentAsync(Workspace.Globals);
-            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenEnvironmentAsync(Workspace.Globals);
+            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
             Assert.False(ColorSwatches(window).IsEffectivelyVisible);
 
@@ -82,8 +82,8 @@ public class EnvironmentColorEditorTests
         var env = await Workspace.CreateEnvironmentAsync("Color " + Guid.NewGuid());
         try
         {
-            await vm.OpenEnvironmentAsync(env);
-            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenEnvironmentAsync(env);
+            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
             UiTestHelpers.Pump();
             var swatches = ColorSwatches(window);
 

@@ -58,15 +58,15 @@ public class EnvironmentColorDisplayTests
             Assert.False(DotFor(pane, "Globals").IsVisible);
 
             // Matrix: one dot per environment column header, none for Globals.
-            await vm.OpenEnvironmentMatrixAsync();
+            await vm.TabHost.OpenEnvironmentMatrixAsync();
             UiTestHelpers.Pump();
             var matrix = window.GetVisualDescendants().OfType<EnvironmentMatrixView>().Single();
             Assert.Equal(EnvironmentColor.Red, DotFor(matrix, env.Name).Color);
             Assert.False(DotFor(matrix, "Globals").IsVisible);
 
             // Recolouring in the editor updates every place once saved.
-            await vm.OpenEnvironmentAsync(env);
-            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenEnvironmentAsync(env);
+            var tab = Assert.IsType<EnvironmentTabViewModel>(vm.Tabs.ActiveTab);
             tab.Color = EnvironmentColor.Green;
             await tab.SaveAsync();
             UiTestHelpers.Pump();
@@ -91,7 +91,7 @@ public class EnvironmentColorDisplayTests
         var env = await CreateEnvironmentAsync(EnvironmentColor.Teal, confirmBeforeSend: false);
         try
         {
-            var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+            var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Url = server.Url;
             await tab.Sending.SendCommand.ExecuteAsync(null);
             UiTestHelpers.Pump();

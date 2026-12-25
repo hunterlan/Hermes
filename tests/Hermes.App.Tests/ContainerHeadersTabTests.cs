@@ -46,8 +46,8 @@ public class ContainerHeadersTabTests
         var (collection, outer, _, request) = await CreateTreeAsync();
         try
         {
-            await vm.OpenFolderAsync(outer);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(outer);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             Assert.Equal("Headers", tab.HeadersEditor.TabTitle);
 
             AddHeader(tab.HeadersEditor.Headers, "X-Team", "core");
@@ -76,8 +76,8 @@ public class ContainerHeadersTabTests
         var (collection, outer, _, _) = await CreateTreeAsync();
         try
         {
-            await vm.OpenFolderAsync(outer);
-            var headers = Assert.IsType<FolderTabViewModel>(vm.ActiveTab).HeadersEditor;
+            await vm.TabHost.OpenFolderAsync(outer);
+            var headers = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab).HeadersEditor;
             AddHeader(headers.Headers, "accept", "text/plain");
             AddHeader(headers.Headers, "X-Off", "1", enabled: false);
             UiTestHelpers.Pump();
@@ -109,8 +109,8 @@ public class ContainerHeadersTabTests
         await Workspace.SaveCollectionAsync(collection);
         try
         {
-            await vm.OpenFolderAsync(inner);
-            var headers = Assert.IsType<FolderTabViewModel>(vm.ActiveTab).HeadersEditor;
+            await vm.TabHost.OpenFolderAsync(inner);
+            var headers = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab).HeadersEditor;
             Assert.Equal("Applies to 1 request. 1 request overrides X-Team.", headers.UsageText);
             Assert.Single(headers.OverridingRequests);
 
@@ -123,8 +123,8 @@ public class ContainerHeadersTabTests
             Assert.Contains(headers.Chain[1].Details, d => d.Text == "X-Outer" && !d.IsStruckThrough);
             Assert.Contains(headers.Chain[2].Details, d => d.Text == "X-Team" && !d.IsStruckThrough);
 
-            await vm.OpenFolderAsync(outer);
-            var outerHeaders = Assert.IsType<FolderTabViewModel>(vm.ActiveTab).HeadersEditor;
+            await vm.TabHost.OpenFolderAsync(outer);
+            var outerHeaders = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab).HeadersEditor;
             Assert.Equal("Applies to 1 request in 1 subfolder.", outerHeaders.UsageText);
         }
         finally
@@ -141,8 +141,8 @@ public class ContainerHeadersTabTests
         var (collection, outer, _, request) = await CreateTreeAsync();
         try
         {
-            await vm.OpenFolderAsync(outer);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(outer);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             Assert.False(tab.HeadersEditor.HasUsage);
 
             AddHeader(tab.HeadersEditor.Headers, "X-Draft", "1");
@@ -170,8 +170,8 @@ public class ContainerHeadersTabTests
         await Workspace.SaveCollectionAsync(collection);
         try
         {
-            await vm.OpenFolderAsync(outer);
-            var chain = Assert.IsType<FolderTabViewModel>(vm.ActiveTab).HeadersEditor.Chain;
+            await vm.TabHost.OpenFolderAsync(outer);
+            var chain = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab).HeadersEditor.Chain;
             Assert.Equal(2, chain.Count);
             Assert.Contains(chain[0].Details, d => d.Text == "Accept" && d.IsStruckThrough);
             Assert.Contains(chain[0].Details, d => d.Text == "X-Api-Version" && !d.IsStruckThrough);
@@ -191,8 +191,8 @@ public class ContainerHeadersTabTests
         var (collection, outer, _, _) = await CreateTreeAsync();
         try
         {
-            await vm.OpenFolderAsync(outer);
-            var tab = Assert.IsType<FolderTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenFolderAsync(outer);
+            var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             Assert.Equal(2, tab.HeadersEditor.InheritedRows.Count);
 
             collection.Headers.Add(new KeyValueItem("X-New", "1"));
@@ -214,8 +214,8 @@ public class ContainerHeadersTabTests
         var (collection, _, _, request) = await CreateTreeAsync();
         try
         {
-            await vm.OpenCollectionAsync(collection);
-            var tab = Assert.IsType<CollectionTabViewModel>(vm.ActiveTab);
+            await vm.TabHost.OpenCollectionAsync(collection);
+            var tab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
             Assert.Equal("Headers (2)", tab.HeadersEditor.TabTitle);
             Assert.Empty(tab.HeadersEditor.InheritedRows);
             Assert.Contains("collection", tab.HeadersEditor.IntroText);
@@ -247,12 +247,12 @@ public class ContainerHeadersTabTests
         await Workspace.SaveCollectionAsync(collection);
         try
         {
-            await vm.OpenFolderAsync(inner);
+            await vm.TabHost.OpenFolderAsync(inner);
             SelectHeadersTab(window);
             Assert.Contains(window.GetVisualDescendants().OfType<ContainerHeadersSection>(), s => s.IsEffectivelyVisible);
             UiTestHelpers.Screenshot(window, $"folder-headers-{themeName}");
 
-            await vm.OpenCollectionAsync(collection);
+            await vm.TabHost.OpenCollectionAsync(collection);
             SelectHeadersTab(window);
             UiTestHelpers.Screenshot(window, $"collection-headers-{themeName}");
         }
@@ -285,12 +285,12 @@ public class ContainerHeadersTabTests
         await Workspace.SaveCollectionAsync(collection);
         try
         {
-            await vm.OpenFolderAsync(folder);
+            await vm.TabHost.OpenFolderAsync(folder);
             SelectHeadersTab(window);
             AssertValueColumnsAligned(window);
             UiTestHelpers.Screenshot(window, $"folder-headers-long-tag-{themeName}-{windowWidth}");
 
-            await vm.OpenRequestAsync(request);
+            await vm.TabHost.OpenRequestAsync(request);
             UiTestHelpers.Pump();
             AssertValueColumnsAligned(window);
             UiTestHelpers.Screenshot(window, $"request-headers-long-tag-{themeName}-{windowWidth}");

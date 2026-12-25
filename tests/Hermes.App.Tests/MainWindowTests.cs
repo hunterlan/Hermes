@@ -10,7 +10,7 @@ public class MainWindowTests
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
 
-        Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         UiTestHelpers.Screenshot(window, "01-empty-request");
         window.Close();
     }
@@ -20,7 +20,7 @@ public class MainWindowTests
     {
         using var server = new JsonServer();
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         tab.UrlEditor.Url = server.Url + "users/:id?page=2&limit=10";
         UiTestHelpers.Pump();
@@ -45,8 +45,8 @@ public class MainWindowTests
     public void Editing_params_table_updates_url()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        vm.NewRequestCommand.Execute(null);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         tab.UrlEditor.Url = "https://api.example.com/items";
         var placeholder = tab.UrlEditor.Params.Rows.Last();
@@ -64,8 +64,8 @@ public class MainWindowTests
     public void Pasting_curl_into_url_imports_request()
     {
         var (window, vm) = UiTestHelpers.ShowMainWindow();
-        vm.NewRequestCommand.Execute(null);
-        var tab = Assert.IsType<RequestTabViewModel>(vm.ActiveTab);
+        vm.TabHost.NewRequestCommand.Execute(null);
+        var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
 
         tab.UrlEditor.Url = "curl -X POST https://api.example.com/users -H 'Content-Type: application/json' -d '{\"name\":\"x\"}'";
         UiTestHelpers.Pump();

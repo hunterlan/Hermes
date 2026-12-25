@@ -12,8 +12,8 @@ public sealed class CollectionTabViewModel : ContainerTabViewModel
 {
     private readonly CollectionModel _collection;
 
-    public CollectionTabViewModel(TabServices services, CollectionModel collection)
-        : base(services, collection, collection.Id, isFolder: false)
+    public CollectionTabViewModel(TabServices services, ITabHost host, CollectionModel collection)
+        : base(services, host, collection, collection.Id, isFolder: false)
     {
         _collection = collection;
         Variables.Changed += UpdateDirty;

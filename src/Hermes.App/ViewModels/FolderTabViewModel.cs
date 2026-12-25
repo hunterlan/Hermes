@@ -13,7 +13,8 @@ public sealed class FolderTabViewModel : ContainerTabViewModel
 {
     private readonly FolderModel _folder;
 
-    public FolderTabViewModel(TabServices services, FolderModel folder) : base(services, folder, folder.Id, isFolder: true)
+    public FolderTabViewModel(TabServices services, ITabHost host, FolderModel folder)
+        : base(services, host, folder, folder.Id, isFolder: true)
     {
         _folder = folder;
         Initialize();

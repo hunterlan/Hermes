@@ -33,7 +33,7 @@ public class SaveResponsesSwitchTests : IAsyncDisposable
     public async Task The_request_switch_marks_the_tab_unsaved_stays_in_the_session_and_survives_a_pasted_curl_command()
     {
         using var temp = new TempWorkspace();
-        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new HttpRequestModel { Name = "Login" });
+        using var tab = new RequestTabViewModel(RequestTabTestServices.Create(temp), new NullTabHost(), new HttpRequestModel { Name = "Login" });
         Assert.False(tab.IsDirty);
 
         tab.Settings.DontSaveResponses = true;
