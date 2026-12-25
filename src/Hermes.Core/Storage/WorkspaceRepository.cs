@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Hermes.Core.Models;
 using Hermes.Core.Secrets;
 using Hermes.Core.Serialization;
@@ -81,9 +82,8 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
         JsonFileStore.Read(path, HermesJsonContext.Default.CollectionModel);
 
     public void SaveCollection(CollectionModel collection) =>
-        JsonFileStore.Write(CollectionFile(collection.Id),
-            WithoutSecrets(collection, ModelCloner.Clone, SecretFields.Strip, CollectionOwner(collection.Id)),
-            HermesJsonContext.Default.CollectionModel);
+        WriteWithSecrets(CollectionFile(collection.Id), collection, ModelCloner.Clone, SecretFields.Strip,
+            CollectionOwner(collection.Id), HermesJsonContext.Default.CollectionModel);
 
     public void DeleteCollection(Guid id)
     {
@@ -104,9 +104,8 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
             .ToList();
 
     public void SaveEnvironment(EnvironmentModel environment) =>
-        JsonFileStore.Write(EnvironmentFile(environment.Id),
-            WithoutSecrets(environment, ModelCloner.Clone, SecretFields.Strip, EnvironmentOwner(environment.Id)),
-            HermesJsonContext.Default.EnvironmentModel);
+        WriteWithSecrets(EnvironmentFile(environment.Id), environment, ModelCloner.Clone, SecretFields.Strip,
+            EnvironmentOwner(environment.Id), HermesJsonContext.Default.EnvironmentModel);
 
     public void DeleteEnvironment(Guid id)
     {
@@ -131,7 +130,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     }
 
     public void SaveGlobals(EnvironmentModel globals) =>
-        JsonFileStore.Write(GlobalsFile, WithoutSecrets(globals, ModelCloner.Clone, SecretFields.Strip, GlobalsOwner),
+        WriteWithSecrets(GlobalsFile, globals, ModelCloner.Clone, SecretFields.Strip, GlobalsOwner,
             HermesJsonContext.Default.EnvironmentModel);
 
     // ---- history ----
@@ -189,7 +188,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     }
 
     public void SaveSession(SessionState session) =>
-        JsonFileStore.Write(SessionFile, WithoutSecrets(session, ModelCloner.Clone, SecretFields.Strip, SessionOwner),
+        WriteWithSecrets(SessionFile, session, ModelCloner.Clone, SecretFields.Strip, SessionOwner,
             HermesJsonContext.Default.SessionState);
 
     // ---- secrets ----
@@ -198,19 +197,54 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     private static string EnvironmentOwner(Guid id) => $"environment/{id}";
 
     /// <summary>
-    /// The copy of <paramref name="model"/> to write: without its secrets once they're in the store, or the model
-    /// itself (secrets included) when the store can't protect them.
+    /// Writes <paramref name="model"/> without its secrets, which go to the store, or as it is (secrets included) when
+    /// the store can't protect them.
+    /// The store and the file can't be changed in one step, so new secrets are stored before the file is written and
+    /// old ones removed after it: stopping in between never leaves a file whose secrets are gone.
     /// </summary>
-    private T WithoutSecrets<T>(T model, Func<T, T> clone, Func<T, Dictionary<string, string>> strip, string owner)
+    private void WriteWithSecrets<T>(string path, T model, Func<T, T> clone, Func<T, Dictionary<string, string>> strip,
+        string owner, JsonTypeInfo<T> typeInfo)
     {
+        var storedBefore = Secrets.Get(owner);
         if (!Secrets.IsProtected)
         {
-            return model;
+            JsonFileStore.Write(path, model, typeInfo);
+            return;
         }
 
         var copy = clone(model);
-        Secrets.Set(owner, strip(copy));
-        return Secrets.IsProtected ? copy : model;
+        var secrets = strip(copy);
+        Secrets.Set(owner, WithOldEntries(secrets, storedBefore));
+        if (!Secrets.IsProtected)
+        {
+            JsonFileStore.Write(path, model, typeInfo);
+            return;
+        }
+
+        try
+        {
+            JsonFileStore.Write(path, copy, typeInfo);
+        }
+        catch
+        {
+            // The old file stays. Entries are named by variable name or tab position, so the new values could
+            // otherwise end up in another variable or draft of it.
+            Secrets.Set(owner, storedBefore);
+            throw;
+        }
+
+        Secrets.Set(owner, secrets);
+    }
+
+    private static Dictionary<string, string> WithOldEntries(Dictionary<string, string> secrets, IReadOnlyDictionary<string, string> old)
+    {
+        var all = new Dictionary<string, string>(secrets);
+        foreach (var (name, value) in old)
+        {
+            all.TryAdd(name, value);
+        }
+
+        return all;
     }
 
     // ---- helpers ----
