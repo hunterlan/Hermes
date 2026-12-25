@@ -80,9 +80,10 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
     /// Loads the environments again for a grid with unsaved edits. Only the edits are put back: a changed cell, a
     /// rename, a new row. Everything the user didn't touch shows what is saved now.
     /// </summary>
-    private void ReloadKeepingEdits()
+    private void ReloadKeepingEdits() => ReloadKeepingEditsOf(Rows.ToList());
+
+    private void ReloadKeepingEditsOf(IReadOnlyList<MatrixRow> shown)
     {
-        var shown = Rows.ToList();
         Load();
         _loading = true;
         foreach (var row in shown)
@@ -178,12 +179,15 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
     public override async Task<bool> SaveAsync()
     {
         RemoveDeletedColumns();
+        var edits = Rows.Select(row => new MatrixRowEdits(row)).ToList();
         _saving = true;
         try
         {
             foreach (var column in Columns.ToList())
             {
-                if (!await SaveColumnAsync(column))
+                // Writing an environment that was deleted in the meantime would bring it back.
+                var isDeleted = !column.IsGlobals && !Services.Workspace.Environments.Contains(column.Model);
+                if (!isDeleted && !await SaveColumnAsync(column, edits))
                 {
                     return false;
                 }
@@ -194,14 +198,28 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
             _saving = false;
         }
 
-        Load();
+        ShowSaved(edits);
         return true;
     }
 
-    private async Task<bool> SaveColumnAsync(MatrixColumn column)
+    /// <summary>Loads what was saved. Edits made while it was written stay, as unsaved ones.</summary>
+    private void ShowSaved(IReadOnlyList<MatrixRowEdits> edits)
+    {
+        _loading = true;
+        foreach (var edit in edits.Where(e => e.Name.Length > 0))
+        {
+            edit.MarkSaved();
+        }
+
+        // A row without a name isn't saved. It goes, unless the user went on with it.
+        var dropped = edits.Where(e => e.Name.Length == 0 && e.IsUnchanged).Select(e => e.Row).ToHashSet();
+        ReloadKeepingEditsOf(Rows.Where(row => !dropped.Contains(row)).ToList());
+    }
+
+    private async Task<bool> SaveColumnAsync(MatrixColumn column, IReadOnlyList<MatrixRowEdits> edits)
     {
         var backup = column.Model.Variables.Select(VariableBackup.Of).ToList();
-        MatrixEditApplier.Apply(Rows, column);
+        MatrixEditApplier.Apply(edits, column);
         if (await WriteWithRetryAsync(() => Services.Workspace.TrySaveEnvironmentAsync(column.Model)))
         {
             return true;

@@ -211,10 +211,13 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         }
     }
 
-    /// <summary>The request as it is now is the saved one.</summary>
-    private void MarkSaved()
+    /// <summary>
+    /// Remembers <paramref name="snapshot"/> as the saved request. After a write it is the one taken before it, so an
+    /// edit made in the meantime counts as unsaved.
+    /// </summary>
+    private void MarkSaved(string snapshot)
     {
-        _changes.MarkSaved(CurrentSnapshot());
+        _changes.MarkSaved(snapshot);
         UpdateDirty();
     }
 
@@ -306,12 +309,14 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         if (Services.Workspace.Find(RequestId) is { } location)
         {
             // When the write is given up, the edits stay in the tab.
-            if (!await Services.Saver.SaveExistingAsync(location, BuildModel()))
+            var edited = BuildModel();
+            var snapshot = ModelCloner.SerializeContent(edited);
+            if (!await Services.Saver.SaveExistingAsync(location, edited))
             {
                 return false;
             }
 
-            MarkSaved();
+            MarkSaved(snapshot);
             return true;
         }
         return await SaveAsNewAsync(keepId: true);
@@ -341,6 +346,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
 
         Name = target.Name;
         var model = BuildModel();
+        var snapshot = ModelCloner.SerializeContent(model);
         if (!await Services.Saver.SaveNewAsync(target, model))
         {
             // Not on disk, so the tab is still the unsaved request it was.
@@ -348,7 +354,8 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
             Name = previousName;
             return false;
         }
-        MarkSaved();
+
+        MarkSaved(snapshot);
         Preview.RefreshLocation();
         Auth.RefreshInherited();
         return true;
@@ -379,7 +386,7 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         Name = name;
         if (!wasDirty)
         {
-            MarkSaved();
+            MarkSaved(CurrentSnapshot());
         }
     }
 

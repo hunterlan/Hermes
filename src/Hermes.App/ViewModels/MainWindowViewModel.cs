@@ -606,7 +606,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         return await Dialogs.AskSaveChangesAsync(tab.Title) switch
         {
             SaveChangesResult.Cancel => false,
-            SaveChangesResult.Save => await tab.SaveAsync(),
+            // Asks again when the user went on editing while the tab was being saved.
+            SaveChangesResult.Save => await tab.SaveAsync() && await ConfirmDiscardAsync(tab),
             _ => true,
         };
     }

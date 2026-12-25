@@ -16,7 +16,7 @@ public sealed partial class MatrixRow : ObservableObject
     [ObservableProperty] public partial string Name { get; set; }
 
     /// <summary>The variable's name in the environments, so renaming the row renames it; null for a new row.</summary>
-    public string? SavedName { get; }
+    public string? SavedName { get; internal set; }
 
     /// <summary>Secret if any environment defines the variable as Secret, so a value added elsewhere is kept secret too.</summary>
     public VariableType Type => Cells.Any(c => c.IsSecret) ? VariableType.Secret : VariableType.Default;
