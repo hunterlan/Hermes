@@ -18,7 +18,7 @@ public static class CurlGenerator
 
         // curl sends POST when a data flag is present and GET otherwise, whatever the body mode.
         if (request.Method != (data.Count > 0 ? "POST" : "GET"))
-            sb.Append(" --request ").Append(request.Method);
+            sb.Append(" --request ").Append(Quote(request.Method));
 
         sb.Append(' ').Append(Quote(request.Url));
 
@@ -43,7 +43,7 @@ public static class CurlGenerator
             case BodyMode.FormData:
                 flags.AddRange(request.FormFields
                     .Where(f => f.Kind != KeyValueKind.File || f.Value.Length > 0)
-                    .Select(f => "--form " + Quote(f.Kind == KeyValueKind.File ? $"{f.Key}=@\"{f.Value}\"" : $"{f.Key}=\"{f.Value}\"")));
+                    .Select(FormFlag));
                 break;
             case BodyMode.Binary when !string.IsNullOrEmpty(request.BinaryFilePath):
                 flags.Add("--data-binary " + Quote("@" + request.BinaryFilePath));
@@ -51,6 +51,18 @@ public static class CurlGenerator
         }
         return flags;
     }
+
+    private static string FormFlag(KeyValueItem field)
+    {
+        var quotedValue = "\"" + EscapeInsideDoubleQuotes(field.Value) + "\"";
+        var argument = field.Kind == KeyValueKind.File ? $"{field.Key}=@{quotedValue}" : $"{field.Key}={quotedValue}";
+        return "--form " + Quote(argument);
+    }
+
+    /// <summary>
+    /// curl reads a double-quoted <c>--form</c> value with backslash escapes, so backslashes go first, then quotes.
+    /// </summary>
+    private static string EscapeInsideDoubleQuotes(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     /// <summary>Single-quotes for POSIX shells; embedded quotes become <c>'\''</c>.</summary>
     private static string Quote(string s) => "'" + s.Replace("'", "'\\''") + "'";

@@ -17,10 +17,10 @@ public sealed class DataFolderLock : IDisposable
     /// <exception cref="UnauthorizedAccessException">The folder or its lock file can't be created.</exception>
     public static DataFolderLock? TryAcquire(string dataDirectory)
     {
-        Directory.CreateDirectory(dataDirectory);
+        PrivateFiles.CreateDirectory(dataDirectory);
         try
         {
-            return new DataFolderLock(new FileStream(FileFor(dataDirectory), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            return new DataFolderLock(PrivateFiles.Open(FileFor(dataDirectory), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
         }
         catch (IOException)
         {
