@@ -75,7 +75,7 @@ public class WorkflowTests
         draftTab.UrlEditor.Url = "https://example.com/draft";
         await vm.TabHost.OpenCollectionAsync(collection);
 
-        await vm.SaveSessionAsync();
+        await vm.Session.SaveAsync();
         window.Close();
 
         // A fresh view model (as on next launch) restores from session.json.
@@ -104,7 +104,7 @@ public class WorkflowTests
         var splitTab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
         splitTab.Response.Pane.ResponseSplitRatio = 0.7;
 
-        await vm.SaveSessionAsync();
+        await vm.Session.SaveAsync();
         window.Close();
 
         var restored = new MainWindowViewModel(TabServices);
