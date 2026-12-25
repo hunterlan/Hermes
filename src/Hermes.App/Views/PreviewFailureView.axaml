@@ -11,7 +11,7 @@
   <StackPanel Name="PreviewFailurePanel" Spacing="{StaticResource Spacing8}" Margin="8,4">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing8}">
       <PathIcon Width="{StaticResource SizeFailureIconInline}" Height="{StaticResource SizeFailureIconInline}" VerticalAlignment="Top"
-                Data="{Binding IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+                Data="{Binding IconKey, Converter={StaticResource IconFromKeyConverter}}" Foreground="{DynamicResource ErrorBrush}" />
       <StackPanel Grid.Column="1" Spacing="{StaticResource Spacing2}">
         <SelectableTextBlock Name="PreviewFailureHeadlineText" Text="{Binding Headline}" FontSize="{StaticResource FontSizeSubtitle}"
                              FontWeight="SemiBold" TextWrapping="Wrap" />

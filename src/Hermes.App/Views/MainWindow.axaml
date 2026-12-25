@@ -144,7 +144,7 @@
                   <Border Classes="picker-rule" />
                   <StackPanel IsVisible="{Binding HasActiveEnvironment}">
                     <Grid ColumnDefinitions="*,Auto" Margin="14,4,14,4">
-                      <TextBlock Classes="caption" Text="{Binding QuickLookEnvironmentTitle, Converter={x:Static vm:UiConverters.Upper}}" />
+                      <TextBlock Classes="caption" Text="{Binding QuickLookEnvironmentTitle, Converter={StaticResource UpperCaseConverter}}" />
                       <Button Grid.Column="1" Classes="link" Content="Edit" FontSize="{StaticResource FontSizeSmall}" Command="{Binding EditActiveEnvironmentCommand}" />
                     </Grid>
                     <v:QuickLookTable DataContext="{Binding QuickLookEnvironment}" Margin="14,0,14,8" />
@@ -157,7 +157,7 @@
 
                   <Border Classes="picker-rule" />
                   <Grid ColumnDefinitions="*,Auto" Margin="14,4,14,4">
-                    <TextBlock Classes="caption" Text="{Binding QuickLookGlobalsTitle, Converter={x:Static vm:UiConverters.Upper}}" />
+                    <TextBlock Classes="caption" Text="{Binding QuickLookGlobalsTitle, Converter={StaticResource UpperCaseConverter}}" />
                     <Button Grid.Column="1" Classes="link" Content="Edit" FontSize="{StaticResource FontSizeSmall}" Command="{Binding EditGlobalsCommand}" />
                   </Grid>
                   <v:QuickLookTable DataContext="{Binding QuickLookGlobals}" Margin="14,0,14,8" />

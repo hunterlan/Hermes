@@ -9,6 +9,7 @@
         <ResourceInclude Source="avares://Hermes/Themes/Palette.axaml" />
         <ResourceInclude Source="avares://Hermes/Themes/Sizes.axaml" />
         <ResourceInclude Source="avares://Hermes/Themes/Icons.axaml" />
+        <ResourceInclude Source="avares://Hermes/Themes/Converters.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

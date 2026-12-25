@@ -25,6 +25,10 @@ public abstract partial class TreeNodeViewModel : ObservableObject, IRenamable
     public virtual bool IsCollection => false;
     public virtual bool IsFolder => false;
     public virtual bool IsRequest => false;
+
+    /// <summary>The HTTP method of a request; null for collections and folders.</summary>
+    public virtual string? Method => null;
+
     public bool CanContainChildren => IsCollection || IsFolder;
 
     public CollectionNodeViewModel Root => this as CollectionNodeViewModel ?? Parent!.Root;

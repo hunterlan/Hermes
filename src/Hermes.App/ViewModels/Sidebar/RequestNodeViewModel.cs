@@ -13,5 +13,5 @@ public sealed class RequestNodeViewModel : TreeNodeViewModel
     public HttpRequestModel Model { get; }
     public override Guid Id => Model.Id;
     public override bool IsRequest => true;
-    public string Method => Model.Method;
+    public override string Method => Model.Method;
 }
