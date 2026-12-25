@@ -61,15 +61,15 @@ public class CancellationTests
         var auth = new AuthEditorViewModel(oauth, _ => Task.FromResult(true), _ => Task.CompletedTask, new TestAuthEditorContext(), allowInherit: false);
         auth.Load(new AuthConfig { Type = AuthType.OAuth2, OAuth2 = { GrantType = OAuth2GrantType.ClientCredentials, AccessTokenUrl = server.Url, ClientId = "c" } });
 
-        auth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => auth.IsFetchingToken);
+        auth.OAuth.TokenButtonCommand.Execute(null);
+        await UiTestHelpers.WaitUntil(() => auth.OAuth.IsFetchingToken);
 
-        Assert.Same(auth.CancelTokenCommand, auth.TokenButtonCommand);
-        Assert.True(auth.TokenButtonCommand.CanExecute(null));
-        auth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => !auth.IsFetchingToken);
+        Assert.Same(auth.OAuth.CancelTokenCommand, auth.OAuth.TokenButtonCommand);
+        Assert.True(auth.OAuth.TokenButtonCommand.CanExecute(null));
+        auth.OAuth.TokenButtonCommand.Execute(null);
+        await UiTestHelpers.WaitUntil(() => !auth.OAuth.IsFetchingToken);
 
-        Assert.Equal("", auth.OAuthAccessToken);
-        Assert.Same(auth.GetNewAccessTokenCommand, auth.TokenButtonCommand);
+        Assert.Equal("", auth.OAuth.OAuthAccessToken);
+        Assert.Same(auth.OAuth.GetNewAccessTokenCommand, auth.OAuth.TokenButtonCommand);
     }
 }
