@@ -60,13 +60,13 @@ public class JsonTextPinTests : IDisposable
     [Fact]
     public void An_environment_with_a_colour_is_written_with_the_colour_name_last()
     {
-        Assert.Equal(EnvironmentWithColor, ModelCloner.Serialize(Environment(EnvironmentColor.Red)).ReplaceLineEndings("\n"));
+        AssertSameText(EnvironmentWithColor, ModelCloner.Serialize(Environment(EnvironmentColor.Red)));
     }
 
     [Fact]
     public void An_environment_without_a_colour_is_written_without_the_property()
     {
-        Assert.Equal(EnvironmentWithoutColor, ModelCloner.Serialize(Environment(EnvironmentColor.None)).ReplaceLineEndings("\n"));
+        AssertSameText(EnvironmentWithoutColor, ModelCloner.Serialize(Environment(EnvironmentColor.None)));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class JsonTextPinTests : IDisposable
         // Written by the file store, which uses the same context as ModelCloner.
         var file = Path.Combine(_dir, "environments", $"{EnvironmentId}.json");
 
-        Assert.Equal(EnvironmentWithColor, File.ReadAllText(file).ReplaceLineEndings("\n").TrimEnd());
+        AssertSameText(EnvironmentWithColor, File.ReadAllText(file).TrimEnd());
     }
 
     [Theory]
@@ -115,7 +115,7 @@ public class JsonTextPinTests : IDisposable
               "path": {{path}}
             }
             """;
-        Assert.Equal(expected, File.ReadAllText(WorkspaceIdentity.FileFor(_dir)).ReplaceLineEndings("\n"));
+        AssertSameText(expected, File.ReadAllText(WorkspaceIdentity.FileFor(_dir)));
     }
 
     [Fact]
@@ -140,6 +140,10 @@ public class JsonTextPinTests : IDisposable
 
         Assert.Equal(new WorkspaceIdentityState(Guid.Parse("33333333-3333-3333-3333-333333333333"), IsNew: false, CopiedFrom: null, NeedsWrite: false), state);
     }
+
+    // Both sides: on Windows Git checks this file out with \r\n, so the expected text has them too.
+    private static void AssertSameText(string expected, string actual) =>
+        Assert.Equal(expected.ReplaceLineEndings("\n"), actual.ReplaceLineEndings("\n"));
 
     public void Dispose()
     {
