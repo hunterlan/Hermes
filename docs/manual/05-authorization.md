@@ -34,6 +34,13 @@ affected. See
 - **Client credentials**
 - **Password**
 
+The Auth URL and the Access Token URL must start with `http://` or `https://`. Hermes doesn't open or send to any
+other address, so a file or a custom scheme in an imported collection is refused.
+
+With **Authorization code**, Hermes opens the browser and waits up to five minutes for it to come back to the
+**Callback URL**. Only a callback that carries the `state` value of this sign-in counts. Hermes refuses any other
+request to that address and keeps waiting.
+
 If getting a token fails, the Auth panel says why and what to try. See
 [OAuth 2.0 token errors](10-troubleshooting.md#oauth-20-token-errors).
 

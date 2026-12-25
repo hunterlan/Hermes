@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Hermes.App.Views.Dialogs;
 using Hermes.Core.Storage;
+using Hermes.Core.Web;
 
 namespace Hermes.App.Services;
 
@@ -141,8 +142,11 @@ public sealed class DialogService
             await clipboard.SetTextAsync(text);
     }
 
-    /// <summary>Opens the URL in the system browser. False when no browser could be launched.</summary>
-    public async Task<bool> OpenUrlAsync(Uri uri) => await Top.Launcher.LaunchUriAsync(uri);
+    /// <summary>
+    /// Opens a web address in the system browser. False when no browser could be launched, or when the address
+    /// isn't http or https: other schemes are never handed to the operating system.
+    /// </summary>
+    public async Task<bool> OpenUrlAsync(Uri uri) => WebAddress.IsWeb(uri) && await Top.Launcher.LaunchUriAsync(uri);
 
     public async Task RevealFolderAsync(string path) => await Top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
 

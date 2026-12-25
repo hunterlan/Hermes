@@ -5,6 +5,9 @@
 The response body can be shown prettified (highlighted) or as raw text. Responses larger than the limit in
 [Settings](09-settings.md) are shown as raw text to stay responsive. `Ctrl+F` searches the body.
 
+XML that has a DOCTYPE is not prettified. It is shown as it was sent, and Hermes does not open the entities or
+external files it names. The same applies to Beautify on an XML request body, which leaves the text unchanged.
+
 ## Collapsing the response
 
 The chevron at the start of the response header collapses the response, so the request editor gets the room. With

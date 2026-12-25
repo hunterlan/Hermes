@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.App.Services;
 using Hermes.Core.Models;
+using Hermes.Core.Web;
 
 namespace Hermes.App.ViewModels;
 
@@ -48,7 +49,7 @@ public sealed partial class HelpTabViewModel : TabViewModelBase
         var target = link?.ToString();
         if (string.IsNullOrEmpty(target))
             return;
-        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        if (Uri.TryCreate(target, UriKind.Absolute, out var uri) && WebAddress.IsWeb(uri))
             _ = Services.Dialogs.OpenUrlAsync(uri);
         else
             Navigate(target.Split('#')[0]);

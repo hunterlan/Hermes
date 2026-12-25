@@ -56,6 +56,7 @@ facts, one button for the next step, and a collapsed **Details** with **Copy det
 | Port 8080 is already in use | Another program uses the callback port. Choose another port in **Callback URL**; the field is selected for you. | Edit callback URL |
 | The token server doesn't accept this client, ... rejected the authorization, ... rejected the scope | The server answered with an OAuth error such as `invalid_client`, `invalid_grant` or `invalid_scope`. The facts say what to check and quote the server's own description. | Try again, when it helps |
 | The token server refused the request | An error code Hermes has no wording for. The facts show the code and the server's description. | |
+| Couldn't get a token, "Timed out waiting for authorization." | The browser didn't come back in five minutes. If the facts also mention a missing or wrong state, a callback arrived without the right `state` and was ignored: check that the authorization server sends `state` back. | Try again |
 | Couldn't get a token | Something unexpected happened. Open **Details** and use **Copy details** when you report it. | |
 
 Token requests follow the SSL setting in effect where you edit the auth. On a request that has its own **Enable SSL
