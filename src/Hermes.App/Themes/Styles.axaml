@@ -29,4 +29,5 @@
   <StyleInclude Source="avares://Hermes/Themes/Styles/Status.axaml" />
   <StyleInclude Source="avares://Hermes/Themes/Styles/Chain.axaml" />
   <StyleInclude Source="avares://Hermes/Themes/Styles/Loading.axaml" />
+  <StyleInclude Source="avares://Hermes/Themes/Styles/VariableSuggestionList.axaml" />
 </Styles>

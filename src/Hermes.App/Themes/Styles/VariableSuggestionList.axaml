@@ -1,0 +1,37 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Hermes.App.Controls"
+        xmlns:vars="using:Hermes.Core.Variables">
+
+  <!-- The variable suggestions that open under a "{{" in a VariableTextBox -->
+  <Style Selector="c|VariableSuggestionPopup">
+    <Setter Property="VerticalOffset" Value="{StaticResource Spacing4}" />
+  </Style>
+  <Style Selector="c|VariableSuggestionList">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="{StaticResource PaddingSuggestionList}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+    <Setter Property="Background" Value="{DynamicResource BgPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+  </Style>
+  <Style Selector="c|VariableSuggestionList > ListBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinWidth" Value="{StaticResource WidthSuggestionListMin}" />
+    <Setter Property="MaxWidth" Value="{StaticResource WidthSuggestionListMax}" />
+    <Setter Property="ItemTemplate">
+      <DataTemplate x:DataType="vars:VariableSuggestion">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing16}">
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                     FontFamily="{StaticResource MonoFont}" FontSize="{StaticResource FontSizeSmall}" />
+          <TextBlock Grid.Column="1" Text="{Binding Value, Converter={StaticResource VariableSuggestionValueConverter}}"
+                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Right"
+                     FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextTertiaryBrush}" />
+        </Grid>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="c|VariableSuggestionList ListBoxItem">
+    <Setter Property="Padding" Value="{StaticResource PaddingSuggestionItem}" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+</Styles>
