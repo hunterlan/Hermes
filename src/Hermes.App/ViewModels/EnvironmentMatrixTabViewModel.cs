@@ -116,7 +116,7 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
             : Rows.Where(r => r.UsedBy > 0 && r.Name.Length > 0 && !HasValue(r, active) && !HasValue(r, Columns[0])).Select(r => r.Name).ToList();
         MissingWarning = missing.Count == 0
             ? null
-            : $"{string.Join(", ", missing)} {(missing.Count == 1 ? "is" : "are")} empty in {active!.Name}. Requests using {(missing.Count == 1 ? "it" : "them")} would send literal text; Hermes asks before sending.";
+            : $"{string.Join(", ", missing)} {(missing.Count == 1 ? "is" : "are")} empty in {active!.Name}. Requests using {(missing.Count == 1 ? "it" : "them")} would be sent without a value; Hermes asks before sending.";
 
         static bool HasValue(MatrixRow row, MatrixColumn column) =>
             row.Cells.First(c => c.Column == column) is { IsSet: true, Value.Length: > 0 };

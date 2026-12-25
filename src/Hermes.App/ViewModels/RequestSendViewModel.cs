@@ -138,7 +138,7 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
     private bool SavesResponse(HttpRequestModel model) =>
         services.Settings.Current.SaveResponses && !model.Settings.DontSaveResponses;
 
-    /// <summary>Variables used by the request that resolve to nothing; they would be sent as literal {{name}} text.</summary>
+    /// <summary>Variables used by the request that have no value; they would be sent empty or as literal {{name}} text.</summary>
     public IReadOnlyList<string> FindUnresolvedVariables() =>
         UnresolvedVariableFinder.Find(request.BuildModel(), request.CreateContext());
 
@@ -152,11 +152,8 @@ public sealed partial class RequestSendViewModel(IRequestSource request, TabServ
         var unresolved = UnresolvedVariableFinder.Find(model, context);
         if (unresolved.Count > 0)
         {
-            var names = string.Join(", ", unresolved.Select(n => "{{" + n + "}}"));
-            var where = environment is null ? "with no environment selected" : $"in {environment.Name}";
-            if (!await services.Dialogs.ConfirmAsync("Unresolved variables",
-                    $"{names} {(unresolved.Count == 1 ? "has" : "have")} no value {where}, so the literal text would be sent.",
-                    "Send anyway", destructive: false))
+            var message = UnresolvedVariablesMessage.Create(unresolved, context.BuildScope(), environment?.Name);
+            if (!await services.Dialogs.ConfirmAsync("Unresolved variables", message, "Send anyway", destructive: false))
             {
                 return false;
             }
