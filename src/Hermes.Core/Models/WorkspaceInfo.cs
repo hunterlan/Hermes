@@ -1,4 +1,4 @@
-namespace Hermes.Core.Storage;
+namespace Hermes.Core.Models;
 
 /// <summary>Contents of workspace.json.</summary>
 public sealed class WorkspaceInfo
