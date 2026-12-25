@@ -58,7 +58,7 @@ public sealed partial class RequestPreviewViewModel(
         RefreshVariables();
     }
 
-    public void RefreshVariables() => Variables = request.CreateContext().BuildScope();
+    public void RefreshVariables() => Variables = RequestContextResolver.BuildScope(request.CreateContext());
 
     private void RefreshBreadcrumb()
     {

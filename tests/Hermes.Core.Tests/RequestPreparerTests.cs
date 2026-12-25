@@ -62,7 +62,7 @@ public class RequestPreparerTests
         var prepared = RequestPreparer.Prepare(request, Context(collection, [outer, inner]));
 
         Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("u:p")), prepared.GetHeader("Authorization"));
-        Assert.Equal("outer", Context(collection, [outer, inner]).ResolveAuth(request.Auth).InheritedFrom);
+        Assert.Equal("outer", RequestContextResolver.ResolveAuth(Context(collection, [outer, inner]), request.Auth).InheritedFrom);
     }
 
     [Fact]
