@@ -35,14 +35,14 @@ public class AuthEditorTests
         });
 
         auth.OAuth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => auth.OAuth.AuthorizationUrl is not null);
-        Assert.StartsWith("https://auth.test/authorize?", auth.OAuth.AuthorizationUrl);
-        await auth.OAuth.CopyAuthorizationUrlCommand.ExecuteAsync(null);
-        Assert.Equal(auth.OAuth.AuthorizationUrl, copied);
+        await UiTestHelpers.WaitUntil(() => auth.OAuth.TokenRequest.AuthorizationUrl is not null);
+        Assert.StartsWith("https://auth.test/authorize?", auth.OAuth.TokenRequest.AuthorizationUrl);
+        await auth.OAuth.TokenRequest.CopyAuthorizationUrlCommand.ExecuteAsync(null);
+        Assert.Equal(auth.OAuth.TokenRequest.AuthorizationUrl, copied);
 
         auth.OAuth.TokenButtonCommand.Execute(null);
-        await UiTestHelpers.WaitUntil(() => !auth.OAuth.IsFetchingToken);
-        Assert.Null(auth.OAuth.AuthorizationUrl);
+        await UiTestHelpers.WaitUntil(() => !auth.OAuth.TokenRequest.IsRunning);
+        Assert.Null(auth.OAuth.TokenRequest.AuthorizationUrl);
     }
 
     [AvaloniaFact]

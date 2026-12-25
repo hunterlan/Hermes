@@ -55,13 +55,13 @@ public class TokenFailureViewTests
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
         UiTestHelpers.Pump();
 
-        Assert.Equal("", editor.OAuth.TokenStatus);
+        Assert.Equal("", editor.OAuth.TokenRequest.Status);
         Assert.Equal("Server isn't accepting connections", Find<SelectableTextBlock>(view, "TokenFailureHeadlineText").Text);
         Assert.StartsWith("Nothing is listening on", Find<SelectableTextBlock>(view, "TokenFailureFactsText").Text);
         Assert.Equal("Try again", Find<Button>(view, "TokenFailureActionButton").Content);
         Assert.False(Find<CollapsibleSection>(view, "TokenFailureDetailsSection").IsExpanded);
 
-        editor.OAuth.Failure!.IsDetailsExpanded = true;
+        editor.OAuth.TokenRequest.Failure!.IsDetailsExpanded = true;
         UiTestHelpers.Pump();
         Find<Button>(view, "CopyTokenFailureDetailsButton").Command!.Execute(null);
         Assert.StartsWith("Server isn't accepting connections", copied);
@@ -75,12 +75,12 @@ public class TokenFailureViewTests
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth, ClientCredentials($"http://127.0.0.1:{ClosedPort.Find()}/token"));
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        var first = editor.OAuth.Failure;
+        var first = editor.OAuth.TokenRequest.Failure;
 
         await editor.OAuth.RunFailureActionCommand.ExecuteAsync(null);
 
-        Assert.NotNull(editor.OAuth.Failure);
-        Assert.NotSame(first, editor.OAuth.Failure);
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
+        Assert.NotSame(first, editor.OAuth.TokenRequest.Failure);
     }
 
     [AvaloniaFact]
@@ -180,7 +180,7 @@ public class TokenFailureViewTests
     }
 
     private static void ShowAuthFailure(AuthEditorViewModel auth, RequestFailureAction action) =>
-        auth.OAuth.Failure = new RequestFailureViewModel(
+        auth.OAuth.TokenRequest.Failure = new RequestFailureViewModel(
             new RequestFailure { Kind = RequestFailureKind.Other, Headline = "Failed", Facts = "A failure.", Actions = [action] },
             _ => Task.CompletedTask);
 
@@ -240,7 +240,7 @@ public class TokenFailureViewTests
         var facts = Find<SelectableTextBlock>(view, "TokenFailureFactsText").Text;
         Assert.EndsWith("Copy the details if you report this.", facts);
         Assert.DoesNotContain("Object reference", facts);
-        editor.OAuth.Failure!.IsDetailsExpanded = true;
+        editor.OAuth.TokenRequest.Failure!.IsDetailsExpanded = true;
         UiTestHelpers.Pump();
         Assert.Contains("Object reference not set", Find<SelectableTextBlock>(view, "TokenFailureOriginalMessageText").Text);
         window.Close();
@@ -252,11 +252,11 @@ public class TokenFailureViewTests
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth, ClientCredentials($"http://127.0.0.1:{ClosedPort.Find()}/token"));
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        Assert.NotNull(editor.OAuth.Failure);
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
 
         editor.OAuth.ClearTokenCommand.Execute(null);
 
-        Assert.Null(editor.OAuth.Failure);
+        Assert.Null(editor.OAuth.TokenRequest.Failure);
     }
 
     [AvaloniaFact]
@@ -268,12 +268,12 @@ public class TokenFailureViewTests
         editor.Changed += () => changes++;
 
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        Assert.NotNull(editor.OAuth.Failure);
-        editor.OAuth.Failure.IsDetailsExpanded = true;
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
+        editor.OAuth.TokenRequest.Failure.IsDetailsExpanded = true;
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
 
-        Assert.NotNull(editor.OAuth.Failure);
-        Assert.False(editor.OAuth.Failure.IsDetailsExpanded);
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
+        Assert.False(editor.OAuth.TokenRequest.Failure.IsDetailsExpanded);
         Assert.Equal(0, changes);
     }
 
@@ -283,11 +283,11 @@ public class TokenFailureViewTests
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth, ClientCredentials($"http://127.0.0.1:{ClosedPort.Find()}/token"));
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        Assert.NotNull(editor.OAuth.Failure);
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
 
         editor.OAuth.SelectedGrantType = editor.OAuth.GrantTypes.First(grant => grant.Value == OAuth2GrantType.Password);
 
-        Assert.Null(editor.OAuth.Failure);
+        Assert.Null(editor.OAuth.TokenRequest.Failure);
     }
 
     [AvaloniaFact]
@@ -296,12 +296,12 @@ public class TokenFailureViewTests
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth, ClientCredentials($"http://127.0.0.1:{ClosedPort.Find()}/token"));
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        Assert.NotNull(editor.OAuth.Failure);
+        Assert.NotNull(editor.OAuth.TokenRequest.Failure);
 
         editor.SelectedType = editor.Types.First(type => type.Value == AuthType.Bearer);
         editor.SelectedType = editor.Types.First(type => type.Value == AuthType.OAuth2);
 
-        Assert.Null(editor.OAuth.Failure);
+        Assert.Null(editor.OAuth.TokenRequest.Failure);
     }
 
     [AvaloniaFact]
@@ -310,13 +310,13 @@ public class TokenFailureViewTests
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth, ClientCredentials($"http://127.0.0.1:{ClosedPort.Find()}/token"));
         await editor.OAuth.GetNewAccessTokenCommand.ExecuteAsync(null);
-        var failure = editor.OAuth.Failure;
+        var failure = editor.OAuth.TokenRequest.Failure;
         Assert.NotNull(failure);
 
         editor.OAuth.OAuthTokenUrl = "http://127.0.0.1:1/other";
         editor.OAuth.OAuthClientId = "another";
 
-        Assert.Same(failure, editor.OAuth.Failure);
+        Assert.Same(failure, editor.OAuth.TokenRequest.Failure);
     }
 
     [AvaloniaFact]
@@ -330,7 +330,7 @@ public class TokenFailureViewTests
 
         editor.OAuth.SelectedGrantType = editor.OAuth.GrantTypes.First(grant => grant.Value == OAuth2GrantType.Password);
 
-        Assert.Null(editor.OAuth.Failure);
+        Assert.Null(editor.OAuth.TokenRequest.Failure);
         Assert.Equal(1, changes);
     }
 }

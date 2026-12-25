@@ -13,14 +13,6 @@ namespace Hermes.App.Tests;
 /// </summary>
 public class AuthEditedFieldTests
 {
-    /// <summary>Properties with a public setter that are progress or failure shown to the user, not something saved.</summary>
-    private static readonly Dictionary<Type, string[]> DisplayState = new()
-    {
-        [typeof(AuthEditorViewModel)] = [],
-        [typeof(OAuth2EditorViewModel)] = [nameof(OAuth2EditorViewModel.TokenStatus), nameof(OAuth2EditorViewModel.AuthorizationUrl),
-            nameof(OAuth2EditorViewModel.IsFetchingToken), nameof(OAuth2EditorViewModel.Failure)],
-    };
-
     private sealed record Field(object Owner, PropertyInfo Property);
 
     private static AuthEditorViewModel CreateEditor(OAuth2Service oauth)
@@ -62,7 +54,7 @@ public class AuthEditedFieldTests
     private static string Serialize(AuthConfig model) => JsonSerializer.Serialize(model);
 
     [AvaloniaFact]
-    public void Every_settable_property_is_an_edited_field_or_known_display_state()
+    public void Every_settable_property_is_an_edited_field()
     {
         using var oauth = new OAuth2Service();
         var editor = CreateEditor(oauth);
@@ -70,12 +62,12 @@ public class AuthEditedFieldTests
         foreach (var owner in new object[] { editor, editor.OAuth })
         {
             var unclassified = SettableProperties(owner.GetType())
-                .Where(property => !property.IsDefined(typeof(EditedFieldAttribute)) && !DisplayState[owner.GetType()].Contains(property.Name))
+                .Where(property => !property.IsDefined(typeof(EditedFieldAttribute)))
                 .Select(property => property.Name)
                 .ToList();
 
             Assert.True(unclassified.Count == 0,
-                $"{owner.GetType().Name}: mark [EditedField] on {string.Join(", ", unclassified)}, or list it as display state in this test.");
+                $"{owner.GetType().Name}: mark [EditedField] on {string.Join(", ", unclassified)}, or make its setter private.");
         }
     }
 
