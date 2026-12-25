@@ -175,7 +175,7 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 | `SizeStatusDot` | 10 | The status dot (or the no-response icon) on the collapsed strip |
 | `WidthSentWithMinimum` | 64 | The least the response header's "sent with" environment is squeezed to; below that the header drops it (see below) |
 
-### Splitter and code editor
+### Splitter, code editor and suggestion list
 
 | Token | Value | Use for |
 |---|---|---|
@@ -183,6 +183,12 @@ Regions that scroll when their content grows, so they can't push the rest of a d
 | `MarginResponsePaneStacked` | 0,4,0,8 | The response pane's margin below the request |
 | `MarginResponsePaneSideBySide` | 4,0,0,8 | The response pane's margin right of the request |
 | `PaddingCodeEditor` | 4,4,0,4 | The gap between a code editor's edge and its text |
+| `WidthSuggestionListMin` | 260 | The least wide the variable suggestion list is; also how far from the box's right edge it stops sliding right |
+| `WidthSuggestionListMax` | 460 | The widest the suggestion list gets; longer values are trimmed |
+| `PaddingSuggestionList` | 4 | Between the suggestion list's border and its rows |
+| `PaddingSuggestionItem` | 8,5 | Inside one suggestion row |
+
+The suggestion list sits `Spacing4` below its box, and its name and value are `Spacing16` apart.
 
 ### Dialogs
 

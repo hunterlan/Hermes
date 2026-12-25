@@ -7,4 +7,5 @@
   <conv:BoolToIndexConverter x:Key="BoolToIndexConverter" />
   <conv:IconFromKeyConverter x:Key="IconFromKeyConverter" />
   <conv:OverridesSummaryConverter x:Key="OverridesSummaryConverter" />
+  <conv:VariableSuggestionValueConverter x:Key="VariableSuggestionValueConverter" />
 </ResourceDictionary>
