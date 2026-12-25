@@ -121,6 +121,56 @@ public class HistoryRetentionTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(_dir).Length);
     }
 
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(-1)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Delete_finds_an_entry_saved_under_the_neighbouring_day_of_another_time_zone(int dayOffset)
+    {
+        // A time zone change leaves entries in the file of a day other than the one their timestamp now gives.
+        var entry = new HistoryEntry { Timestamp = TestClock.NoonLocal(Today) };
+        var keptEntry = new HistoryEntry { Timestamp = TestClock.NoonLocal(Today) };
+        _store.Append(entry);
+        _store.Append(keptEntry);
+        File.Move(FileOn(Today), FileOn(Today.AddDays(dayOffset)));
+
+        _store.Delete(entry);
+
+        Assert.Equal(keptEntry.Id, Assert.Single(new HistoryStore(_dir).Load([])).Id);
+    }
+
+    [Fact]
+    public void Delete_leaves_the_other_day_files_untouched()
+    {
+        var entry = new HistoryEntry { Timestamp = TestClock.NoonLocal(Today) };
+        _store.Append(entry);
+        File.Move(FileOn(Today), FileOn(Today.AddDays(-1)));
+        AppendOn(Today);
+        AppendOn(Today.AddDays(1));
+        AppendOn(Today.AddDays(-3));
+        var untouched = new[] { Today, Today.AddDays(1), Today.AddDays(-3) };
+        var before = untouched.Select(day => File.ReadAllBytes(FileOn(day))).ToList();
+        var writeTimes = untouched.Select(day => File.GetLastWriteTimeUtc(FileOn(day))).ToList();
+
+        _store.Delete(entry);
+
+        Assert.Equal(before, untouched.Select(day => File.ReadAllBytes(FileOn(day))));
+        Assert.Equal(writeTimes, untouched.Select(day => File.GetLastWriteTimeUtc(FileOn(day))));
+        Assert.Equal(3, new HistoryStore(_dir).Load([]).Count);
+    }
+
+    [Fact]
+    public void Deleting_an_entry_that_is_not_on_disk_is_not_an_error()
+    {
+        _store.Delete(new HistoryEntry { Timestamp = TestClock.NoonLocal(Today) });
+
+        AppendOn(Today.AddDays(-1));
+        _store.Delete(new HistoryEntry { Timestamp = TestClock.NoonLocal(Today) });
+
+        Assert.Single(new HistoryStore(_dir).Load([]));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_dir))
