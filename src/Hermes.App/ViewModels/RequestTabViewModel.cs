@@ -14,7 +14,7 @@ namespace Hermes.App.ViewModels;
 
 public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, IRequestSource, IAuthEditorContext
 {
-    private readonly RequestChangeTracker _changes = new();
+    private readonly ChangeTracker _changes = new();
     private readonly EditDebouncer _editsSettling = new();
 
     // Started the first time the tab is shown; null until then.
