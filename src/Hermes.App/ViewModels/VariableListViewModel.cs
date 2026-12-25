@@ -10,6 +10,9 @@ public sealed partial class VariableListViewModel : ObservableObject
 {
     private bool _loading;
 
+    // What the table was loaded with, including rows the user has since deleted.
+    private List<VariableBackup> _loaded = [];
+
     public VariableListViewModel() => AddPlaceholder();
 
     public ObservableCollection<VariableRowViewModel> Rows { get; } = [];
@@ -22,10 +25,13 @@ public sealed partial class VariableListViewModel : ObservableObject
     {
         _loading = true;
         Rows.Clear();
-        foreach (var v in variables)
+        _loaded = variables.Select(VariableBackup.Of).ToList();
+        foreach (var loaded in _loaded)
         {
+            var v = loaded.Variable;
             Rows.Add(new VariableRowViewModel(this)
             {
+                Loaded = loaded,
                 Enabled = v.Enabled,
                 Key = v.Key,
                 InitialValue = v.Value,
@@ -35,6 +41,58 @@ public sealed partial class VariableListViewModel : ObservableObject
         }
         AddPlaceholder();
         _loading = false;
+    }
+
+    /// <summary>True when the variables differ from what the table was loaded with, so the table shows old values.</summary>
+    internal bool IsOutOfDate(IReadOnlyList<Variable> current) =>
+        current.Count != _loaded.Count || _loaded.Where((loaded, index) => loaded.Variable != current[index] || !loaded.IsUnchanged).Any();
+
+    /// <summary>
+    /// Writes what the user changed in the table over <paramref name="current"/>, the variables as they are now, and
+    /// leaves everything else as it is. Variables are matched by identity, never by key, since a key can occur twice.
+    /// An edit field by field wins over a change made elsewhere to the same field. A deleted row deletes its
+    /// variable. A variable deleted elsewhere only comes back if the user edited its row.
+    /// </summary>
+    internal VariableMerge Merge(IEnumerable<Variable> current)
+    {
+        var merged = current.ToList();
+        var shownRows = new Dictionary<VariableRowViewModel, VariableBackup>();
+        var rows = Rows.Where(r => !r.IsPlaceholder).ToList();
+        foreach (var row in rows)
+        {
+            var shown = row.ToModel();
+            var variable = row.Loaded is { } loaded && merged.Contains(loaded.Variable) ? loaded.Variable : null;
+            if (variable is not null)
+            {
+                row.ApplyEditsTo(variable);
+            }
+            else if (row.IsEdited)
+            {
+                variable = shown;
+                merged.Add(variable);
+            }
+            else
+            {
+                continue;
+            }
+
+            shownRows[row] = VariableBackup.Showing(variable, shown);
+        }
+
+        var deleted = _loaded.Select(l => l.Variable).Except(rows.Where(r => r.Loaded is not null).Select(r => r.Loaded!.Variable));
+        merged.RemoveAll(deleted.ToHashSet().Contains);
+        return new VariableMerge(merged, shownRows);
+    }
+
+    /// <summary>Remembers a merge as saved: each row now stands for the variable it was written to, as the row showed it.</summary>
+    internal void MarkSaved(VariableMerge merge)
+    {
+        foreach (var (row, shown) in merge.Shown)
+        {
+            row.Loaded = shown;
+        }
+
+        _loaded = Rows.Where(r => !r.IsPlaceholder && r.Loaded is not null).Select(r => r.Loaded!).ToList();
     }
 
     public List<Variable> ToModels() => Rows.Where(r => !r.IsPlaceholder).Select(r => r.ToModel()).ToList();
