@@ -128,6 +128,7 @@
             <c:CollapsibleSection Header="Headers" Summary="{Binding HeadersEditor.Summary}" IsExpanded="{Binding Sections.HeadersExpanded}">
               <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,12">
                 <v:KeyValueTable DataContext="{Binding HeadersEditor.Headers}" />
+                <v:PreviewFailureView Name="HeadersPreviewFailure" DataContext="{Binding HeadersEditor.Failure}" />
                 <v:HeaderListView Heading="Inherited" Hint="untick to skip one for this request only"
                                   Rows="{Binding HeadersEditor.InheritedRows}" IsVisible="{Binding HeadersEditor.HasInheritedRows}" />
                 <v:HeaderListView Heading="Added automatically" Rows="{Binding HeadersEditor.AutomaticRows}"
