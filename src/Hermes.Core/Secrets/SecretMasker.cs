@@ -56,18 +56,18 @@ public static class SecretMasker
             return;
         }
 
-        string M(string text) => ReplaceForms(text, forms);
+        string MaskSecrets(string text) => ReplaceForms(text, forms);
 
-        request.Url = M(request.Url);
-        request.RawBody = M(request.RawBody);
+        request.Url = MaskSecrets(request.Url);
+        request.RawBody = MaskSecrets(request.RawBody);
         foreach (var h in request.Headers)
         {
-            h.Value = M(h.Value);
+            h.Value = MaskSecrets(h.Value);
         }
 
         foreach (var f in request.FormFields)
         {
-            f.Value = M(f.Value);
+            f.Value = MaskSecrets(f.Value);
         }
     }
 

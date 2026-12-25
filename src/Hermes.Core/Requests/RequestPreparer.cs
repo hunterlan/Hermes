@@ -67,11 +67,11 @@ public static class RequestPreparer
     private static PreparedRequest Prepare(HttpRequestModel request, RequestContext context, VariableScope scope, AuthConfig auth,
         bool includeDefaultHeaders)
     {
-        string R(string s) => VariableResolver.Resolve(s, scope);
+        string ResolveVariables(string text) => VariableResolver.Resolve(text, scope);
 
         var prepared = new PreparedRequest
         {
-            Method = string.IsNullOrWhiteSpace(request.Method) ? "GET" : R(request.Method).Trim().ToUpperInvariant(),
+            Method = string.IsNullOrWhiteSpace(request.Method) ? "GET" : ResolveVariables(request.Method).Trim().ToUpperInvariant(),
             BodyMode = request.Body.Mode,
             FollowRedirects = request.Settings.FollowRedirects ?? context.Settings.FollowRedirects,
             VerifySsl = request.Settings.VerifySsl ?? context.Settings.VerifySsl,
@@ -84,17 +84,17 @@ public static class RequestPreparer
         var pathValues = new Dictionary<string, string>();
         foreach (var p in request.PathVariables.Where(p => p.Key.Length > 0))
         {
-            pathValues[p.Key] = R(p.Value);
+            pathValues[p.Key] = ResolveVariables(p.Value);
         }
 
-        prepared.Url = UrlUtilities.EnsureScheme(R(UrlUtilities.ReplacePathVariables(request.Url, pathValues)));
+        prepared.Url = UrlUtilities.EnsureScheme(ResolveVariables(UrlUtilities.ReplacePathVariables(request.Url, pathValues)));
 
         // The request's own headers, then those inherited from its folders and collection. Both win over the
         // automatic ones added below (auth, content type, defaults). The auth-header flag isn't needed here.
         var rowOfHeader = new Dictionary<KeyValueItem, KeyValueItem>(ReferenceEqualityComparer.Instance);
         foreach (var h in HeaderResolver.Resolve(request, context.Folders, context.Collection).HeadersToSend)
         {
-            var header = new KeyValueItem(R(h.Key).Trim(), R(h.Value));
+            var header = new KeyValueItem(ResolveVariables(h.Key).Trim(), ResolveVariables(h.Value));
             prepared.Headers.Add(header);
             rowOfHeader[header] = h;
         }
@@ -106,17 +106,17 @@ public static class RequestPreparer
         switch (request.Body.Mode)
         {
             case BodyMode.Raw:
-                prepared.RawBody = R(request.Body.Raw);
+                prepared.RawBody = ResolveVariables(request.Body.Raw);
                 AddIfMissing(prepared, "Content-Type", RequestBody.ContentTypeFor(request.Body.RawLanguage), PreparedHeaderOrigin.Body);
                 break;
             case BodyMode.UrlEncoded:
-                prepared.FormFields.AddRange(ResolveFields(request.Body.UrlEncoded, R));
+                prepared.FormFields.AddRange(ResolveFields(request.Body.UrlEncoded, ResolveVariables));
                 AddIfMissing(prepared, "Content-Type", "application/x-www-form-urlencoded", PreparedHeaderOrigin.Body);
                 break;
             case BodyMode.FormData:
                 foreach (var field in SentFields(request.Body.FormData))
                 {
-                    var resolved = new KeyValueItem(R(field.Key), R(field.Value)) { Kind = field.Kind };
+                    var resolved = new KeyValueItem(ResolveVariables(field.Key), ResolveVariables(field.Value)) { Kind = field.Kind };
                     prepared.FormFields.Add(resolved);
                     if (resolved.Kind == KeyValueKind.File)
                     {
@@ -136,7 +136,7 @@ public static class RequestPreparer
             case BodyMode.Binary:
                 if (request.Body.BinaryFilePath is { } path)
                 {
-                    prepared.BinaryFilePath = R(path);
+                    prepared.BinaryFilePath = ResolveVariables(path);
                     AddIfUnconfirmed(prepared, request.Body.ImportedBinaryFile, path, prepared.BinaryFilePath);
                 }
                 break;
