@@ -26,7 +26,7 @@ public class KeychainFailureClassifierTests
     {
         var failure = Persistence($"Something went wrong. Error code: {status}");
 
-        Assert.Equal(expected, KeychainFailureClassifier.Classify(failure, KeychainPlatform.MacOS));
+        Assert.Equal(expected, KeychainFailureClassifier.Classify(failure, HostPlatform.MacOS));
     }
 
     [Theory]
@@ -38,7 +38,7 @@ public class KeychainFailureClassifierTests
     {
         var failure = Persistence("Persistence check failed. Inspect inner exception for details", Interop("Opaque", status));
 
-        Assert.Equal(expected, KeychainFailureClassifier.Classify(failure, KeychainPlatform.MacOS));
+        Assert.Equal(expected, KeychainFailureClassifier.Classify(failure, HostPlatform.MacOS));
     }
 
     [Theory]
@@ -48,54 +48,54 @@ public class KeychainFailureClassifierTests
     [InlineData("KeyChain - user cancelled the operation.", KeychainFailureKind.UserCanceled)]
     [InlineData("The keychain does not exist.", KeychainFailureKind.NoSuchKeychain)]
     public void A_macOS_message_without_a_number_is_mapped_by_its_text(string message, KeychainFailureKind expected) =>
-        Assert.Equal(expected, KeychainFailureClassifier.Classify(Persistence(message), KeychainPlatform.MacOS));
+        Assert.Equal(expected, KeychainFailureClassifier.Classify(Persistence(message), HostPlatform.MacOS));
 
     [Fact]
     public void An_unknown_macOS_status_is_unrecognised() =>
         Assert.Equal(KeychainFailureKind.Unrecognised,
-            KeychainFailureClassifier.Classify(Persistence("Error code: -1"), KeychainPlatform.MacOS));
+            KeychainFailureClassifier.Classify(Persistence("Error code: -1"), HostPlatform.MacOS));
 
     [Fact]
     public void A_missing_libsecret_is_found_directly_or_as_an_inner_exception()
     {
         var missing = new DllNotFoundException("Unable to load shared library 'libsecret-1.so.0'");
 
-        Assert.Equal(KeychainFailureKind.LibsecretMissing, KeychainFailureClassifier.Classify(missing, KeychainPlatform.Linux));
+        Assert.Equal(KeychainFailureKind.LibsecretMissing, KeychainFailureClassifier.Classify(missing, HostPlatform.Linux));
         Assert.Equal(KeychainFailureKind.LibsecretMissing,
-            KeychainFailureClassifier.Classify(Persistence("Persistence check failed.", missing), KeychainPlatform.Linux));
+            KeychainFailureClassifier.Classify(Persistence("Persistence check failed.", missing), HostPlatform.Linux));
     }
 
     [Fact]
     public void Any_other_Linux_failure_is_a_missing_keyring_service() =>
         Assert.Equal(KeychainFailureKind.NoKeyringService, KeychainFailureClassifier.Classify(
-            Persistence("An error was encountered while saving secret to keyring. Domain:'1' Code:'2'."), KeychainPlatform.Linux));
+            Persistence("An error was encountered while saving secret to keyring. Domain:'1' Code:'2'."), HostPlatform.Linux));
 
     [Fact]
     public void A_DPAPI_failure_on_Windows_is_an_encryption_problem() =>
         Assert.Equal(KeychainFailureKind.EncryptionUnavailable, KeychainFailureClassifier.Classify(
             Persistence("Persistence check failed.", new CryptographicException("Key not valid for use in specified state.")),
-            KeychainPlatform.Windows));
+            HostPlatform.Windows));
 
     [Fact]
     public void A_file_failure_on_Windows_is_a_secrets_file_problem()
     {
         Assert.Equal(KeychainFailureKind.SecretsFileUnavailable, KeychainFailureClassifier.Classify(
-            Persistence("x", new UnauthorizedAccessException("denied")), KeychainPlatform.Windows));
+            Persistence("x", new UnauthorizedAccessException("denied")), HostPlatform.Windows));
         Assert.Equal(KeychainFailureKind.SecretsFileUnavailable, KeychainFailureClassifier.Classify(
-            new IOException("locked"), KeychainPlatform.Windows));
+            new IOException("locked"), HostPlatform.Windows));
     }
 
     [Fact]
     public void An_unreadable_blob_is_unreadable_data_on_every_platform() =>
         Assert.Equal(KeychainFailureKind.UnreadableData,
-            KeychainFailureClassifier.Classify(new JsonException("bad"), KeychainPlatform.Linux));
+            KeychainFailureClassifier.Classify(new JsonException("bad"), HostPlatform.Linux));
 
     [Fact]
     public void An_unknown_failure_is_unrecognised_on_Windows_and_elsewhere()
     {
         Assert.Equal(KeychainFailureKind.Unrecognised,
-            KeychainFailureClassifier.Classify(new InvalidOperationException("?"), KeychainPlatform.Windows));
+            KeychainFailureClassifier.Classify(new InvalidOperationException("?"), HostPlatform.Windows));
         Assert.Equal(KeychainFailureKind.Unrecognised,
-            KeychainFailureClassifier.Classify(new InvalidOperationException("?"), KeychainPlatform.Other));
+            KeychainFailureClassifier.Classify(new InvalidOperationException("?"), HostPlatform.Other));
     }
 }

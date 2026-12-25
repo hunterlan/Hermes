@@ -22,14 +22,7 @@ public static partial class KeychainFailureClassifier
     private const int ErrSecAuthFailed = -25293;
     private const int ErrSecInteractionNotAllowed = -25308;
 
-    /// <summary>The platform Hermes is running on.</summary>
-    public static KeychainPlatform CurrentPlatform =>
-        OperatingSystem.IsMacOS() ? KeychainPlatform.MacOS
-        : OperatingSystem.IsLinux() ? KeychainPlatform.Linux
-        : OperatingSystem.IsWindows() ? KeychainPlatform.Windows
-        : KeychainPlatform.Other;
-
-    public static KeychainFailureKind Classify(Exception exception, KeychainPlatform platform)
+    public static KeychainFailureKind Classify(Exception exception, HostPlatform platform)
     {
         var chain = ChainOf(exception).ToList();
         if (chain.Any(link => link is JsonException))
@@ -39,11 +32,11 @@ public static partial class KeychainFailureClassifier
 
         switch (platform)
         {
-            case KeychainPlatform.Linux:
+            case HostPlatform.Linux:
                 return chain.Any(link => link is DllNotFoundException)
                     ? KeychainFailureKind.LibsecretMissing
                     : KeychainFailureKind.NoKeyringService;
-            case KeychainPlatform.MacOS:
+            case HostPlatform.MacOS:
                 return StatusOf(chain) switch
                 {
                     ErrSecAuthFailed => KeychainFailureKind.AccessDenied,
@@ -52,7 +45,7 @@ public static partial class KeychainFailureClassifier
                     ErrSecNoSuchKeychain => KeychainFailureKind.NoSuchKeychain,
                     _ => KeychainFailureKind.Unrecognised,
                 };
-            case KeychainPlatform.Windows:
+            case HostPlatform.Windows:
                 // The library keeps the encrypted secrets in a file in the config folder, so file errors are possible too.
                 if (chain.Any(link => link is CryptographicException))
                 {

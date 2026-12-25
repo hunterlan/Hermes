@@ -282,13 +282,13 @@ public class SecretTests : IDisposable
     [Fact]
     public void The_workspace_id_lives_in_the_folder_and_moves_with_it()
     {
-        var first = WorkspaceIdentity.Resolve(_dir);
+        var first = WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux);
         Assert.True(first.IsNew);
         WorkspaceIdentity.Write(_dir, first.Id);
         var moved = _dir + "-moved";
         Directory.Move(_dir, moved);
 
-        var afterMove = WorkspaceIdentity.Resolve(moved);
+        var afterMove = WorkspaceIdentity.Resolve(moved, HostPlatform.Linux);
 
         Assert.Equal(new WorkspaceIdentityState(first.Id, IsNew: false, CopiedFrom: null, NeedsWrite: true), afterMove);
         Directory.Move(moved, _dir);
@@ -298,16 +298,16 @@ public class SecretTests : IDisposable
     public void A_copied_folder_gets_its_own_id()
     {
         WorkspaceIdentity.Write(_dir, Guid.NewGuid());
-        var original = WorkspaceIdentity.Resolve(_dir);
+        var original = WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux);
         var copy = _dir + "-copy";
         Directory.CreateDirectory(copy);
         File.Copy(WorkspaceIdentity.FileFor(_dir), WorkspaceIdentity.FileFor(copy));
 
-        var copied = WorkspaceIdentity.Resolve(copy);
+        var copied = WorkspaceIdentity.Resolve(copy, HostPlatform.Linux);
 
         Assert.NotEqual(original.Id, copied.Id);
         Assert.Equal(original.Id, copied.CopiedFrom);
-        Assert.Equal(original, WorkspaceIdentity.Resolve(_dir));
+        Assert.Equal(original, WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux));
         Directory.Delete(copy, recursive: true);
     }
 
@@ -317,7 +317,7 @@ public class SecretTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(WorkspaceIdentity.FileFor(_dir), "{ cut");
 
-        Assert.ThrowsAny<IOException>(() => WorkspaceIdentity.Resolve(_dir));
+        Assert.ThrowsAny<IOException>(() => WorkspaceIdentity.Resolve(_dir, HostPlatform.Linux));
     }
 
     public void Dispose()

@@ -6,6 +6,7 @@ using Hermes.App.Services;
 using Hermes.App.ViewModels;
 using Hermes.App.Views;
 using Hermes.App.Views.Dialogs;
+using Hermes.Core;
 using Hermes.Core.Auth;
 using Hermes.Core.Http;
 using Hermes.Core.Secrets;
@@ -89,7 +90,7 @@ public partial class App : Application
     private void ShowStartupProblem(IClassicDesktopStyleApplicationLifetime desktop, string dataDirectory, StorageError error, bool showWindow)
     {
         var dialog = new StorageErrorDialog("Hermes can't start", [error],
-            StartupFolderChoices.For(dataDirectory), closeText: "Quit");
+            StartupFolderChoices.For(dataDirectory, Services.GetRequiredService<HostPlatform>()), closeText: "Quit");
         // The dialog is the only window; closing it to pick a folder mustn't end the app.
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         dialog.Closed += (_, _) => OnStartupProblemClosed(desktop, dialog.Result);
@@ -137,11 +138,13 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(typeof(HostPlatform), DetectPlatform());
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<SecretStoreFactory>();
         services.AddSingleton(sp =>
         {
             var dataDir = DataDirectoryOf(sp.GetRequiredService<SettingsService>());
-            return new WorkspaceRepository(dataDir, SecretStoreFactory.Create(dataDir), sp.GetRequiredService<TimeProvider>());
+            return new WorkspaceRepository(dataDir, sp.GetRequiredService<SecretStoreFactory>().Create(dataDir), sp.GetRequiredService<TimeProvider>());
         });
         services.AddSingleton<WorkspaceService>();
         services.AddSingleton<HttpClientProvider>();
@@ -156,6 +159,13 @@ public partial class App : Application
         services.AddSingleton<MainWindowViewModel>();
         return services.BuildServiceProvider();
     }
+
+    // Asked once, at startup; code that behaves differently per system gets the answer passed in.
+    private static HostPlatform DetectPlatform() =>
+        OperatingSystem.IsMacOS() ? HostPlatform.MacOS
+        : OperatingSystem.IsLinux() ? HostPlatform.Linux
+        : OperatingSystem.IsWindows() ? HostPlatform.Windows
+        : HostPlatform.Other;
 
     private static string DataDirectoryOf(SettingsService settings) =>
         string.IsNullOrWhiteSpace(settings.Current.DataDirectory) ? AppPaths.DefaultDataDirectory : settings.Current.DataDirectory;

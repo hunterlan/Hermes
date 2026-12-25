@@ -98,33 +98,33 @@ public class ProblemWordingTests : IDisposable
     public void The_keychain_wording_for_every_reason_is_exact()
     {
         var configDirectory = AppPaths.ConfigDirectory;
-        var cases = new (Exception Exception, KeychainPlatform Platform, string Reason, string NextStep)[]
+        var cases = new (Exception Exception, HostPlatform Platform, string Reason, string NextStep)[]
         {
-            (new DllNotFoundException("lib"), KeychainPlatform.Linux, "libsecret isn't installed.",
+            (new DllNotFoundException("lib"), HostPlatform.Linux, "libsecret isn't installed.",
                 $"Install libsecret and a keyring service (e.g. GNOME Keyring or KWallet), {Restart}"),
-            (new MsalCachePersistenceException("m"), KeychainPlatform.Linux,
+            (new MsalCachePersistenceException("m"), HostPlatform.Linux,
                 "No keyring service seems to be running (e.g. GNOME Keyring or KWallet).",
                 $"Install or start one, {Restart}"),
-            (new MsalCachePersistenceException("Error code: -25293"), KeychainPlatform.MacOS, "Keychain access was denied.",
+            (new MsalCachePersistenceException("Error code: -25293"), HostPlatform.MacOS, "Keychain access was denied.",
                 $"Allow access when macOS asks, or check Keychain Access, {Restart}"),
-            (new MsalCachePersistenceException("Error code: -25308"), KeychainPlatform.MacOS,
+            (new MsalCachePersistenceException("Error code: -25308"), HostPlatform.MacOS,
                 "macOS can't ask for keychain access right now.",
                 $"Unlock the keychain in Keychain Access and start Hermes from your desktop session, {Restart}"),
-            (new MsalCachePersistenceException("Error code: -128"), KeychainPlatform.MacOS, "Keychain access was cancelled.",
+            (new MsalCachePersistenceException("Error code: -128"), HostPlatform.MacOS, "Keychain access was cancelled.",
                 $"Allow access when macOS asks, {Restart}"),
-            (new MsalCachePersistenceException("Error code: -25294"), KeychainPlatform.MacOS, "The keychain wasn't found.",
+            (new MsalCachePersistenceException("Error code: -25294"), HostPlatform.MacOS, "The keychain wasn't found.",
                 $"Open Keychain Access and check that your login keychain exists, {Restart}"),
-            (new MsalCachePersistenceException("m"), KeychainPlatform.MacOS, "The system keychain isn't available.",
+            (new MsalCachePersistenceException("m"), HostPlatform.MacOS, "The system keychain isn't available.",
                 "Restart Hermes. If it keeps happening, copy the details when you report it."),
             (new MsalCachePersistenceException("m", new System.Security.Cryptography.CryptographicException("c")),
-                KeychainPlatform.Windows, "Windows couldn't encrypt the secrets for your account.",
+                HostPlatform.Windows, "Windows couldn't encrypt the secrets for your account.",
                 $"Check that you're signed in to your own Windows account, {Restart}"),
-            (new MsalCachePersistenceException("m", new IOException("io")), KeychainPlatform.Windows,
+            (new MsalCachePersistenceException("m", new IOException("io")), HostPlatform.Windows,
                 "Hermes couldn't read or write its encrypted secrets file.",
                 $"Check that Hermes can write to {configDirectory}, {Restart}"),
-            (new MsalCachePersistenceException("m", new System.Text.Json.JsonException("j")), KeychainPlatform.Linux,
+            (new MsalCachePersistenceException("m", new System.Text.Json.JsonException("j")), HostPlatform.Linux,
                 "The stored secrets aren't in a form Hermes can read.", "Copy the details when you report it."),
-            (new MsalCachePersistenceException("m"), KeychainPlatform.Other, "The system keychain isn't available.",
+            (new MsalCachePersistenceException("m"), HostPlatform.Other, "The system keychain isn't available.",
                 "Restart Hermes. If it keeps happening, copy the details when you report it."),
         };
 
@@ -151,7 +151,7 @@ public class ProblemWordingTests : IDisposable
     {
         var failure = new MsalCachePersistenceException("outer", new IOException("inner"));
 
-        var details = KeychainErrorDescriber.Describe(failure, KeychainOperation.Write, KeychainPlatform.Windows).Details;
+        var details = KeychainErrorDescriber.Describe(failure, KeychainOperation.Write, HostPlatform.Windows).Details;
 
         Assert.Equal(
             $"Operation: Write\nPlatform: Windows\nError: {MsalType}: outer\nCaused by: System.IO.IOException: inner", details);
@@ -160,12 +160,11 @@ public class ProblemWordingTests : IDisposable
     [Fact]
     public void The_problem_of_a_store_that_fails_to_open_is_the_open_wording_with_its_details()
     {
-        var store = SecretStoreFactory.Create(_dir, _ => throw new DllNotFoundException("libsecret-1.so.0"));
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => throw new DllNotFoundException("libsecret-1.so.0")).OpenKeychain(_dir);
 
         var problem = store.UnprotectedProblem!;
-        var platform = KeychainFailureClassifier.CurrentPlatform;
         Assert.Equal(
-            $"Operation: Open\nPlatform: {platform}\nError: System.DllNotFoundException: libsecret-1.so.0", problem.Details);
+            "Operation: Open\nPlatform: Linux\nError: System.DllNotFoundException: libsecret-1.so.0", problem.Details);
         Assert.Null(problem.Location);
     }
 
@@ -175,7 +174,7 @@ public class ProblemWordingTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         File.WriteAllText(idFile, "{ not json");
 
-        var problem = SecretStoreFactory.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
+        var problem = new SecretStoreFactory(HostPlatform.Linux, _ => new NoStorage()).OpenKeychain(_dir).UnprotectedProblem!;
 
         Assert.Equal("The data folder's id file couldn't be loaded: it isn't valid JSON (line 1, column 3).", problem.Summary);
         Assert.Equal(
@@ -191,7 +190,7 @@ public class ProblemWordingTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         Directory.CreateDirectory(idFile);
 
-        var problem = SecretStoreFactory.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
+        var problem = new SecretStoreFactory(HostPlatform.Linux, _ => new NoStorage()).OpenKeychain(_dir).UnprotectedProblem!;
 
         Assert.Equal(idFile, problem.Location);
         Assert.StartsWith("The data folder's id file couldn't be ", problem.Summary);

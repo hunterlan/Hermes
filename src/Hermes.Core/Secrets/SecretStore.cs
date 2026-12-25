@@ -90,9 +90,12 @@ public abstract class SecretStore
 
     protected abstract void Write(byte[] data);
 
-    /// <summary>The problem to show when reading or writing failed with <paramref name="exception"/>.</summary>
+    /// <summary>
+    /// The problem to show when reading or writing failed with <paramref name="exception"/>. A store that uses the
+    /// system's keychain overrides it to name the reason; here there is no system whose reasons would fit.
+    /// </summary>
     protected virtual ProblemReport DescribeFailure(Exception exception, KeychainOperation operation) =>
-        KeychainErrorDescriber.Describe(exception, operation);
+        KeychainErrorDescriber.Describe(exception, operation, HostPlatform.Other);
 
     protected void MarkUnprotected(ProblemReport problem)
     {

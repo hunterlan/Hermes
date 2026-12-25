@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Hermes.App.ViewModels;
 using Hermes.App.Views.Dialogs;
+using Hermes.Core;
 using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
@@ -128,10 +129,10 @@ public class StorageErrorDialogTests : IDisposable
     [Fact]
     public void The_default_folder_is_offered_only_when_another_folder_failed()
     {
-        var other = StartupFolderChoices.For(Path.Combine(Path.GetTempPath(), "somewhere-else"));
+        var other = StartupFolderChoices.For(Path.Combine(Path.GetTempPath(), "somewhere-else"), HostPlatform.Linux);
         Assert.Equal([StartupFolderChoices.UseDefaultFolder, StartupFolderChoices.ChooseFolder], other.Select(choice => choice.Id));
 
-        var sameFolder = StartupFolderChoices.For(AppPaths.DefaultDataDirectory + Path.DirectorySeparatorChar);
+        var sameFolder = StartupFolderChoices.For(AppPaths.DefaultDataDirectory + Path.DirectorySeparatorChar, HostPlatform.Linux);
         Assert.Equal([StartupFolderChoices.ChooseFolder], sameFolder.Select(choice => choice.Id));
         Assert.True(sameFolder.Single().PicksFolder);
     }
@@ -220,7 +221,7 @@ public class StorageErrorDialogTests : IDisposable
     public void Quit_sits_apart_from_the_choices_and_the_other_actions()
     {
         var dialog = new StorageErrorDialog("Hermes can't start", [StorageError.Plain("The folder can't be used.")],
-            StartupFolderChoices.For(Path.Combine(Path.GetTempPath(), "somewhere-else")), closeText: "Quit");
+            StartupFolderChoices.For(Path.Combine(Path.GetTempPath(), "somewhere-else"), HostPlatform.Linux), closeText: "Quit");
         dialog.Show();
         UiTestHelpers.Pump();
 
@@ -334,7 +335,7 @@ public class StorageErrorDialogTests : IDisposable
             var error = DataFolderCheck.FindUnusableSubfolder(_dir);
             Assert.SkipWhen(error is null, "Running with rights that ignore folder permissions (root).");
 
-            var dialog = new StorageErrorDialog("Hermes can't start", [error!], StartupFolderChoices.For(_dir), closeText: "Quit");
+            var dialog = new StorageErrorDialog("Hermes can't start", [error!], StartupFolderChoices.For(_dir, HostPlatform.Linux), closeText: "Quit");
             dialog.Show();
             UiTestHelpers.Pump();
 

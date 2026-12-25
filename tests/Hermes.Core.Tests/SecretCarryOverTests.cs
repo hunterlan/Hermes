@@ -28,7 +28,7 @@ public class SecretCarryOverTests : IDisposable
     private SecretStore CreateStore(string folder)
     {
         _keychain.DataFolder = folder;
-        return SecretStoreFactory.Create(folder, _keychain.Open);
+        return new SecretStoreFactory(HostPlatform.Linux, _keychain.Open).OpenKeychain(folder);
     }
 
     private static string PathKey(string folder) =>

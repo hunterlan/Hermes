@@ -36,7 +36,7 @@ public class KeychainSecretStoreTests : IDisposable
     [Fact]
     public void A_keychain_that_fails_to_open_gives_a_plain_reason_and_keeps_the_raw_message()
     {
-        var store = SecretStoreFactory.Create(_dir, _ => throw Failure());
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => throw Failure()).OpenKeychain(_dir);
 
         Assert.False(store.IsProtected);
         var problem = store.UnprotectedProblem!;
@@ -48,7 +48,7 @@ public class KeychainSecretStoreTests : IDisposable
     [Fact]
     public void A_keychain_that_fails_verification_gives_a_plain_reason()
     {
-        var store = SecretStoreFactory.Create(_dir, _ => new FakeStorage { OnVerify = () => throw Failure() });
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => new FakeStorage { OnVerify = () => throw Failure() }).OpenKeychain(_dir);
 
         AssertPlainReasonAndRawDetails(store.UnprotectedProblem!);
     }
@@ -57,7 +57,7 @@ public class KeychainSecretStoreTests : IDisposable
     public void A_failed_read_says_what_failed_and_that_secrets_are_now_plain_text()
     {
         var storage = new FakeStorage();
-        var store = SecretStoreFactory.Create(_dir, _ => storage);
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => storage).OpenKeychain(_dir);
         Assert.True(store.IsProtected);
         storage.OnRead = () => throw Failure();
 
@@ -75,7 +75,7 @@ public class KeychainSecretStoreTests : IDisposable
     public void A_failed_write_says_what_failed_and_that_secrets_are_now_plain_text()
     {
         var storage = new FakeStorage();
-        var store = SecretStoreFactory.Create(_dir, _ => storage);
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => storage).OpenKeychain(_dir);
         storage.OnWrite = () => throw Failure();
 
         store.Set("owner", OneSecret);
@@ -94,7 +94,7 @@ public class KeychainSecretStoreTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         File.WriteAllText(idFile, "{ not json");
 
-        var store = SecretStoreFactory.Create(_dir, _ => new FakeStorage());
+        var store = new SecretStoreFactory(HostPlatform.Linux, _ => new FakeStorage()).OpenKeychain(_dir);
 
         Assert.False(store.IsProtected);
         var problem = Assert.IsType<StorageError>(store.UnprotectedProblem);
@@ -120,10 +120,10 @@ public class KeychainSecretStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData(KeychainPlatform.Linux, "No keyring service seems to be running (e.g. GNOME Keyring or KWallet).", "Install or start one")]
-    [InlineData(KeychainPlatform.MacOS, "The system keychain isn't available.", "Restart Hermes.")]
-    [InlineData(KeychainPlatform.Windows, "The system keychain isn't available.", "Restart Hermes.")]
-    public void The_reason_is_plain_for_each_platform(KeychainPlatform platform, string reason, string nextStep)
+    [InlineData(HostPlatform.Linux, "No keyring service seems to be running (e.g. GNOME Keyring or KWallet).", "Install or start one")]
+    [InlineData(HostPlatform.MacOS, "The system keychain isn't available.", "Restart Hermes.")]
+    [InlineData(HostPlatform.Windows, "The system keychain isn't available.", "Restart Hermes.")]
+    public void The_reason_is_plain_for_each_platform(HostPlatform platform, string reason, string nextStep)
     {
         var problem = KeychainErrorDescriber.Describe(new MsalCachePersistenceException("opaque"), KeychainOperation.Open, platform);
 
@@ -135,12 +135,12 @@ public class KeychainSecretStoreTests : IDisposable
     public void Each_mapped_reason_has_a_next_step_and_keeps_the_raw_text()
     {
         Assert.Equal("libsecret isn't installed.", KeychainErrorDescriber.Describe(
-            new DllNotFoundException("libsecret-1.so.0"), KeychainOperation.Open, KeychainPlatform.Linux).Summary);
+            new DllNotFoundException("libsecret-1.so.0"), KeychainOperation.Open, HostPlatform.Linux).Summary);
         Assert.Equal("Keychain access was denied.", KeychainErrorDescriber.Describe(
-            new MsalCachePersistenceException(RawMessage), KeychainOperation.Open, KeychainPlatform.MacOS).Summary);
+            new MsalCachePersistenceException(RawMessage), KeychainOperation.Open, HostPlatform.MacOS).Summary);
         var windows = KeychainErrorDescriber.Describe(
             new MsalCachePersistenceException("x", new System.Security.Cryptography.CryptographicException("dpapi-raw")),
-            KeychainOperation.Open, KeychainPlatform.Windows);
+            KeychainOperation.Open, HostPlatform.Windows);
         Assert.Equal("Windows couldn't encrypt the secrets for your account.", windows.Summary);
         Assert.DoesNotContain("Credential Manager", windows.Message);
         Assert.DoesNotContain("config folder", windows.NextStep);
@@ -152,7 +152,7 @@ public class KeychainSecretStoreTests : IDisposable
     {
         var problem = KeychainErrorDescriber.Describe(
             new MsalCachePersistenceException("x", new UnauthorizedAccessException("file-raw")),
-            KeychainOperation.Open, KeychainPlatform.Windows, AppPaths.ConfigDirectory);
+            KeychainOperation.Open, HostPlatform.Windows, AppPaths.ConfigDirectory);
 
         Assert.Equal("Hermes couldn't read or write its encrypted secrets file.", problem.Summary);
         Assert.Contains(AppPaths.ConfigDirectory, problem.NextStep);
