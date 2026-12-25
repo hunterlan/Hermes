@@ -1,5 +1,4 @@
 using Hermes.Core.Problems;
-using Hermes.Core.Storage;
 
 namespace Hermes.Core.Secrets;
 
@@ -12,10 +11,13 @@ public static class KeychainErrorDescriber
     private const string RestartHermes = "then restart Hermes.";
 
     /// <summary>Describes why the keychain failed during <paramref name="operation"/>.</summary>
-    public static ProblemReport Describe(Exception exception, KeychainOperation operation, KeychainPlatform? platform = null)
+    /// <param name="platform">The platform the failure happened on; the current one when null.</param>
+    /// <param name="configDirectory">Where Windows keeps the encrypted secrets file; named in the next step when it can't be used.</param>
+    public static ProblemReport Describe(Exception exception, KeychainOperation operation, KeychainPlatform? platform = null,
+        string? configDirectory = null)
     {
         var current = platform ?? KeychainFailureClassifier.CurrentPlatform;
-        var reasonAndStep = ReasonFor(KeychainFailureClassifier.Classify(exception, current));
+        var reasonAndStep = ReasonFor(KeychainFailureClassifier.Classify(exception, current), configDirectory);
         var reason = reasonAndStep.Reason;
         var summary = operation switch
         {
@@ -26,7 +28,7 @@ public static class KeychainErrorDescriber
         return new ProblemReport(summary, reasonAndStep.NextStep, DetailsOf(exception, operation, current));
     }
 
-    private static KeychainReason ReasonFor(KeychainFailureKind kind) => kind switch
+    private static KeychainReason ReasonFor(KeychainFailureKind kind, string? configDirectory) => kind switch
     {
         KeychainFailureKind.LibsecretMissing => new("libsecret isn't installed.",
             $"Install libsecret and a keyring service (e.g. GNOME Keyring or KWallet), {RestartHermes}"),
@@ -43,7 +45,7 @@ public static class KeychainErrorDescriber
         KeychainFailureKind.EncryptionUnavailable => new("Windows couldn't encrypt the secrets for your account.",
             $"Check that you're signed in to your own Windows account, {RestartHermes}"),
         KeychainFailureKind.SecretsFileUnavailable => new("Hermes couldn't read or write its encrypted secrets file.",
-            $"Check that Hermes can write to {AppPaths.ConfigDirectory}, {RestartHermes}"),
+            $"Check that Hermes can write to {configDirectory ?? "its config folder"}, {RestartHermes}"),
         KeychainFailureKind.UnreadableData => new("The stored secrets aren't in a form Hermes can read.",
             "Copy the details when you report it."),
         _ => new("The system keychain isn't available.",

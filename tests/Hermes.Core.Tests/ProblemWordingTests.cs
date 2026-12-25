@@ -130,17 +130,17 @@ public class ProblemWordingTests : IDisposable
 
         foreach (var (exception, platform, reason, nextStep) in cases)
         {
-            var open = KeychainErrorDescriber.Describe(exception, KeychainOperation.Open, platform);
+            var open = KeychainErrorDescriber.Describe(exception, KeychainOperation.Open, platform, configDirectory);
             Assert.Equal(reason, open.Summary);
             Assert.Equal(nextStep, open.NextStep);
             Assert.Null(open.Location);
             Assert.Equal($"{reason} {nextStep}", open.Message);
 
-            var read = KeychainErrorDescriber.Describe(exception, KeychainOperation.Read, platform);
+            var read = KeychainErrorDescriber.Describe(exception, KeychainOperation.Read, platform, configDirectory);
             Assert.Equal($"Reading secrets from the keychain failed: {reason} {PlainTextTail}", read.Summary);
             Assert.Equal(nextStep, read.NextStep);
 
-            var write = KeychainErrorDescriber.Describe(exception, KeychainOperation.Write, platform);
+            var write = KeychainErrorDescriber.Describe(exception, KeychainOperation.Write, platform, configDirectory);
             Assert.Equal($"Saving secrets to the keychain failed: {reason} {PlainTextTail}", write.Summary);
             Assert.Equal(nextStep, write.NextStep);
         }
@@ -160,7 +160,7 @@ public class ProblemWordingTests : IDisposable
     [Fact]
     public void The_problem_of_a_store_that_fails_to_open_is_the_open_wording_with_its_details()
     {
-        var store = KeychainSecretStore.Create(_dir, _ => throw new DllNotFoundException("libsecret-1.so.0"));
+        var store = SecretStoreFactory.Create(_dir, _ => throw new DllNotFoundException("libsecret-1.so.0"));
 
         var problem = store.UnprotectedProblem!;
         var platform = KeychainFailureClassifier.CurrentPlatform;
@@ -175,7 +175,7 @@ public class ProblemWordingTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         File.WriteAllText(idFile, "{ not json");
 
-        var problem = KeychainSecretStore.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
+        var problem = SecretStoreFactory.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
 
         Assert.Equal("The data folder's id file couldn't be loaded: it isn't valid JSON (line 1, column 3).", problem.Summary);
         Assert.Equal(
@@ -191,7 +191,7 @@ public class ProblemWordingTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         Directory.CreateDirectory(idFile);
 
-        var problem = KeychainSecretStore.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
+        var problem = SecretStoreFactory.Create(_dir, _ => new NoStorage()).UnprotectedProblem!;
 
         Assert.Equal(idFile, problem.Location);
         Assert.StartsWith("The data folder's id file couldn't be ", problem.Summary);

@@ -141,7 +141,7 @@ public partial class App : Application
         services.AddSingleton(sp =>
         {
             var dataDir = DataDirectoryOf(sp.GetRequiredService<SettingsService>());
-            return new WorkspaceRepository(dataDir, KeychainSecretStore.Create(dataDir), sp.GetRequiredService<TimeProvider>());
+            return new WorkspaceRepository(dataDir, SecretStoreFactory.Create(dataDir), sp.GetRequiredService<TimeProvider>());
         });
         services.AddSingleton<WorkspaceService>();
         services.AddSingleton<HttpClientProvider>();

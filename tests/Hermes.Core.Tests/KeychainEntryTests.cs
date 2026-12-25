@@ -1,7 +1,6 @@
 using System.Reflection;
 using Hermes.Core.Secrets;
 using Hermes.Core.Storage;
-using MsalStorage = Microsoft.Identity.Client.Extensions.Msal.Storage;
 
 namespace Hermes.Core.Tests;
 
@@ -45,12 +44,10 @@ public class KeychainEntryTests
         Assert.Equal(Property(first, "KeyringSchemaName"), Property(second, "KeyringSchemaName"));
     }
 
-    // The keychain library's storage is opened by a private method and its creation properties aren't public, so both
-    // are read by name.
+    // The creation properties of the keychain library's storage aren't public, so they are read by name.
     private static object OpenEntry(string key)
     {
-        var open = typeof(KeychainSecretStore).GetMethod("OpenMsal", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var storage = (MsalStorage)open.Invoke(null, [key])!;
+        var storage = MsalKeychainStorage.OpenMsal(key, AppPaths.ConfigDirectory);
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         return storage.GetType().GetProperty("StorageCreationProperties", All)!.GetValue(storage)!;
     }

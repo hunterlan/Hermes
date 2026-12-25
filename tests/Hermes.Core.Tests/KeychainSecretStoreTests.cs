@@ -36,7 +36,7 @@ public class KeychainSecretStoreTests : IDisposable
     [Fact]
     public void A_keychain_that_fails_to_open_gives_a_plain_reason_and_keeps_the_raw_message()
     {
-        var store = KeychainSecretStore.Create(_dir, _ => throw Failure());
+        var store = SecretStoreFactory.Create(_dir, _ => throw Failure());
 
         Assert.False(store.IsProtected);
         var problem = store.UnprotectedProblem!;
@@ -48,7 +48,7 @@ public class KeychainSecretStoreTests : IDisposable
     [Fact]
     public void A_keychain_that_fails_verification_gives_a_plain_reason()
     {
-        var store = KeychainSecretStore.Create(_dir, _ => new FakeStorage { OnVerify = () => throw Failure() });
+        var store = SecretStoreFactory.Create(_dir, _ => new FakeStorage { OnVerify = () => throw Failure() });
 
         AssertPlainReasonAndRawDetails(store.UnprotectedProblem!);
     }
@@ -57,7 +57,7 @@ public class KeychainSecretStoreTests : IDisposable
     public void A_failed_read_says_what_failed_and_that_secrets_are_now_plain_text()
     {
         var storage = new FakeStorage();
-        var store = KeychainSecretStore.Create(_dir, _ => storage);
+        var store = SecretStoreFactory.Create(_dir, _ => storage);
         Assert.True(store.IsProtected);
         storage.OnRead = () => throw Failure();
 
@@ -75,7 +75,7 @@ public class KeychainSecretStoreTests : IDisposable
     public void A_failed_write_says_what_failed_and_that_secrets_are_now_plain_text()
     {
         var storage = new FakeStorage();
-        var store = KeychainSecretStore.Create(_dir, _ => storage);
+        var store = SecretStoreFactory.Create(_dir, _ => storage);
         storage.OnWrite = () => throw Failure();
 
         store.Set("owner", OneSecret);
@@ -94,7 +94,7 @@ public class KeychainSecretStoreTests : IDisposable
         var idFile = WorkspaceIdentity.FileFor(_dir);
         File.WriteAllText(idFile, "{ not json");
 
-        var store = KeychainSecretStore.Create(_dir, _ => new FakeStorage());
+        var store = SecretStoreFactory.Create(_dir, _ => new FakeStorage());
 
         Assert.False(store.IsProtected);
         var problem = Assert.IsType<StorageError>(store.UnprotectedProblem);
@@ -152,7 +152,7 @@ public class KeychainSecretStoreTests : IDisposable
     {
         var problem = KeychainErrorDescriber.Describe(
             new MsalCachePersistenceException("x", new UnauthorizedAccessException("file-raw")),
-            KeychainOperation.Open, KeychainPlatform.Windows);
+            KeychainOperation.Open, KeychainPlatform.Windows, AppPaths.ConfigDirectory);
 
         Assert.Equal("Hermes couldn't read or write its encrypted secrets file.", problem.Summary);
         Assert.Contains(AppPaths.ConfigDirectory, problem.NextStep);
