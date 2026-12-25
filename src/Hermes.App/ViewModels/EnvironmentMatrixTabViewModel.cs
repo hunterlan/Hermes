@@ -19,6 +19,8 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
     private string _snapshot = "";
     private bool _loading;
+    private bool _saving;
+    private string _loadedFingerprint = "";
 
     public EnvironmentMatrixTabViewModel(TabServices services) : base(services)
     {
@@ -63,7 +65,71 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
         _loading = false;
         _snapshot = Snapshot();
+        _loadedFingerprint = Fingerprint();
         UpdateState();
+    }
+
+    /// <summary>Everything the grid shows of the environments, to tell whether they changed since it was loaded.</summary>
+    private string Fingerprint()
+    {
+        var workspace = Services.Workspace;
+        return string.Join("\n", workspace.Environments.Prepend(workspace.Globals).Select(ModelCloner.Serialize))
+            + "\nactive=" + workspace.ActiveEnvironment?.Id;
+    }
+
+    /// <summary>
+    /// Loads the environments again for a grid with unsaved edits. Only the edits are put back: a changed cell, a
+    /// rename, a new row. Everything the user didn't touch shows what is saved now.
+    /// </summary>
+    private void ReloadKeepingEdits()
+    {
+        var shown = Rows.ToList();
+        Load();
+        _loading = true;
+        foreach (var row in shown)
+        {
+            PutBack(row);
+        }
+
+        _loading = false;
+        UpdateState();
+    }
+
+    private void PutBack(MatrixRow shown)
+    {
+        var isNew = shown.SavedName is null;
+        var renamed = isNew ? shown.Name.Length > 0 : shown.Name != shown.SavedName;
+        var editedCells = shown.Cells.Where(c => c.IsEdited).ToList();
+        if (!isNew && !renamed && editedCells.Count == 0)
+        {
+            return;
+        }
+
+        var row = isNew ? null : FindRow(shown);
+        if (row is null)
+        {
+            // A new row, or one whose variable was deleted elsewhere: the user's edit of it still counts.
+            row = CreateRow(shown.SavedName ?? "", 0);
+            Rows.Add(row);
+        }
+
+        if (renamed)
+        {
+            row.Name = shown.Name;
+        }
+
+        foreach (var cell in editedCells)
+        {
+            row.Cells.FirstOrDefault(c => c.Column.Model == cell.Column.Model)?.TakeEditOf(cell);
+        }
+    }
+
+    // The row of the variables the shown row was made of, found by identity so a rename elsewhere doesn't lose it.
+    private MatrixRow? FindRow(MatrixRow shown)
+    {
+        var sources = shown.Cells.Select(c => c.Source).OfType<Variable>().ToHashSet();
+        return Rows.FirstOrDefault(r => r.Cells.Any(c => c.Source is not null && sources.Contains(c.Source)))
+            ?? Rows.FirstOrDefault(r => r.SavedName == shown.SavedName);
     }
 
     private MatrixRow CreateRow(string name, int usedBy)
@@ -135,59 +201,81 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
     public override async Task<bool> SaveAsync()
     {
+        // Only the cells and names the user edited are written. A cell reaches its variable through the one it was
+        // loaded from, so a rename elsewhere or a repeated key can't send it to the wrong variable; an edited cell whose
+        // variable is gone (or never existed) takes an unclaimed variable of that name, else makes a new one.
         RemoveDeletedColumns();
-        foreach (var column in Columns.ToList())
+        _saving = true;
+        try
         {
-            var variables = column.Model.Variables;
-            var backup = variables.Select(VariableBackup.Of).ToList();
-            var rows = Rows.Where(r => r.Name.Trim().Length > 0).ToList();
-            // Each row's variable is found before any is renamed, so swapped names or a new row taking a renamed
-            // row's old name can't land on the wrong variable.
-            var existing = rows.Where(r => r.SavedName is not null)
-                .ToDictionary(r => r, r => variables.FirstOrDefault(v => v.Key == r.SavedName));
-            foreach (var row in rows.Where(r => r.SavedName is null))
+            foreach (var column in Columns.ToList())
             {
-                existing[row] = variables.FirstOrDefault(v => v.Key == row.Name.Trim() && !existing.ContainsValue(v));
-            }
-
-            foreach (var row in rows)
-            {
-                var cell = row.Cells.First(c => c.Column == column);
-                if (!cell.IsSet)
+                if (!await SaveColumnAsync(column))
                 {
-                    continue;
+                    return false;
                 }
-
-                var name = row.Name.Trim();
-                var variable = existing[row];
-                if (variable is null)
-                {
-                    variables.Add(new Variable(name, cell.Value) { Type = row.Type });
-                    continue;
-                }
-                variable.Key = name;
-                if (variable.EffectiveValue != cell.Value)
-                {
-                    // Edit the value the user sees: the local current value if one is set, else the shared one.
-                    if (variable.CurrentValue is not null)
-                    {
-                        variable.CurrentValue = cell.Value;
-                    }
-                    else
-                    {
-                        variable.Value = cell.Value;
-                    }
-                }
-            }
-            if (!await WriteWithRetryAsync(() => Services.Workspace.TrySaveEnvironmentAsync(column.Model)))
-            {
-                // Not on disk, so not in the environment either. Columns before it are saved; the edits stay in the grid.
-                column.Model.Variables = backup.Select(entry => entry.Restore()).ToList();
-                return false;
             }
         }
+        finally
+        {
+            _saving = false;
+        }
+
         Load();
         return true;
+    }
+
+    private async Task<bool> SaveColumnAsync(MatrixColumn column)
+    {
+        var variables = column.Model.Variables;
+        var backup = variables.Select(VariableBackup.Of).ToList();
+        var claimed = Rows.SelectMany(r => r.Cells.Where(c => c.Column == column).Select(c => c.Source))
+            .OfType<Variable>().Where(variables.Contains).ToHashSet();
+        foreach (var row in Rows.Where(r => r.Name.Trim().Length > 0))
+        {
+            var cell = row.Cells.First(c => c.Column == column);
+            var name = row.Name.Trim();
+            var renamed = row.SavedName is not null && name != row.SavedName;
+            var variable = cell.Source is not null && claimed.Contains(cell.Source) ? cell.Source : null;
+            if (variable is not null && renamed)
+            {
+                variable.Key = name;
+            }
+
+            if (!cell.IsEdited)
+            {
+                continue;
+            }
+
+            variable ??= variables.FirstOrDefault(v => v.Key == name && !claimed.Contains(v));
+            if (variable is null)
+            {
+                variable = new Variable(name, cell.Value) { Type = row.Type };
+                variables.Add(variable);
+                claimed.Add(variable);
+                continue;
+            }
+
+            claimed.Add(variable);
+            // Edit the value the user sees: the local current value if one is set, else the shared one.
+            if (variable.CurrentValue is not null)
+            {
+                variable.CurrentValue = cell.Value;
+            }
+            else
+            {
+                variable.Value = cell.Value;
+            }
+        }
+
+        if (await WriteWithRetryAsync(() => Services.Workspace.TrySaveEnvironmentAsync(column.Model)))
+        {
+            return true;
+        }
+
+        // Not on disk, so not in the environment either. Columns before it are saved; the edits stay in the grid.
+        column.Model.Variables = backup.Select(entry => entry.Restore()).ToList();
+        return false;
     }
 
     [RelayCommand]
@@ -195,15 +283,21 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
     public override void OnVariablesChanged()
     {
-        // Pick up environments added, renamed or edited elsewhere, unless the user has unsaved edits here. A deleted
-        // environment goes either way: saving its column would write it back.
+        // The matrix saving itself reloads once it is done.
+        if (_saving)
+        {
+            return;
+        }
+
+        // Pick up environments added, renamed or edited elsewhere. With unsaved edits the grid is rebuilt only if
+        // something changed, since that takes the focus; the edits are kept.
         if (!IsDirty)
         {
             Load();
         }
-        else
+        else if (Fingerprint() != _loadedFingerprint)
         {
-            RemoveDeletedColumns();
+            ReloadKeepingEdits();
         }
     }
 
