@@ -48,6 +48,7 @@ public static partial class VariableResolver
     /// <summary>
     /// Replaces <c>{{name}}</c> with values from the scope. Unknown variables are left untouched, and so are those
     /// that refer back to themselves and those that would grow the text past <see cref="MaxExpandedLength"/>.
+    /// A scope that masks secrets gives the same text with the parts that came from a secret masked.
     /// </summary>
     public static string Resolve(string? text, VariableScope scope)
     {
@@ -56,6 +57,7 @@ public static partial class VariableResolver
             return text ?? "";
         }
 
+        var secretParts = scope.MasksSecrets ? new SecretParts() : null;
         var current = text;
         var maxLength = (long)text.Length + MaxExpandedLength;
         for (var depth = 0; depth < MaxDepth; depth++)
@@ -76,14 +78,27 @@ public static partial class VariableResolver
 
                 length += value.Length - m.Length;
                 changed = true;
+                secretParts?.AddReplacement(m.Index, m.Length, value.Length, scope.IsSecret(name));
                 return value;
             });
             current = next;
+            secretParts?.EndPass();
             if (!changed || !current.Contains("{{", StringComparison.Ordinal))
             {
                 break;
             }
         }
-        return current;
+        return secretParts?.Mask(current) ?? current;
+    }
+
+    /// <summary>
+    /// Like <see cref="Resolve"/>, for a text that is a credential as a whole: a scope that masks secrets masks all of
+    /// it, typed in or not. A blank one stays blank, since nothing is sent for it.
+    /// </summary>
+    public static string ResolveCredential(string? text, VariableScope scope)
+    {
+        // Resolved even when masked, so that the dynamic values it uses aren't handed to the next text.
+        var resolved = Resolve(text, scope);
+        return scope.MasksSecrets && !string.IsNullOrWhiteSpace(resolved) ? VariableScope.MaskedValue : resolved;
     }
 }

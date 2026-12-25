@@ -29,21 +29,6 @@ public static partial class SecretFields
 
     public static void Restore(SessionState session, IReadOnlyDictionary<string, string> secrets) => Restore(Slots(session), secrets);
 
-    /// <summary>A copy of <paramref name="auth"/> with every credential field (literal or not) masked.</summary>
-    public static AuthConfig Masked(AuthConfig auth)
-    {
-        var copy = Serialization.ModelCloner.Clone(auth);
-        foreach (var slot in Slots(copy, ""))
-        {
-            if (!string.IsNullOrEmpty(slot.Get()))
-            {
-                slot.Set(Variables.VariableScope.MaskedValue);
-            }
-        }
-
-        return copy;
-    }
-
     /// <summary>The credential fields of <paramref name="auth"/> that are set, as written (not resolved).</summary>
     internal static IEnumerable<string> Values(AuthConfig auth) =>
         Slots(auth, "").Select(slot => slot.Get()).OfType<string>().Where(v => v.Length > 0);

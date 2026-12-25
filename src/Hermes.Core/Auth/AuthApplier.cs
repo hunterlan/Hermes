@@ -13,16 +13,17 @@ public static class AuthApplier
     public static void Apply(AuthConfig auth, VariableScope scope, PreparedRequest request)
     {
         string R(string s) => VariableResolver.Resolve(s, scope);
+        string Credential(string s) => VariableResolver.ResolveCredential(s, scope);
 
         switch (auth.Type)
         {
             case AuthType.Basic:
-                var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{R(auth.Basic.Username)}:{R(auth.Basic.Password)}"));
+                var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{R(auth.Basic.Username)}:{Credential(auth.Basic.Password)}"));
                 AddHeader(request, "Authorization", "Basic " + credentials);
                 break;
 
             case AuthType.Bearer:
-                AddHeader(request, "Authorization", "Bearer " + R(auth.Bearer.Token).Trim());
+                AddHeader(request, "Authorization", "Bearer " + Credential(auth.Bearer.Token).Trim());
                 break;
 
             case AuthType.ApiKey:
@@ -34,17 +35,17 @@ public static class AuthApplier
 
                 if (auth.ApiKey.AddTo == ApiKeyLocation.Header)
                 {
-                    AddHeader(request, key, R(auth.ApiKey.Value));
+                    AddHeader(request, key, Credential(auth.ApiKey.Value));
                 }
                 else
                 {
-                    request.Url = UrlUtilities.AppendQueryParam(request.Url, key, R(auth.ApiKey.Value));
+                    request.Url = UrlUtilities.AppendQueryParam(request.Url, key, Credential(auth.ApiKey.Value));
                 }
 
                 break;
 
             case AuthType.OAuth2:
-                var token = R(auth.OAuth2.AccessToken).Trim();
+                var token = Credential(auth.OAuth2.AccessToken).Trim();
                 if (token.Length == 0)
                 {
                     break;
