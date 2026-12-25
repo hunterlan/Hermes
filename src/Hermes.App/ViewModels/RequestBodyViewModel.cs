@@ -74,12 +74,13 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BinaryFileLabel))]
     [NotifyPropertyChangedFor(nameof(HasUnconfirmedBinaryFile))]
+    [NotifyPropertyChangedFor(nameof(UnconfirmedBinaryFilePath))]
     public partial string? BinaryFilePath { get; set; }
 
     /// <summary>Set while the binary file's path is one that came from an import; picking a file clears it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BinaryFileLabel))]
     [NotifyPropertyChangedFor(nameof(HasUnconfirmedBinaryFile))]
+    [NotifyPropertyChangedFor(nameof(UnconfirmedBinaryFilePath))]
     public partial ImportedFile? ImportedBinaryFile { get; set; }
 
     public bool HasBody => SelectedBodyMode.Value != BodyMode.None;
@@ -106,11 +107,10 @@ public sealed partial class RequestBodyViewModel : ObservableObject
 
     public bool HasUnconfirmedBinaryFile => UnconfirmedBinaryFilePath is not null;
 
-    /// <summary>The file's name, or its full path while it is an imported one that isn't confirmed.</summary>
-    public string BinaryFileLabel => UnconfirmedBinaryFilePath
-        ?? (string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath));
+    public string BinaryFileLabel => string.IsNullOrEmpty(BinaryFilePath) ? "No file selected" : Path.GetFileName(BinaryFilePath);
 
-    private string? UnconfirmedBinaryFilePath => ImportedBinaryFile?.UnconfirmedPathOf(BinaryFilePath ?? "");
+    /// <summary>The full path of an imported file until it is confirmed; null otherwise.</summary>
+    public string? UnconfirmedBinaryFilePath => ImportedBinaryFile?.UnconfirmedPathOf(BinaryFilePath ?? "");
 
     /// <summary>Replaces the body with <paramref name="body"/> without raising <see cref="Changed"/>.</summary>
     public void Load(RequestBody body)

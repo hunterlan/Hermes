@@ -36,10 +36,8 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
 
     public bool HasUnconfirmedFile => UnconfirmedFilePath is not null;
 
-    /// <summary>What a file row shows as its file: the full path until an imported one is confirmed.</summary>
-    public string FileText => UnconfirmedFilePath ?? Value;
-
-    private string? UnconfirmedFilePath => IsFile ? ImportedFile?.UnconfirmedPathOf(Value) : null;
+    /// <summary>The full path of an imported file until it is confirmed; null otherwise.</summary>
+    public string? UnconfirmedFilePath => IsFile ? ImportedFile?.UnconfirmedPathOf(Value) : null;
 
     public bool HasTag => TagText.Length > 0;
     public bool HasWarningTag => WarningTagText.Length > 0;
@@ -69,7 +67,7 @@ public sealed partial class KeyValueRowViewModel(KeyValueListViewModel owner) : 
         if (e.PropertyName is nameof(Value) or nameof(IsFile) or nameof(ImportedFile))
         {
             OnPropertyChanged(nameof(HasUnconfirmedFile));
-            OnPropertyChanged(nameof(FileText));
+            OnPropertyChanged(nameof(UnconfirmedFilePath));
         }
         if (e.PropertyName is nameof(Enabled) or nameof(Key) or nameof(Value) or nameof(Description) or nameof(IsFile)
             or nameof(ImportedFile))
