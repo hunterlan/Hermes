@@ -3,7 +3,7 @@ using Hermes.Core.Models.Auth;
 
 namespace Hermes.Core.Models;
 
-public sealed class CollectionModel
+public sealed class CollectionModel : IRequestContainer
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     /// <summary>

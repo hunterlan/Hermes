@@ -56,7 +56,7 @@ public sealed partial class VariableListViewModel : ObservableObject
     internal VariableMerge Merge(IEnumerable<Variable> current)
     {
         var merged = current.ToList();
-        var shownRows = new Dictionary<VariableRowViewModel, VariableBackup>();
+        var mergedRows = new List<MergedVariableRow>();
         var rows = Rows.Where(r => !r.IsPlaceholder).ToList();
         foreach (var row in rows)
         {
@@ -73,26 +73,31 @@ public sealed partial class VariableListViewModel : ObservableObject
             }
             else
             {
+                // Deleted elsewhere and not edited here, so it stays deleted.
+                mergedRows.Add(new MergedVariableRow(row, row.Loaded!));
                 continue;
             }
 
-            shownRows[row] = VariableBackup.Showing(variable, shown);
+            mergedRows.Add(new MergedVariableRow(row, VariableBackup.Showing(variable, shown)));
         }
 
         var deleted = _loaded.Select(l => l.Variable).Except(rows.Where(r => r.Loaded is not null).Select(r => r.Loaded!.Variable));
         merged.RemoveAll(deleted.ToHashSet().Contains);
-        return new VariableMerge(merged, shownRows);
+        return new VariableMerge(merged, mergedRows);
     }
 
-    /// <summary>Remembers a merge as saved: each row now stands for the variable it was written to, as the row showed it.</summary>
+    /// <summary>
+    /// Remembers a merge as saved: each row now stands for the variable it was written to, as the row showed it. A row
+    /// edited, added or deleted since the merge stays unsaved.
+    /// </summary>
     internal void MarkSaved(VariableMerge merge)
     {
-        foreach (var (row, shown) in merge.Shown)
+        foreach (var merged in merge.Rows)
         {
-            row.Loaded = shown;
+            merged.Row.Loaded = merged.Shown;
         }
 
-        _loaded = Rows.Where(r => !r.IsPlaceholder && r.Loaded is not null).Select(r => r.Loaded!).ToList();
+        _loaded = merge.Rows.Select(merged => merged.Shown).ToList();
     }
 
     public List<Variable> ToModels() => Rows.Where(r => !r.IsPlaceholder).Select(r => r.ToModel()).ToList();
