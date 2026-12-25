@@ -57,7 +57,7 @@
                       <ComboBox Grid.Column="1" IsVisible="{Binding Owner.AllowFiles}" MinHeight="24" FontSize="{StaticResource FontSizeCaption}"
                                 Padding="6,0" Margin="2,0,4,0" VerticalAlignment="Center" BorderThickness="0"
                                 Background="Transparent"
-                                SelectedIndex="{Binding IsFile, Converter={x:Static v:KeyValueTable.BoolToIndex}}">
+                                SelectedIndex="{Binding IsFile, Converter={StaticResource BoolToIndexConverter}}">
                         <ComboBoxItem>Text</ComboBoxItem>
                         <ComboBoxItem>File</ComboBoxItem>
                       </ComboBox>

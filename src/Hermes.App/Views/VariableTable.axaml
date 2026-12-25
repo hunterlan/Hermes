@@ -34,7 +34,7 @@
                 <CheckBox IsChecked="{Binding Enabled}" IsVisible="{Binding !IsPlaceholder}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
                 <TextBox Grid.Column="1" Classes="cell" Text="{Binding Key}" PlaceholderText="Add new variable" />
                 <Border Grid.Column="2" Classes="cellSep">
-                  <ComboBox SelectedIndex="{Binding IsSecret, Converter={x:Static v:KeyValueTable.BoolToIndex}}" BorderThickness="0"
+                  <ComboBox SelectedIndex="{Binding IsSecret, Converter={StaticResource BoolToIndexConverter}}" BorderThickness="0"
                             Background="Transparent" HorizontalAlignment="Stretch" MinHeight="28" FontSize="{StaticResource FontSizeSmall}">
                     <ComboBoxItem>default</ComboBoxItem>
                     <ComboBoxItem>secret</ComboBoxItem>

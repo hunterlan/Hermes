@@ -114,7 +114,7 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing10}">
           <Border Width="{StaticResource SizeFailureIconTile}" Height="{StaticResource SizeFailureIconTile}" VerticalAlignment="Top"
                   Background="{DynamicResource ErrorBgBrush}" CornerRadius="{StaticResource RadiusLarge}">
-            <PathIcon Data="{Binding Failure.IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+            <PathIcon Data="{Binding Failure.IconKey, Converter={StaticResource IconFromKeyConverter}}" Foreground="{DynamicResource ErrorBrush}" />
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Spacing2}">
             <SelectableTextBlock Name="FailureHeadlineText" Text="{Binding Failure.Headline}" FontSize="{StaticResource FontSizeTitle}"

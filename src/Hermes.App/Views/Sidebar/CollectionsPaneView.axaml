@@ -46,7 +46,7 @@
                           Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding IsCollection}" />
                 <PathIcon Data="{StaticResource IconFolderOutline}" Width="14" Height="14" HorizontalAlignment="Left"
                           Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding IsFolder}" />
-                <c:MethodBadge Method="{Binding $self.DataContext, Converter={x:Static sb:SidebarConverters.MethodOf}}" Compact="True" FontSize="{StaticResource FontSizeMicro}"
+                <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="{StaticResource FontSizeMicro}"
                                HorizontalAlignment="Left" IsVisible="{Binding IsRequest}" />
               </Panel>
               <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,5"

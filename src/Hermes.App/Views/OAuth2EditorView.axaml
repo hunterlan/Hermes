@@ -81,7 +81,7 @@
                     Spacing="{StaticResource Spacing8}" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing8}">
             <PathIcon Width="{StaticResource SizeFailureIconInline}" Height="{StaticResource SizeFailureIconInline}" VerticalAlignment="Top"
-                      Data="{Binding Failure.IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+                      Data="{Binding Failure.IconKey, Converter={StaticResource IconFromKeyConverter}}" Foreground="{DynamicResource ErrorBrush}" />
             <StackPanel Grid.Column="1" Spacing="{StaticResource Spacing2}">
               <SelectableTextBlock Name="TokenFailureHeadlineText" Text="{Binding Failure.Headline}" FontSize="{StaticResource FontSizeSubtitle}"
                                    FontWeight="SemiBold" TextWrapping="Wrap" />

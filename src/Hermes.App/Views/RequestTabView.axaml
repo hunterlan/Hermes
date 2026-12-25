@@ -148,7 +148,7 @@
           <!-- Settings -->
           <Border Name="SettingsSection" Classes="section" IsVisible="{Binding Sections.IsSettingsSectionVisible}">
             <c:CollapsibleSection Header="Settings" IsExpanded="{Binding Sections.SettingsExpanded}"
-                                  Summary="{Binding Settings.HasSettingsOverrides, Converter={x:Static vm:UiConverters.OverridesSummary}}">
+                                  Summary="{Binding Settings.HasSettingsOverrides, Converter={StaticResource OverridesSummaryConverter}}">
               <v:RequestSettingsView DataContext="{Binding Settings}" />
             </c:CollapsibleSection>
           </Border>

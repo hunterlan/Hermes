@@ -61,7 +61,7 @@
                 AutomationProperties.Name="Pinned" />
       <Panel Grid.Column="1" Margin="0,0,7,0" VerticalAlignment="Center">
         <c:MethodBadge Method="{Binding Method}" Compact="True" FontSize="{StaticResource FontSizeMicro}" IsVisible="{Binding Method, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <PathIcon Data="{Binding KindIconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Width="12" Height="12"
+        <PathIcon Data="{Binding KindIconKey, Converter={StaticResource IconFromKeyConverter}}" Width="12" Height="12"
                   Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
                   AutomationProperties.Name="{Binding KindName}"
                   IsVisible="{Binding KindIconKey, Converter={x:Static ObjectConverters.IsNotNull}}" />
