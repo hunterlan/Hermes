@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Hermes.App.ViewModels;
 using Hermes.App.Views.Dialogs;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.App.Tests;
@@ -285,6 +286,22 @@ public class StorageErrorDialogTests : IDisposable
         Click(ButtonNamed(dialog, "Use default folder"));
 
         Assert.Equal("default-folder", dialog.Result?.ChoiceId);
+    }
+
+    [AvaloniaFact]
+    public void A_problem_that_is_not_a_storage_error_offers_reveal_but_never_move_aside()
+    {
+        var problem = new ProblemReport("The id file is damaged.", "Repair it.", "raw text", Path.Combine(_dir, "workspace.json"));
+        var dialog = new StorageErrorDialog("Storage problem", [problem], []);
+        dialog.Show();
+        UiTestHelpers.Pump();
+
+        var visibleButtons = dialog.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsVisible).Select(button => button.Content as string).ToList();
+        Assert.Contains("Reveal folder", visibleButtons);
+        Assert.DoesNotContain("Move aside", visibleButtons);
+        Assert.Equal("raw text", ((StorageErrorDialogViewModel)dialog.DataContext!).DetailsText);
+        dialog.Close();
     }
 
     [AvaloniaFact]

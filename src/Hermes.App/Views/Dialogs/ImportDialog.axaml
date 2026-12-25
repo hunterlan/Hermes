@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Hermes.App.ViewModels"
         xmlns:c="using:Hermes.App.Controls"
-        xmlns:storage="using:Hermes.Core.Storage"
+        xmlns:problems="using:Hermes.Core.Problems"
         x:Class="Hermes.App.Views.Dialogs.ImportDialog"
         x:DataType="vm:ImportDialogViewModel"
         Title="Import" Width="640" Height="560"
@@ -47,7 +47,7 @@
       <ScrollViewer MaxHeight="{StaticResource ImportErrorsMaxHeight}" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Errors}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="storage:StorageError">
+            <DataTemplate x:DataType="problems:ProblemReport">
               <TextBlock Text="{Binding Message}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>

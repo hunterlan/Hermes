@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Hermes.Core.Problems;
 using Hermes.Core.Storage;
 
 namespace Hermes.Core.Import;
@@ -54,12 +55,12 @@ public static class ImportService
         }
         catch (ImportException problem)
         {
-            result.Errors.Add(StorageError.Plain($"{sourceName}: {problem.Message}. Nothing was imported from it."));
+            result.Errors.Add(ProblemReport.Plain($"{sourceName}: {problem.Message}. Nothing was imported from it."));
         }
         catch (Exception unexpected)
         {
             // Whatever else an importer throws is a bug in Hermes, not a problem with the user's file.
-            result.Errors.Add(new StorageError(StorageErrorKind.Other,
+            result.Errors.Add(new ProblemReport(
                 $"Hermes couldn't import {sourceName}. This is a bug; please report it.",
                 null, DetailsOf(unexpected, sourceName)));
         }
@@ -80,7 +81,7 @@ public static class ImportService
             var summary = position is null && ParsesWithDuplicateKeys(text)
                 ? $"{sourceName} has a key that appears twice in the same object."
                 : $"{sourceName} isn't valid JSON{position}.";
-            result.Errors.Add(new StorageError(StorageErrorKind.InvalidJson, summary, null, DetailsOf(syntaxError, sourceName)));
+            result.Errors.Add(new ProblemReport(summary, null, DetailsOf(syntaxError, sourceName)));
             return;
         }
 
@@ -89,9 +90,9 @@ public static class ImportService
             var skipped = new List<ImportException>();
             var warnings = new List<string>();
             result.Collections.Add(PostmanCollectionImporter.Import(root!, skipped, warnings));
-            result.Errors.AddRange(warnings.Select(warning => StorageError.Plain($"{sourceName}: {warning}.")));
+            result.Errors.AddRange(warnings.Select(warning => ProblemReport.Plain($"{sourceName}: {warning}.")));
             result.Errors.AddRange(skipped.Select(problem =>
-                StorageError.Plain($"{sourceName}: {problem.Message}. That item was skipped, the rest was imported.")));
+                ProblemReport.Plain($"{sourceName}: {problem.Message}. That item was skipped, the rest was imported.")));
         }
         else if (PostmanEnvironmentConverter.IsMeantAsEnvironment(root))
         {
@@ -99,7 +100,7 @@ public static class ImportService
         }
         else
         {
-            result.Errors.Add(StorageError.Plain(
+            result.Errors.Add(ProblemReport.Plain(
                 $"{sourceName}: unrecognized format. Supported: Postman Collection v2.0/v2.1, Postman environment, cURL."));
         }
     }
