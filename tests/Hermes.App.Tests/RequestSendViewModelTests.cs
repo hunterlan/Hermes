@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Hermes.App.Services;
 using Hermes.App.ViewModels;
 using Hermes.App.Views.Dialogs;
@@ -85,6 +86,8 @@ public class RequestSendViewModelTests
         var send = sending.SendCommand.ExecuteAsync(null);
         var unresolved = await NextDialog(window);
         Assert.Equal("Unresolved variables", unresolved.Title);
+        Assert.Contains(unresolved.GetVisualDescendants().OfType<TextBlock>(),
+            text => text.Text == $"{{{{missing}}}} has no value in {environment.Name}, so the literal text would be sent.");
         Assert.False(sending.IsSending);
         await Answer(window, unresolved, "confirm");
 

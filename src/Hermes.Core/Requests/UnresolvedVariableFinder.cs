@@ -8,7 +8,7 @@ namespace Hermes.Core.Requests;
 /// <summary>Finds the variables a request uses that have nothing to resolve to in its <see cref="RequestContext"/>.</summary>
 public static class UnresolvedVariableFinder
 {
-    /// <summary>Variables used by the request that resolve to nothing; they would be sent as literal {{name}} text.</summary>
+    /// <summary>Variables used by the request that have no value; they would be sent empty or as literal {{name}} text.</summary>
     public static IReadOnlyList<string> Find(HttpRequestModel model, RequestContext context)
     {
         var scope = context.BuildScope();
