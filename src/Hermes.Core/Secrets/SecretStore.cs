@@ -81,7 +81,7 @@ public abstract class SecretStore
             }
             catch (Exception ex)
             {
-                MarkUnprotected(KeychainErrorDescriber.Describe(ex, KeychainOperation.Write));
+                MarkUnprotected(DescribeFailure(ex, KeychainOperation.Write));
             }
         }
     }
@@ -89,6 +89,10 @@ public abstract class SecretStore
     protected abstract byte[] Read();
 
     protected abstract void Write(byte[] data);
+
+    /// <summary>The problem to show when reading or writing failed with <paramref name="exception"/>.</summary>
+    protected virtual ProblemReport DescribeFailure(Exception exception, KeychainOperation operation) =>
+        KeychainErrorDescriber.Describe(exception, operation);
 
     protected void MarkUnprotected(ProblemReport problem)
     {
@@ -122,7 +126,7 @@ public abstract class SecretStore
             {
                 // Writing over secrets we couldn't read would lose them, so stop using the store instead.
                 _owners = [];
-                MarkUnprotected(KeychainErrorDescriber.Describe(ex, KeychainOperation.Read));
+                MarkUnprotected(DescribeFailure(ex, KeychainOperation.Read));
             }
             return _owners;
         }
