@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.Core.Models;
 using Hermes.Core.Serialization;
-using Hermes.Core.Variables;
 
 namespace Hermes.App.ViewModels;
 
@@ -54,7 +53,7 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
             Columns.Add(new MatrixColumn(env, isGlobals: false, isActive: env == workspace.ActiveEnvironment));
         }
 
-        var usage = CountUsage();
+        var usage = VariableUsage.Count(workspace.Collections);
         var names = Columns.SelectMany(c => c.Model.Variables).Select(v => v.Key).Where(k => k.Length > 0)
             .Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.OrdinalIgnoreCase);
         Rows.Clear();
@@ -144,29 +143,6 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         return row;
     }
 
-    /// <summary>How many saved requests mention each variable.</summary>
-    private Dictionary<string, int> CountUsage()
-    {
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var request in Services.Workspace.Collections.SelectMany(c => Requests(c.Items)))
-        {
-            var json = ModelCloner.Serialize(request);
-            foreach (var name in VariableResolver.FindVariables(json).Select(m => m.Name).Distinct())
-            {
-                counts[name] = counts.GetValueOrDefault(name) + 1;
-            }
-        }
-        return counts;
-
-        static IEnumerable<HttpRequestModel> Requests(IEnumerable<CollectionNode> nodes) =>
-            nodes.SelectMany(n => n switch
-            {
-                HttpRequestModel r => [r],
-                FolderModel f => Requests(f.Items),
-                _ => [],
-            });
-    }
-
     private void UpdateState()
     {
         if (_loading)
@@ -201,9 +177,6 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
     public override async Task<bool> SaveAsync()
     {
-        // Only the cells and names the user edited are written. A cell reaches its variable through the one it was
-        // loaded from, so a rename elsewhere or a repeated key can't send it to the wrong variable; an edited cell whose
-        // variable is gone (or never existed) takes an unclaimed variable of that name, else makes a new one.
         RemoveDeletedColumns();
         _saving = true;
         try
@@ -227,47 +200,8 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
 
     private async Task<bool> SaveColumnAsync(MatrixColumn column)
     {
-        var variables = column.Model.Variables;
-        var backup = variables.Select(VariableBackup.Of).ToList();
-        var claimed = Rows.SelectMany(r => r.Cells.Where(c => c.Column == column).Select(c => c.Source))
-            .OfType<Variable>().Where(variables.Contains).ToHashSet();
-        foreach (var row in Rows.Where(r => r.Name.Trim().Length > 0))
-        {
-            var cell = row.Cells.First(c => c.Column == column);
-            var name = row.Name.Trim();
-            var renamed = row.SavedName is not null && name != row.SavedName;
-            var variable = cell.Source is not null && claimed.Contains(cell.Source) ? cell.Source : null;
-            if (variable is not null && renamed)
-            {
-                variable.Key = name;
-            }
-
-            if (!cell.IsEdited)
-            {
-                continue;
-            }
-
-            variable ??= variables.FirstOrDefault(v => v.Key == name && !claimed.Contains(v));
-            if (variable is null)
-            {
-                variable = new Variable(name, cell.Value) { Type = row.Type };
-                variables.Add(variable);
-                claimed.Add(variable);
-                continue;
-            }
-
-            claimed.Add(variable);
-            // Edit the value the user sees: the local current value if one is set, else the shared one.
-            if (variable.CurrentValue is not null)
-            {
-                variable.CurrentValue = cell.Value;
-            }
-            else
-            {
-                variable.Value = cell.Value;
-            }
-        }
-
+        var backup = column.Model.Variables.Select(VariableBackup.Of).ToList();
+        MatrixEditApplier.Apply(Rows, column);
         if (await WriteWithRetryAsync(() => Services.Workspace.TrySaveEnvironmentAsync(column.Model)))
         {
             return true;
