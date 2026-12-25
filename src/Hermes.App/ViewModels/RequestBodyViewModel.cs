@@ -201,7 +201,10 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     partial void OnSelectedBodyModeChanged(Option<BodyMode> value)
     {
         if (!_loading)
+        {
             ModeChanged?.Invoke();
+        }
+
         RaiseChanged();
     }
 

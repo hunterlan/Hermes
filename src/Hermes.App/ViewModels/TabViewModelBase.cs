@@ -56,13 +56,17 @@ public abstract partial class TabViewModelBase(TabServices services) : Observabl
     partial void OnIsDirtyChanged(bool value)
     {
         if (value)
+        {
             IsPreview = false;
+        }
     }
 
     partial void OnIsPinnedChanged(bool value)
     {
         if (value)
+        {
             IsPreview = false;
+        }
     }
 
     public abstract SessionTabKind Kind { get; }
