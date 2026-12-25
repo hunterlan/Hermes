@@ -220,17 +220,16 @@ public class StorageErrorTests : IDisposable
     }
 
     [Fact]
-    public void A_history_line_without_a_kind_is_skipped_and_described_not_thrown()
+    public void A_line_without_a_kind_is_described_not_thrown()
     {
         var path = Path.Combine(_dir, "lines.jsonl");
         Directory.CreateDirectory(_dir);
         File.WriteAllText(path, "{\"name\":\"x\"}\n");
-        var errors = new List<StorageError>();
 
-        var items = JsonFileStore.ReadLines(path, Hermes.Core.Serialization.HermesJsonContext.Default.CollectionNode, errors, "History");
+        var line = Assert.Single(JsonFileStore.ReadLines(path, Hermes.Core.Serialization.HermesJsonContext.Default.CollectionNode, "History"));
 
-        Assert.Empty(items);
-        Assert.Contains("isn't in the form Hermes expects", Assert.Single(errors).Summary);
+        Assert.Null(line.Value);
+        Assert.Contains("isn't in the form Hermes expects", line.Problem?.Summary);
     }
 
     [Fact]
@@ -404,7 +403,8 @@ public class StorageErrorTests : IDisposable
         var error = Assert.Single(fresh.LoadErrors);
 
         Assert.Contains("line 3", error.Summary);
-        Assert.Contains("skipped", error.Summary);
+        Assert.Contains("can't be read", error.Summary);
+        Assert.Contains("Check again", error.NextStep);
         Assert.False(error.CanMoveAside);
         AssertPlainText(error);
     }

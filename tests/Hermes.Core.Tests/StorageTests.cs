@@ -278,10 +278,10 @@ public class StorageTests : IDisposable
         Assert.Equal([404, 200], fresh.LoadHistory().Select(h => h.StatusCode));
         Assert.Single(fresh.LoadErrors);
 
-        // Reported once: the damaged line is gone from the file after that.
+        // Reported again: the damaged line stays until the user fixes or deletes it.
         var again = new WorkspaceRepository(_dir);
         Assert.Equal([404, 200], again.LoadHistory().Select(h => h.StatusCode));
-        Assert.Empty(again.LoadErrors);
+        Assert.Single(again.LoadErrors);
     }
 
     [Fact]

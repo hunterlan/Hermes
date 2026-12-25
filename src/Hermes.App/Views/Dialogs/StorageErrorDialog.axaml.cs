@@ -25,20 +25,9 @@ public partial class StorageErrorDialog : Window
     /// <param name="closeText">Text of the button that closes the dialog without a choice.</param>
     public StorageErrorDialog(string title, IReadOnlyList<StorageError> errors,
         IReadOnlyList<StorageDialogChoice> choices, string closeText = "Close")
+        : this(title, closeText)
     {
-        InitializeComponent();
-        Title = title;
-        DataContext = new StorageErrorDialogViewModel(errors,
-            path => FileRevealer.RevealAsync(this, path),
-            async text =>
-            {
-                if (Clipboard is { } clipboard)
-                {
-                    await clipboard.SetTextAsync(text);
-                }
-            });
-        Header.Title = title;
-        Footer.CloseButtonText = closeText;
+        DataContext = new StorageErrorDialogViewModel(errors, RevealAsync, CopyAsync);
         if (choices.Count > 0)
         {
             PlaceCopyDetailsWithChoices();
@@ -54,6 +43,35 @@ public partial class StorageErrorDialog : Window
 
             button.Click += async (_, _) => await ChooseAsync(choice);
             ChoicePanel.Children.Add(button);
+        }
+    }
+
+    /// <summary>
+    /// For the errors of loading <paramref name="workspace"/>: history entries that can't be read can be checked again
+    /// or deleted here.
+    /// </summary>
+    public StorageErrorDialog(string title, WorkspaceService workspace, DialogService dialogs) : this(title, "Close")
+    {
+        var unreadable = workspace.LoadErrors.Where(error => error.Line is not null).ToList();
+        var history = unreadable.Count > 0 ? new UnreadableHistoryViewModel(unreadable, workspace, dialogs, RevealAsync) : null;
+        DataContext = new StorageErrorDialogViewModel(workspace.LoadErrors, RevealAsync, CopyAsync, history);
+    }
+
+    private StorageErrorDialog(string title, string closeText)
+    {
+        InitializeComponent();
+        Title = title;
+        Header.Title = title;
+        Footer.CloseButtonText = closeText;
+    }
+
+    private Task RevealAsync(string path) => FileRevealer.RevealAsync(this, path);
+
+    private async Task CopyAsync(string text)
+    {
+        if (Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
         }
     }
 

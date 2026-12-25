@@ -209,6 +209,12 @@ public sealed class WorkspaceService : IDisposable
 
     public void ClearHistory() => _history.Clear();
 
+    /// <inheritdoc cref="WorkspaceHistory.CheckFileAsync"/>
+    public Task<IReadOnlyList<StorageError>> CheckHistoryFileAsync(string file) => _history.CheckFileAsync(file);
+
+    /// <inheritdoc cref="WorkspaceHistory.DeleteUnreadableAsync"/>
+    public Task DeleteUnreadableHistoryAsync(IReadOnlyList<StorageError> problems) => _history.DeleteUnreadableAsync(problems);
+
     /// <summary>Completes when queued history writes are on disk (or have failed).</summary>
     public Task FlushHistoryAsync() => _history.FlushAsync();
 

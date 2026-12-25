@@ -54,6 +54,23 @@ internal sealed class WorkspaceHistory : IDisposable
         _writer.Enqueue(_repository.ClearHistory);
     }
 
+    /// <summary>
+    /// Reads a history file again after the user may have fixed it, and adds the entries that weren't loaded before.
+    /// Returns a problem for each line that still can't be read. Must run on the UI thread.
+    /// </summary>
+    public async Task<IReadOnlyList<StorageError>> CheckFileAsync(string file)
+    {
+        var check = new HistoryFileCheck([], []);
+        await _writer.EnqueueAsync(() => check = _repository.CheckHistoryFile(file));
+        var loaded = Entries.Select(entry => entry.Id).ToHashSet();
+        Entries.AddNewestFirst(check.Entries.Where(entry => !loaded.Contains(entry.Id)).ToList());
+        return check.Problems;
+    }
+
+    /// <summary>Deletes the lines <paramref name="problems"/> are about. Throws when a file can't be written.</summary>
+    public Task DeleteUnreadableAsync(IReadOnlyList<StorageError> problems) =>
+        _writer.EnqueueAsync(() => _repository.DeleteUnreadableHistory(problems));
+
     /// <summary>Completes when queued history writes are on disk (or have failed).</summary>
     public Task FlushAsync() => _writer.FlushAsync();
 

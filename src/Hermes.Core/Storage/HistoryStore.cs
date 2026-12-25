@@ -19,8 +19,9 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     /// <summary>
-    /// All stored entries, newest first. Lines and files that can't be read are skipped and described in
-    /// <paramref name="errors"/>. Doesn't remove expired days; see <see cref="Prune"/>.
+    /// All stored entries, newest first. Lines and files that can't be read are described in <paramref name="errors"/>
+    /// and stay as they are, until the user fixes them or has them deleted (<see cref="DeleteUnreadable"/>).
+    /// Doesn't remove expired days; see <see cref="Prune"/>.
     /// </summary>
     public List<HistoryEntry> Load(ICollection<StorageError> errors)
     {
@@ -46,27 +47,21 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
             {
                 try
                 {
-                    var lineErrors = new List<StorageError>();
-                    var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, lineErrors,
-                        SubjectFor(file));
-                    foreach (var error in lineErrors)
+                    var lines = ReadLines(file);
+                    foreach (var problem in ProblemsIn(lines))
                     {
-                        errors.Add(error);
+                        errors.Add(problem);
                     }
-                    // Appends don't trim, so a busy day is cut back to its newest entries here. Lines that couldn't
-                    // be read (cut short by a crash) are dropped at the same time, so they're reported only once.
-                    var trimmed = entries.Count > MaxEntriesPerDay;
-                    if (trimmed)
+                    // Appends don't trim, so a busy day is cut back to its newest entries here.
+                    var excess = EntriesIn(lines).Count - MaxEntriesPerDay;
+                    if (excess > 0)
                     {
-                        entries.RemoveRange(0, entries.Count - MaxEntriesPerDay);
-                    }
-
-                    if (trimmed || lineErrors.Count > 0)
-                    {
-                        JsonFileStore.WriteLines(file, entries, HermesJsonContext.Default.HistoryEntry);
+                        var oldest = lines.Where(line => line.Value is not null).Take(excess).ToHashSet();
+                        lines.RemoveAll(oldest.Contains);
+                        WriteLines(file, lines);
                     }
 
-                    result.AddRange(entries);
+                    result.AddRange(EntriesIn(lines));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -120,15 +115,56 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
                 {
                     continue;
                 }
-                // Lines that can't be read are dropped by the rewrite; they were already reported when history loaded.
-                var entries = JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, [], SubjectFor(file));
-                if (entries.RemoveAll(e => e.Id == entry.Id) == 0)
+
+                var lines = ReadLines(file);
+                if (lines.RemoveAll(line => line.Value?.Id == entry.Id) == 0)
                 {
                     continue;
                 }
 
-                JsonFileStore.WriteLines(file, entries, HermesJsonContext.Default.HistoryEntry);
+                WriteLines(file, lines);
                 return;
+            }
+        }
+    }
+
+    /// <summary>Reads one day's file again, after the user may have fixed it by hand. Changes nothing.</summary>
+    public HistoryFileCheck Check(string file)
+    {
+        lock (_lock)
+        {
+            var lines = ReadLines(file);
+            return new HistoryFileCheck(EntriesIn(lines), ProblemsIn(lines));
+        }
+    }
+
+    /// <summary>
+    /// Deletes the lines <paramref name="problems"/> are about, and no others. A line that has changed since it was
+    /// reported stays: the user may have fixed it.
+    /// </summary>
+    public void DeleteUnreadable(IEnumerable<StorageError> problems)
+    {
+        lock (_lock)
+        {
+            foreach (var problemsOfFile in problems.Where(problem => problem.Line is not null).GroupBy(problem => problem.Location!))
+            {
+                var lines = ReadLines(problemsOfFile.Key);
+                var removed = 0;
+                foreach (var problem in problemsOfFile)
+                {
+                    // Lines with the same text can only be told apart by their number, and it doesn't matter which goes.
+                    var index = lines.FindIndex(line => line.Value is null && problem.Line!.HasText(line.Text));
+                    if (index >= 0)
+                    {
+                        lines.RemoveAt(index);
+                        removed++;
+                    }
+                }
+
+                if (removed > 0)
+                {
+                    WriteLines(problemsOfFile.Key, lines);
+                }
             }
         }
     }
@@ -164,6 +200,18 @@ public sealed class HistoryStore(string directory, TimeProvider? timeProvider = 
         JsonFileStore.TargetOfTempFile(Path.GetFileName(file)) is { } target
         && target.EndsWith(FileExtension, StringComparison.Ordinal)
         && TryParseDay(target, out _);
+
+    private static List<JsonLine<HistoryEntry>> ReadLines(string file) =>
+        JsonFileStore.ReadLines(file, HermesJsonContext.Default.HistoryEntry, SubjectFor(file));
+
+    private static void WriteLines(string file, IEnumerable<JsonLine<HistoryEntry>> lines) =>
+        JsonFileStore.WriteLines(file, lines.Select(line => line.Text));
+
+    private static List<HistoryEntry> EntriesIn(IEnumerable<JsonLine<HistoryEntry>> lines) =>
+        lines.Select(line => line.Value).OfType<HistoryEntry>().ToList();
+
+    private static List<StorageError> ProblemsIn(IEnumerable<JsonLine<HistoryEntry>> lines) =>
+        lines.Select(line => line.Problem).OfType<StorageError>().ToList();
 
     private static string SubjectFor(string file) => $"History of {Path.GetFileNameWithoutExtension(file)}";
 

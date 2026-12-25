@@ -76,6 +76,10 @@ public sealed class DialogService
     public async Task ShowStorageErrorsAsync(string title, IReadOnlyList<StorageError> errors) =>
         await ShowDialogAsync<StorageDialogResult>(new StorageErrorDialog(title, errors, []));
 
+    /// <summary>Shows what couldn't be loaded, and lets the user fix or delete history entries that can't be read.</summary>
+    public async Task ShowLoadErrorsAsync(WorkspaceService workspace) =>
+        await ShowDialogAsync<StorageDialogResult>(new StorageErrorDialog("Some files couldn't be loaded", workspace, this));
+
     /// <summary>
     /// Tells the user an event handler failed. Never throws, so it is safe to call from a catch block of an
     /// <c>async void</c> handler, where an escaping exception would end the app.

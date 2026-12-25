@@ -70,18 +70,20 @@ public static partial class StorageErrorDescriber
     }
 
     /// <summary>
-    /// Describes one line of a JSON Lines file that can't be read. The line is skipped, so there is no move-aside.
+    /// Describes one line of a JSON Lines file that can't be read. The other lines are fine, so there is no move-aside;
+    /// the user fixes or deletes the line.
     /// </summary>
-    public static StorageError DescribeLine(JsonException exception, string path, string subject, int lineNumber,
-        string? lineText = null)
+    public static StorageError DescribeLine(JsonException exception, string path, string subject, UnreadableLine line)
     {
         var column = exception.BytePositionInLine is { } position ? $", column {position + 1}" : "";
-        var problem = lineText is not null && ParsesAsJson(System.Text.Encoding.UTF8.GetBytes(lineText))
+        var problem = ParsesAsJson(line.Text.ToArray())
             ? "isn't in the form Hermes expects"
-            : "isn't valid JSON";
-        var summary = $"{subject} couldn't be fully loaded: line {lineNumber}{column} {problem}, so that entry was skipped.";
-        return new StorageError(StorageErrorKind.InvalidJson, summary, null,
-            DetailsOf(exception, path, summary, $"Line: {lineNumber}{column}"), path);
+            : "isn't valid JSON, or was cut short";
+        var summary = $"{subject} has an entry that can't be read: line {line.Number}{column} {problem}.";
+        return new StorageError(StorageErrorKind.InvalidJson, summary,
+            "Fix the line in the file and choose Check again, or delete the entry. Until then it stays in the file, and Hermes asks again at the next start.",
+            DetailsOf(exception, path, summary, $"Line: {line.Number}{column}"), path)
+        { Line = line };
     }
 
     /// <summary>The kind of failure <paramref name="exception"/> stands for, from its type and HResult.</summary>

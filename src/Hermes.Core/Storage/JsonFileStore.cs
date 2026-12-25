@@ -7,6 +7,9 @@ public static class JsonFileStore
 {
     private static readonly JsonWriterOptions SingleLine = new() { Indented = false };
 
+    // Some editors put it at the start of a file they save.
+    private static ReadOnlySpan<byte> Utf8Bom => [0xEF, 0xBB, 0xBF];
+
     // Windows can't rename two files onto one target at once (access denied), so writers to a path take turns. A
     // fixed set of locks, picked by path, keeps memory flat however many files get written; paths sharing a lock
     // only wait for each other a little longer.
@@ -60,46 +63,65 @@ public static class JsonFileStore
     // ---- JSON Lines: one value per line, so adding one doesn't rewrite the others ----
 
     /// <summary>
-    /// Reads every line of a JSON Lines file. Lines that can't be read are skipped and described in
-    /// <paramref name="errors"/>, naming <paramref name="subject"/>.
+    /// Reads every line of a JSON Lines file that isn't blank; none when the file doesn't exist. A line that can't be
+    /// read comes with a problem naming <paramref name="subject"/>. Lines are split as bytes, not as text, because one
+    /// cut short inside a character couldn't be written back unchanged from text.
     /// </summary>
-    public static List<T> ReadLines<T>(string path, JsonTypeInfo<T> typeInfo, ICollection<StorageError> errors, string subject) where T : class
+    public static List<JsonLine<T>> ReadLines<T>(string path, JsonTypeInfo<T> typeInfo, string subject) where T : class
     {
-        var items = new List<T>();
+        var lines = new List<JsonLine<T>>();
         if (!File.Exists(path))
         {
-            return items;
+            return lines;
         }
 
-        var number = 0;
-        foreach (var line in File.ReadLines(path))
+        ReadOnlyMemory<byte> rest = File.ReadAllBytes(path);
+        if (rest.Span.StartsWith(Utf8Bom))
         {
-            number++;
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                continue;
-            }
+            rest = rest[Utf8Bom.Length..];
+        }
 
-            try
+        for (var number = 1; !rest.IsEmpty; number++)
+        {
+            var length = rest.Span.IndexOf((byte)'\n');
+            var text = length < 0 ? rest : rest[..length];
+            rest = length < 0 ? default : rest[(length + 1)..];
+            if (!text.Span.Trim(" \t\r"u8).IsEmpty)
             {
-                if (JsonSerializer.Deserialize(line, typeInfo) is { } item)
-                {
-                    items.Add(item);
-                }
-            }
-            catch (NotSupportedException ex) when (IsMissingDiscriminator(ex))
-            {
-                errors.Add(StorageErrorDescriber.DescribeLine(WrongShape(ex), path, subject, number, line));
-            }
-            catch (JsonException ex)
-            {
-                errors.Add(StorageErrorDescriber.DescribeLine(ex, path, subject, number, line));
+                lines.Add(ReadLine(text, number, path, typeInfo, subject));
             }
         }
-        return items;
+        return lines;
     }
 
-    /// <summary>Appends one value as a line, flushed to disk. A line cut short by a crash is skipped on the next read.</summary>
+    private static JsonLine<T> ReadLine<T>(ReadOnlyMemory<byte> text, int number, string path, JsonTypeInfo<T> typeInfo, string subject)
+        where T : class
+    {
+        JsonException failure;
+        try
+        {
+            if (JsonSerializer.Deserialize(text.Span, typeInfo) is { } value)
+            {
+                return new JsonLine<T>(number, text, value, null);
+            }
+
+            failure = new JsonException("The line holds no value.");
+        }
+        catch (NotSupportedException ex) when (IsMissingDiscriminator(ex))
+        {
+            failure = WrongShape(ex);
+        }
+        catch (JsonException ex)
+        {
+            failure = ex;
+        }
+
+        // The problem outlives the read, so it gets a copy of the line instead of keeping the whole file in memory.
+        var line = new UnreadableLine(number, text.ToArray());
+        return new JsonLine<T>(number, text, null, StorageErrorDescriber.DescribeLine(failure, path, subject, line));
+    }
+
+    /// <summary>Appends one value as a line, flushed to disk. A line cut short by a crash is reported on the next read.</summary>
     public static void AppendLine<T>(string path, T value, JsonTypeInfo<T> typeInfo)
     {
         PrivateFiles.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -108,13 +130,14 @@ public static class JsonFileStore
         stream.Flush(flushToDisk: true);
     }
 
-    /// <summary>Replaces a JSON Lines file atomically, like <see cref="Write{T}"/>.</summary>
-    public static void WriteLines<T>(string path, IEnumerable<T> values, JsonTypeInfo<T> typeInfo) =>
+    /// <summary>Replaces a JSON Lines file atomically, like <see cref="Write{T}"/>, with lines read from it, as they are.</summary>
+    public static void WriteLines(string path, IEnumerable<ReadOnlyMemory<byte>> lines) =>
         WriteAtomically(path, stream =>
         {
-            foreach (var value in values)
+            foreach (var line in lines)
             {
-                WriteLine(stream, value, typeInfo);
+                stream.WriteByte((byte)'\n');
+                stream.Write(line.Span);
             }
         });
 
