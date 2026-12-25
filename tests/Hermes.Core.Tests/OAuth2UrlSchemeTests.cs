@@ -21,7 +21,8 @@ public sealed class OAuth2UrlSchemeTests : IDisposable
     private async Task<(OAuth2TokenResult Result, List<Uri> OpenedUrls)> GetTokenAsync(OAuth2Auth config, CancellationTokenSource? cancelOnOpen = null)
     {
         // A flow that wrongly starts waiting for the browser ends as a failed assertion, not as a hung test run.
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken,
+            cancelOnOpen?.Token ?? CancellationToken.None);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         var openedUrls = new List<Uri>();
         var result = await _oauth.GetTokenAsync(config, VariableScope.Empty, uri =>
