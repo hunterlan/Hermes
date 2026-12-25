@@ -3,8 +3,7 @@ namespace Hermes.Core.Problems;
 /// <summary>
 /// A problem in words the user can act on: what happened (<see cref="Summary"/>), what to do about it
 /// (<see cref="NextStep"/>) and the raw technical text (<see cref="Details"/>), which is shown only on request.
-/// Use <see cref="Plain"/> when no exception is involved. Storage problems are the subtype
-/// <see cref="Hermes.Core.Storage.StorageError"/>.
+/// Use <see cref="Plain"/> when no exception is involved.
 /// </summary>
 /// <param name="Summary">One plain sentence, with no exception type names or positions in bytes.</param>
 /// <param name="NextStep">One plain sentence telling what to do, or null when there is nothing to suggest.</param>

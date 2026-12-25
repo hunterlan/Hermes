@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hermes.Core.Problems;
-using Hermes.Core.Storage;
 
 namespace Hermes.Core.Import;
 
@@ -77,7 +76,7 @@ public static class ImportService
         {
             // Duplicate keys are found after parsing, so that exception has no position. Parsing again where they are
             // allowed tells them apart from a syntax error without reading the exception's text.
-            var position = StorageErrorDescriber.PositionOf(syntaxError);
+            var position = JsonErrorPosition.Describe(syntaxError);
             var summary = position is null && ParsesWithDuplicateKeys(text)
                 ? $"{sourceName} has a key that appears twice in the same object."
                 : $"{sourceName} isn't valid JSON{position}.";

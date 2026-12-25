@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Hermes.Core.Problems;
 
 namespace Hermes.Core.Storage;
 
@@ -43,7 +44,7 @@ public static partial class StorageErrorDescriber
 
         if (kind == StorageErrorKind.InvalidJson)
         {
-            var position = exception is JsonException json ? PositionOf(json) : null;
+            var position = exception is JsonException json ? JsonErrorPosition.Describe(json) : null;
             var canMoveAside = File.Exists(path);
             var problem = canMoveAside && FileParsesAsJson(path) ? WrongShape : NotJson;
             var summary = $"{lead}: {problem}{position}.";
@@ -170,15 +171,6 @@ public static partial class StorageErrorDescriber
         StorageOperation.Delete => "Hermes couldn't delete it.",
         _ => "Hermes couldn't read it.",
     };
-
-    /// <summary>
-    /// Where a syntax error is, as <c> (line 3, column 7)</c> with a leading space, or null when the exception has no
-    /// position. 1-based, as editors show them. The column counts bytes, which is the same as characters for plain ASCII.
-    /// </summary>
-    public static string? PositionOf(JsonException exception) =>
-        exception.LineNumber is { } line
-            ? $" (line {line + 1}, column {(exception.BytePositionInLine ?? 0) + 1})"
-            : null;
 
     // System.Text.Json also throws JsonException for well-formed JSON of the wrong shape (a text where a number is
     // expected, an unknown value), where a syntax error is the wrong thing to look for.
