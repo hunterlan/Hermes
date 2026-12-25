@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hermes.Core.Headers;
 using Hermes.Core.Models;
+using Hermes.Core.Requests;
 
 namespace Hermes.App.ViewModels;
 
@@ -69,6 +70,11 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
 
     public bool HasOverridingRequests => OverridingRequests.Count > 0;
 
+    /// <summary>Why the tags, inherited rows, usage and chain couldn't be worked out, or null when they could.</summary>
+    public RequestFailureViewModel? Failure { get; private set; }
+
+    public bool HasFailure => Failure is not null;
+
     [ObservableProperty] public partial bool IsShowingOverridingRequests { get; set; }
 
     public string ShowWhichText => IsShowingOverridingRequests ? "Hide" : "Show which";
@@ -88,18 +94,27 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     /// <summary>Recomputes the tags, inherited rows, usage and chain after an edit, a save or a change elsewhere.</summary>
     public void Refresh()
     {
+        Failure = null;
         try
         {
-            Recompute();
+            // A container that is gone (deleted while its tab is open) is normal: nothing to work out.
+            if (Locate() is { } location)
+            {
+                Recompute(location);
+            }
+            else
+            {
+                ClearComputed();
+            }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            Headers.SetRowTags([]);
-            InheritedRows = [];
-            Chain = [];
-            UsageText = "";
-            OverridingRequests = [];
+            // Once logging exists (#92) this should be logged too.
+            ClearComputed();
+            Failure = new RequestFailureViewModel(PreviewFailureDescriber.FromUnexpected(exception), _services.Dialogs.CopyTextAsync);
         }
+        OnPropertyChanged(nameof(Failure));
+        OnPropertyChanged(nameof(HasFailure));
         OnPropertyChanged(nameof(TabTitle));
         OnPropertyChanged(nameof(InheritedRows));
         OnPropertyChanged(nameof(HasInheritedRows));
@@ -110,13 +125,17 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
         OnPropertyChanged(nameof(HasOverridingRequests));
     }
 
-    private void Recompute()
+    private void ClearComputed()
     {
-        if (Locate() is not { } location)
-        {
-            throw new InvalidOperationException("The container is no longer in the workspace.");
-        }
+        Headers.SetRowTags([]);
+        InheritedRows = [];
+        Chain = [];
+        UsageText = "";
+        OverridingRequests = [];
+    }
 
+    private void Recompute(ContainerLocation location)
+    {
         var ownRows = Headers.ToModels();
         var effective = ContainerHeaderResolver.Resolve(ownRows, location.Outer, location.OuterCollection);
 

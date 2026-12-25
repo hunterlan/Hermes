@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hermes.App.ViewModels"
+             xmlns:c="using:Hermes.App.Controls"
+             xmlns:core="using:Hermes.Core.Models"
+             x:Class="Hermes.App.Views.PreviewFailureView"
+             x:DataType="vm:RequestFailureViewModel"
+             HorizontalAlignment="Left" MaxWidth="{StaticResource WidthFailureMax}"
+             IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+  <!-- why a section couldn't be worked out: the same parts as the Auth panel's token failure, without next steps -->
+  <StackPanel Name="PreviewFailurePanel" Spacing="{StaticResource Spacing8}" Margin="8,4">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Spacing8}">
+      <PathIcon Width="{StaticResource SizeFailureIconInline}" Height="{StaticResource SizeFailureIconInline}" VerticalAlignment="Top"
+                Data="{Binding IconKey, Converter={x:Static vm:UiConverters.IconFromKey}}" Foreground="{DynamicResource ErrorBrush}" />
+      <StackPanel Grid.Column="1" Spacing="{StaticResource Spacing2}">
+        <SelectableTextBlock Name="PreviewFailureHeadlineText" Text="{Binding Headline}" FontSize="{StaticResource FontSizeSubtitle}"
+                             FontWeight="SemiBold" TextWrapping="Wrap" />
+        <SelectableTextBlock Name="PreviewFailureFactsText" Text="{Binding Facts}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Grid>
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding HasDetails}">
+      <c:CollapsibleSection Name="PreviewFailureDetailsSection" Header="Details" IsExpanded="{Binding IsDetailsExpanded}">
+        <StackPanel Spacing="{StaticResource Spacing8}" Margin="0,0,0,4">
+          <ItemsControl ItemsSource="{Binding Details}" Grid.IsSharedSizeScope="True">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:FailureDetail">
+                <Grid ColumnSpacing="{StaticResource Spacing12}" Margin="0,2">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="PreviewFailureDetailLabel" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Classes="tertiary" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Label}" />
+                  <SelectableTextBlock Grid.Column="1" FontSize="{StaticResource FontSizeSmall}" Text="{Binding Value}" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border IsVisible="{Binding HasOriginalMessage}" Background="{DynamicResource BgCodeBrush}"
+                  CornerRadius="{StaticResource RadiusMedium}" Padding="10,8">
+            <SelectableTextBlock Name="PreviewFailureOriginalMessageText" Classes="mono" Text="{Binding OriginalMessage}"
+                                 FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+          </Border>
+          <Button Name="CopyPreviewFailureDetailsButton" Classes="ghost" HorizontalAlignment="Left" Content="Copy details"
+                  FontSize="{StaticResource FontSizeSmall}" Command="{Binding CopyDetailsCommand}" />
+        </StackPanel>
+      </c:CollapsibleSection>
+    </Border>
+  </StackPanel>
+</UserControl>

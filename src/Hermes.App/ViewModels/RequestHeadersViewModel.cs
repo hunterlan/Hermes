@@ -19,6 +19,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
     private const string OverridesTagPrefix = "Overrides";
     private const string ReplacesAuthTag = "Replaces auth header";
     private const string ReplacedByBodyTag = "replaced by body";
+    private const string PreviewFailedSummary = "preview failed";
     private const string InheritedSection = "inherited";
     private const string AutomaticSection = "automatic";
 
@@ -26,6 +27,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
     private readonly Func<RequestContext> _createContext;
     private readonly Func<Guid, Task> _openContainerAsync;
     private readonly HeaderRevealState _revealState;
+    private readonly Func<string, Task> _copyText;
     private List<string> _skippedInheritedHeaders = [];
 
     public RequestHeadersViewModel(
@@ -37,6 +39,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
         _buildModel = buildModel;
         _createContext = createContext;
         _openContainerAsync = openContainerAsync;
+        _copyText = copyText;
         _revealState = new HeaderRevealState(copyText);
         Headers.CopyText = copyText;
     }
@@ -56,6 +59,11 @@ public sealed class RequestHeadersViewModel : ObservableObject
     public bool HasInheritedRows => InheritedRows.Count > 0;
     public bool HasAutomaticRows => AutomaticRows.Count > 0;
 
+    /// <summary>Why the rows around the table couldn't be worked out, or null when they could.</summary>
+    public RequestFailureViewModel? Failure { get; private set; }
+
+    public bool HasFailure => Failure is not null;
+
     /// <summary>Names of the inherited headers this request leaves out.</summary>
     public IReadOnlyList<string> SkippedInheritedHeaders => _skippedInheritedHeaders;
 
@@ -63,6 +71,11 @@ public sealed class RequestHeadersViewModel : ObservableObject
     {
         get
         {
+            if (HasFailure)
+            {
+                return PreviewFailedSummary;
+            }
+
             var parts = new List<string>();
             AddPart(Headers.ActiveCount, "own");
             AddPart(InheritedRows.Count(row => row.IsSent && !row.IsOverridden), "inherited");
@@ -94,6 +107,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
     {
         var effective = context.ResolveHeaders(model);
 
+        Failure = null;
         ShowOwnHeaderNotes(model, effective);
         InheritedRows = effective.Inherited.Select(header => CreateInheritedRow(header, prepared)).ToList();
         AutomaticRows = CreateAutomaticRows(model, prepared, context.ResolveAuth(model.Auth));
@@ -112,9 +126,14 @@ public sealed class RequestHeadersViewModel : ObservableObject
         Headers.HideRevealedValues();
     }
 
-    /// <summary>Drops the notes and the rows, for when the request can't be previewed.</summary>
-    public void Clear()
+    /// <summary>
+    /// Drops the notes and the rows and says why, for when the preview hit a bug. An empty list would look like a
+    /// request without headers.
+    /// </summary>
+    public void ShowFailure(Exception exception)
     {
+        // Once logging exists (#92) this should be logged too.
+        Failure = new RequestFailureViewModel(PreviewFailureDescriber.FromUnexpected(exception), _copyText);
         Headers.SetRowTags([]);
         InheritedRows = [];
         AutomaticRows = [];
@@ -127,6 +146,8 @@ public sealed class RequestHeadersViewModel : ObservableObject
         OnPropertyChanged(nameof(AutomaticRows));
         OnPropertyChanged(nameof(HasInheritedRows));
         OnPropertyChanged(nameof(HasAutomaticRows));
+        OnPropertyChanged(nameof(Failure));
+        OnPropertyChanged(nameof(HasFailure));
         OnPropertyChanged(nameof(Summary));
     }
 
@@ -192,6 +213,7 @@ public sealed class RequestHeadersViewModel : ObservableObject
             var context = _createContext();
             var prepared = RequestPreparer.Preview(model, context);
             var effective = context.ResolveHeaders(model);
+            Failure = null;
             // Same rows as before: skipping changes states, not which rows there are.
             if (effective.Inherited.Count == InheritedRows.Count)
             {
@@ -209,6 +231,8 @@ public sealed class RequestHeadersViewModel : ObservableObject
                 AutomaticRows = CreateAutomaticRows(model, prepared, context.ResolveAuth(model.Auth));
                 OnPropertyChanged(nameof(AutomaticRows));
                 OnPropertyChanged(nameof(HasAutomaticRows));
+                OnPropertyChanged(nameof(Failure));
+                OnPropertyChanged(nameof(HasFailure));
                 OnPropertyChanged(nameof(Summary));
             }
             else
@@ -216,9 +240,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
                 Refresh(model, context, prepared);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            Clear();
+            ShowFailure(exception);
         }
         Changed?.Invoke();
     }

@@ -18,6 +18,16 @@ offers the next step.
 **Details** is collapsed and holds the original message and the error codes. **Copy details** puts them on the
 clipboard for a bug report.
 
+## A Headers section says it couldn't work out its rows
+
+Hermes works out the inherited and automatic headers of a request, and the inherited headers, usage and chain of a
+folder or collection, while you type. Half-typed URLs and variables are fine and show what they will send.
+
+If something unexpected goes wrong, the section shows **Couldn't work out this section** in place of the rows it
+couldn't build, and a request's Headers summary reads **preview failed**. Nothing else is lost and Hermes keeps
+running. Open **Details** and press **Copy details** to put the error on the clipboard for a bug report. The notice
+goes away at the next change that works.
+
 ## Certificate errors
 
 When a server's certificate fails its check, Hermes stops before sending anything and says why:

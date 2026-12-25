@@ -43,9 +43,9 @@ public sealed partial class RequestPreviewViewModel(
             ResolvedUrl = prepared.Url;
             headersEditor.Refresh(model, context, prepared);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            headersEditor.Clear();
+            headersEditor.ShowFailure(exception);
             ResolvedUrl = urlEditor.Url;
         }
         OnPropertyChanged(nameof(ActiveEnvironmentName));

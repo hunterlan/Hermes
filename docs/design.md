@@ -145,7 +145,9 @@ Margins and paddings use the same steps, plus 20 and 24 for dialog and page edge
 ### Failure view
 
 What the response pane shows when a request fails (headline, facts, next step, collapsed details). The Auth panel
-shows the same four parts, compact, when getting a token fails.
+shows the same four parts, compact, when getting a token fails. The Headers sections of a request, folder and
+collection show the headline, the facts and the collapsed details, compact, when working out their rows fails
+(a bug, never half-typed input); they use the same tokens.
 
 | Token | Size | Use for |
 |---|---|---|

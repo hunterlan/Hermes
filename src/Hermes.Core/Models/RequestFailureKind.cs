@@ -56,4 +56,7 @@ public enum RequestFailureKind
 
     /// <summary>Something went wrong while getting a token that Hermes has no case for. Likely a bug.</summary>
     UnexpectedTokenFailure,
+
+    /// <summary>Something went wrong while working out a Headers section or the "Sends to" line that Hermes has no case for. Likely a bug.</summary>
+    UnexpectedPreviewFailure,
 }
