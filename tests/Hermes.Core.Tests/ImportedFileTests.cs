@@ -169,4 +169,17 @@ public class ImportedFileTests
         request.Body.ImportedBinaryFile = null;
         Assert.NotEqual(before, ModelCloner.SerializeContent(request));
     }
+
+    [Fact]
+    public void A_path_is_pointed_out_until_it_is_confirmed_and_a_path_with_variables_is_shown_as_written()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "a.txt");
+
+        Assert.Equal(path, ImportedFilePaths.UnconfirmedPathOf(new ImportedFile(), path));
+        Assert.Equal(path, ImportedFilePaths.UnconfirmedPathOf(new ImportedFile(Path.Combine(Path.GetTempPath(), "b.txt")), path));
+        Assert.Null(ImportedFilePaths.UnconfirmedPathOf(new ImportedFile(path), path));
+        Assert.Null(ImportedFilePaths.UnconfirmedPathOf(new ImportedFile(), ""));
+        Assert.Equal("{{dir}}/a.txt", ImportedFilePaths.UnconfirmedPathOf(new ImportedFile(), "{{dir}}/a.txt"));
+        Assert.Null(ImportedFilePaths.UnconfirmedPathOf(new ImportedFile("anything"), "{{dir}}/a.txt"));
+    }
 }

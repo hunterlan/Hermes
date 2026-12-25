@@ -1,5 +1,3 @@
-using Hermes.Core.Variables;
-
 namespace Hermes.Core.Models;
 
 /// <summary>
@@ -21,21 +19,5 @@ public sealed record ImportedFile(string? ConfirmedPath = null)
         {
             return path;
         }
-    }
-
-    /// <summary>
-    /// The path to point out next to a field that reads <paramref name="writtenPath"/>: null once it is confirmed. A
-    /// path with variables is shown as written, since what it resolves to is only known when sending.
-    /// </summary>
-    public string? UnconfirmedPathOf(string writtenPath)
-    {
-        if (writtenPath.Length == 0)
-        {
-            return null;
-        }
-
-        var hasVariables = VariableResolver.FindVariables(writtenPath).Any();
-        var shown = hasVariables ? writtenPath : FullPathOf(writtenPath);
-        return ConfirmedPath is not null && (hasVariables || ConfirmedPath == shown) ? null : shown;
     }
 }
