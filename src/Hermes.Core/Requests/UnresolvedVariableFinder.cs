@@ -1,3 +1,5 @@
+using Hermes.Core.Auth;
+using Hermes.Core.Headers;
 using Hermes.Core.Models;
 using Hermes.Core.Variables;
 
@@ -10,21 +12,39 @@ public static class UnresolvedVariableFinder
     public static IReadOnlyList<string> Find(HttpRequestModel model, RequestContext context)
     {
         var scope = context.BuildScope();
+        var headers = context.ResolveHeaders(model);
         IEnumerable<string?> texts =
         [
             model.Url,
             .. model.PathVariables.Select(p => p.Value),
-            .. context.ResolveHeaders(model).HeadersToSend.SelectMany(h => new[] { h.Key, h.Value }),
-            .. model.Body.Mode switch
-            {
-                BodyMode.Raw => [model.Body.Raw],
-                BodyMode.FormData => model.Body.FormData.Where(f => f.Enabled).SelectMany(f => new[] { f.Key, f.Value }),
-                BodyMode.UrlEncoded => model.Body.UrlEncoded.Where(f => f.Enabled).SelectMany(f => new[] { f.Key, f.Value }),
-                _ => [],
-            },
+            .. headers.HeadersToSend.SelectMany(h => new[] { h.Key, h.Value }),
+            .. BodyTexts(model.Body),
+            .. SentAuthTexts(model, context, headers),
+            model.Method,
         ];
         return texts.SelectMany(text => FindInText(text, scope)).Distinct().ToList();
     }
+
+    private static IEnumerable<string?> BodyTexts(RequestBody body)
+    {
+        IEnumerable<KeyValueItem> Ticked(IEnumerable<KeyValueItem> rows) => rows.Where(f => f.Enabled);
+
+        return body.Mode switch
+        {
+            BodyMode.Raw => [body.Raw],
+            BodyMode.FormData => Ticked(body.FormData).SelectMany(f => new[] { f.Key, f.Value }).Cast<string?>(),
+            BodyMode.UrlEncoded => Ticked(body.UrlEncoded).SelectMany(f => new[] { f.Key, f.Value }).Cast<string?>(),
+            BodyMode.Binary => [body.BinaryFilePath],
+            _ => [],
+        };
+    }
+
+    /// <summary>
+    /// The auth fields the request sends. None when the user's own header takes the place of the auth header: the auth
+    /// isn't sent then, so its variables don't matter.
+    /// </summary>
+    private static IEnumerable<string> SentAuthTexts(HttpRequestModel model, RequestContext context, EffectiveHeaders headers) =>
+        headers.AuthHeaderOverride is null ? AuthFields.Sent(context.ResolveAuth(model.Auth).Auth).All : [];
 
     /// <summary>
     /// The references written in <paramref name="text"/> that have no value, then those still there once it is
