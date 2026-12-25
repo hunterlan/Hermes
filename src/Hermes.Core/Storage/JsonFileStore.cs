@@ -45,6 +45,35 @@ public static class JsonFileStore
         }
     }
 
+    /// <summary>
+    /// What <see cref="StorageErrorDescriber"/> needs to know about <paramref name="path"/> after reading it failed with
+    /// <paramref name="exception"/>: null unless the failure was a <see cref="JsonException"/>, so the file is only
+    /// looked at again when its content is the problem.
+    /// </summary>
+    public static JsonFileState? StateAfter(Exception exception, string path) =>
+        exception is JsonException ? StateOf(path) : null;
+
+    /// <summary>
+    /// Whether <paramref name="path"/> exists and holds well-formed JSON. It runs inside error handling, so a file that
+    /// can't be read a second time just counts as "not JSON" and never throws.
+    /// </summary>
+    public static JsonFileState StateOf(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return JsonFileState.Missing;
+        }
+
+        try
+        {
+            return new JsonFileState(Exists: true, ParsesAsJson: JsonFileState.IsWellFormed(File.ReadAllBytes(path)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException)
+        {
+            return new JsonFileState(Exists: true, ParsesAsJson: false);
+        }
+    }
+
     // System.Text.Json reports a polymorphic node without its $kind as a NotSupportedException. In a file that parsed,
     // that is the wrong shape, the same as any other JsonException. Other NotSupportedExceptions (a type the serializer
     // context lacks) say nothing about the file, so they are not turned into one.

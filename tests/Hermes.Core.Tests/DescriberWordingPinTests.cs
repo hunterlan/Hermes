@@ -48,9 +48,10 @@ public sealed class DescriberWordingPinTests : IDisposable
     [Fact]
     public void A_file_that_is_not_json_says_so_with_its_position_and_can_be_moved_aside()
     {
-        var path = FileWith("bad.json", "{ not json");
+        var path = Path.Combine(_dir, "bad.json");
 
-        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), path, Subject);
+        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), path, Subject,
+            file: new JsonFileState(Exists: true, ParsesAsJson: false));
 
         Assert.Equal(StorageErrorKind.InvalidJson, error.Kind);
         Assert.Equal("Collection \"Pets\" couldn't be loaded: it isn't valid JSON (line 1, column 4).", error.Summary);
@@ -63,9 +64,10 @@ public sealed class DescriberWordingPinTests : IDisposable
     [Fact]
     public void A_file_of_valid_json_in_the_wrong_form_says_so_and_can_be_moved_aside()
     {
-        var path = FileWith("shape.json", "{ \"name\": 1 }");
+        var path = Path.Combine(_dir, "shape.json");
 
-        var error = StorageErrorDescriber.Describe(new JsonException("raw", "$.id", 1, 5), path, Subject);
+        var error = StorageErrorDescriber.Describe(new JsonException("raw", "$.id", 1, 5), path, Subject,
+            file: new JsonFileState(Exists: true, ParsesAsJson: true));
 
         Assert.Equal("Collection \"Pets\" couldn't be loaded: it is valid JSON but not in the form Hermes expects (line 2, column 6).", error.Summary);
         Assert.Equal(MoveAsideStep, error.NextStep);
@@ -76,9 +78,11 @@ public sealed class DescriberWordingPinTests : IDisposable
     [Fact]
     public void A_file_with_comments_and_trailing_commas_is_still_valid_json_in_the_wrong_form()
     {
-        var path = FileWith("comments.json", "// note\n{ \"name\": 1, }");
+        var path = Path.Combine(_dir, "comments.json");
+        Assert.True(JsonFileState.IsWellFormed("// note\n{ \"name\": 1, }"u8.ToArray()));
 
-        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 1, 0), path, Subject);
+        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 1, 0), path, Subject,
+            file: new JsonFileState(Exists: true, ParsesAsJson: true));
 
         Assert.StartsWith("Collection \"Pets\" couldn't be loaded: it is valid JSON but not in the form Hermes expects", error.Summary);
         Assert.True(error.CanMoveAside);
@@ -89,7 +93,8 @@ public sealed class DescriberWordingPinTests : IDisposable
     {
         var path = Path.Combine(_dir, "gone.json");
 
-        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), path, Subject);
+        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), path, Subject,
+            file: JsonFileState.Missing);
 
         Assert.Equal("Collection \"Pets\" couldn't be loaded: it isn't valid JSON (line 1, column 4).", error.Summary);
         Assert.Equal(RevealOnlyStep, error.NextStep);
@@ -100,7 +105,8 @@ public sealed class DescriberWordingPinTests : IDisposable
     [Fact]
     public void A_json_error_for_a_folder_falls_back_to_the_syntax_wording()
     {
-        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), _dir, Subject);
+        var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), _dir, Subject,
+            file: JsonFileStore.StateOf(_dir));
 
         Assert.Contains("isn't valid JSON", error.Summary);
         Assert.Equal(RevealOnlyStep, error.NextStep);

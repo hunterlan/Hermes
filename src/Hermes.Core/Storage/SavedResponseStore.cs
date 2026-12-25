@@ -43,7 +43,7 @@ public sealed class SavedResponseStore(string directory)
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                errors.Add(StorageErrorDescriber.Describe(ex, file, "A saved response"));
+                errors.Add(StorageErrorDescriber.Describe(ex, file, "A saved response", file: JsonFileStore.StateAfter(ex, file)));
             }
         }
         return new SavedResponses(items, errors);

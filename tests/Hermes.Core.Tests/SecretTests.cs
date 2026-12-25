@@ -317,7 +317,7 @@ public class SecretTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(WorkspaceIdentity.FileFor(_dir), "{ cut");
 
-        Assert.Throws<IOException>(() => WorkspaceIdentity.Resolve(_dir));
+        Assert.ThrowsAny<IOException>(() => WorkspaceIdentity.Resolve(_dir));
     }
 
     public void Dispose()

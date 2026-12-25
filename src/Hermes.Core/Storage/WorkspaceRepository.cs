@@ -124,7 +124,8 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
         }
         catch (Exception ex)
         {
-            LoadErrors.Add(StorageErrorDescriber.Describe(ex, GlobalsFile, "Global variables"));
+            LoadErrors.Add(StorageErrorDescriber.Describe(ex, GlobalsFile, "Global variables",
+                file: JsonFileStore.StateAfter(ex, GlobalsFile)));
             return new EnvironmentModel { Name = "Globals" };
         }
     }
@@ -188,7 +189,8 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
         }
         catch (Exception ex)
         {
-            LoadErrors.Add(StorageErrorDescriber.Describe(ex, SessionFile, "Session (open tabs and drafts)"));
+            LoadErrors.Add(StorageErrorDescriber.Describe(ex, SessionFile, "Session (open tabs and drafts)",
+                file: JsonFileStore.StateAfter(ex, SessionFile)));
             return new SessionState();
         }
     }
@@ -288,7 +290,7 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
             {
                 var name = ex is JsonException ? JsonNameProbe.TryReadName(file) : null;
                 var subject = name is null ? $"{label} file \"{Path.GetFileName(file)}\"" : $"{label} \"{name}\"";
-                LoadErrors.Add(StorageErrorDescriber.Describe(ex, file, subject));
+                LoadErrors.Add(StorageErrorDescriber.Describe(ex, file, subject, file: JsonFileStore.StateAfter(ex, file)));
             }
         }
         return list;

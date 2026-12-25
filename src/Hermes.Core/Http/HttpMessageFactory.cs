@@ -167,7 +167,7 @@ public static class HttpMessageFactory
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            throw new BodyFileException(path, ex);
+            throw new BodyFileException(path, ex, Directory.Exists(path));
         }
     }
 
