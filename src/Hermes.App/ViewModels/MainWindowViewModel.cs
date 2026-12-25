@@ -247,7 +247,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     partial void OnSelectedEnvironmentChanged(EnvironmentOption? value)
     {
         if (!_syncingEnvironment)
+        {
             Workspace.ActiveEnvironment = value?.Model;
+        }
     }
 
     private void RefreshEnvironmentOptions()
@@ -389,12 +391,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     partial void OnActiveTabChanged(TabViewModelBase? oldValue, TabViewModelBase? newValue)
     {
         if (oldValue is not null)
+        {
             oldValue.IsActive = false;
+        }
+
         if (newValue is not null)
         {
             newValue.IsActive = true;
             if (newValue is not EnvironmentTabViewModel)
+            {
                 Collections.Reveal(newValue.EntityId);
+            }
         }
     }
 

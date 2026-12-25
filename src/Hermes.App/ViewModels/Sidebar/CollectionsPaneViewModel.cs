@@ -40,7 +40,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             c.ApplyFilter(value.Trim());
             if (value.Length > 0)
                 foreach (var node in c.SelfAndDescendants().Where(n => n.IsVisible && n.CanContainChildren))
+                {
                     node.IsExpanded = true;
+                }
         }
     }
 

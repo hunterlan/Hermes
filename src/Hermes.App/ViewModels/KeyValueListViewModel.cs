@@ -147,7 +147,10 @@ public sealed partial class KeyValueListViewModel : ObservableObject
         {
             var sb = new StringBuilder();
             foreach (var row in Rows.Where(r => !r.IsPlaceholder))
+            {
                 sb.Append(row.Enabled ? "" : "//").Append(row.Key).Append(':').Append(row.Value).Append('\n');
+            }
+
             BulkText = sb.ToString();
         }
         else

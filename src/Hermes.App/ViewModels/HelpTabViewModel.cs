@@ -68,6 +68,8 @@ public sealed partial class HelpTabViewModel : TabViewModelBase
     partial void OnSelectedPageChanged(ManualPage? value)
     {
         if (value is not null)
+        {
             Navigate(value.FileName);
+        }
     }
 }

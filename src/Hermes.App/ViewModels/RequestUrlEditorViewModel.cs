@@ -79,7 +79,9 @@ public sealed partial class RequestUrlEditorViewModel : ObservableObject
     partial void OnUrlChanged(string value)
     {
         if (_syncing)
+        {
             return;
+        }
 
         // Pasting a cURL command into the URL bar imports it, like Postman.
         if (CurlParser.LooksLikeCurl(value))
