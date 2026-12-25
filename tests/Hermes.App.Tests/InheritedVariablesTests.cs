@@ -24,7 +24,7 @@ public class InheritedVariablesTests
         var productionEnvironment = await CreateEnvironmentAsync("productionVar");
         try
         {
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == stagingEnvironment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == stagingEnvironment);
             await vm.TabHost.OpenCollectionAsync(collection);
             var tab = Assert.IsType<CollectionTabViewModel>(vm.Tabs.ActiveTab);
             tab.SelectedSection = 1;
@@ -36,7 +36,7 @@ public class InheritedVariablesTests
             Assert.True(tokenBox.Variables.TryGet("stagingVar", out _));
             Assert.False(tokenBox.Variables.TryGet("productionVar", out _));
 
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == productionEnvironment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == productionEnvironment);
             UiTestHelpers.Pump();
 
             Assert.True(tokenBox.Variables!.TryGet("collectionVar", out _));
@@ -61,7 +61,7 @@ public class InheritedVariablesTests
         var productionEnvironment = await CreateEnvironmentAsync("productionVar");
         try
         {
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == stagingEnvironment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == stagingEnvironment);
             await vm.TabHost.OpenFolderAsync(folder);
             var tab = Assert.IsType<FolderTabViewModel>(vm.Tabs.ActiveTab);
             tab.SelectedSection = 1;
@@ -72,7 +72,7 @@ public class InheritedVariablesTests
             Assert.True(tokenBox.Variables!.TryGet("collectionVar", out _));
             Assert.True(tokenBox.Variables.TryGet("stagingVar", out _));
 
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == productionEnvironment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == productionEnvironment);
             UiTestHelpers.Pump();
 
             Assert.True(tokenBox.Variables!.TryGet("collectionVar", out _));
@@ -93,7 +93,7 @@ public class InheritedVariablesTests
         var environment = await CreateEnvironmentAsync("requestVar");
         try
         {
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == environment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == environment);
             var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
             tab.UrlEditor.Params.Load([new KeyValueItem("page", "1")]);
             tab.HeadersEditor.Headers.Load([new KeyValueItem("Accept", "application/json")]);
@@ -128,7 +128,7 @@ public class InheritedVariablesTests
             var urlBox = VisibleBoxes(window).Single(box => box.PlaceholderText == "Enter URL or paste cURL");
             Assert.False(urlBox.Variables!.TryGet("requestVar", out _));
 
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == environment);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == environment);
             UiTestHelpers.Pump();
 
             Assert.Same(tab.Preview.Variables, urlBox.Variables);

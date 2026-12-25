@@ -28,12 +28,12 @@ public class EnvironmentColorDisplayTests
         try
         {
             Assert.Equal(EnvironmentColor.None, window.FindControl<EnvironmentColorDot>("EnvironmentButtonDot")!.Color);
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == env);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == env);
             UiTestHelpers.Pump();
 
             // Header: the dot replaces the accent indicator, and the lock still marks confirm-before-send.
             Assert.Equal(EnvironmentColor.Red, window.FindControl<EnvironmentColorDot>("EnvironmentButtonDot")!.Color);
-            Assert.True(vm.ActiveEnvironmentConfirms);
+            Assert.True(vm.EnvironmentPicker.AsksBeforeSending);
 
             // Picker: each option's dot, with the checkmark still on the active one.
             button.Flyout!.ShowAt(button);
@@ -42,7 +42,7 @@ public class EnvironmentColorDisplayTests
             Assert.Equal(EnvironmentColor.Red, DotFor(list, env.Name).Color);
             Assert.Equal(EnvironmentColor.None, DotFor(list, plain.Name).Color);
             Assert.Equal(EnvironmentColor.None, DotFor(list, "No environment").Color);
-            Assert.True(vm.EnvironmentOptions.Single(o => o.Model == env).IsActive);
+            Assert.True(vm.EnvironmentPicker.Options.Single(o => o.Model == env).IsActive);
             UiTestHelpers.Screenshot(window, "24-environment-colors");
             window.RequestedThemeVariant = ThemeVariant.Light;
             UiTestHelpers.Screenshot(window, "25-environment-colors-light");

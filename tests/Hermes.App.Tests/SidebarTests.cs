@@ -189,9 +189,9 @@ public class SidebarTests
         var env = await Workspace.CreateEnvironmentAsync("Env " + Guid.NewGuid());
         env.Variables.Add(new Variable("baseUrl", server.Url.TrimEnd('/')));
         await Workspace.SaveEnvironmentAsync(env);
-        vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == env);
+        vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == env);
         Assert.Same(env, Workspace.ActiveEnvironment);
-        Assert.Contains(vm.QuickLookEnvironment.Rows, r => r.Key == "baseUrl");
+        Assert.Contains(vm.EnvironmentPicker.QuickLookEnvironment.Rows, r => r.Key == "baseUrl");
 
         vm.TabHost.NewRequestCommand.Execute(null);
         var tab = Assert.IsType<RequestTabViewModel>(vm.Tabs.ActiveTab);
@@ -214,7 +214,7 @@ public class SidebarTests
         vm.SelectedPane = SidebarPane.History;
         UiTestHelpers.Screenshot(window, "12-history");
 
-        vm.SelectedEnvironment = vm.EnvironmentOptions[0];
+        vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options[0];
         Assert.Null(Workspace.ActiveEnvironment);
         Assert.Equal(["baseUrl"], tab.Sending.FindUnresolvedVariables());
         window.Close();

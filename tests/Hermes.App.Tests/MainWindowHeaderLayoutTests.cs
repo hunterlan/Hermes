@@ -32,9 +32,9 @@ public class MainWindowHeaderLayoutTests
         {
             window.Show();
             UiTestHelpers.Pump();
-            vm.SelectedEnvironment = vm.EnvironmentOptions.Single(o => o.Model == env);
+            vm.EnvironmentPicker.SelectedOption = vm.EnvironmentPicker.Options.Single(o => o.Model == env);
             UiTestHelpers.Pump();
-            Assert.True(vm.ActiveEnvironmentConfirms);
+            Assert.True(vm.EnvironmentPicker.AsksBeforeSending);
 
             var importButton = window.FindControl<Button>("ImportButton")!;
             Assert.Equal("Import", AutomationProperties.GetName(importButton));
