@@ -1,3 +1,4 @@
+using Hermes.Core.Models;
 using Hermes.Core.Serialization;
 
 namespace Hermes.Core.Storage;
