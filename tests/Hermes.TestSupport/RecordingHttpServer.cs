@@ -72,7 +72,10 @@ public sealed class RecordingHttpServer : IDisposable
                 _requests.Enqueue(request);
                 var path = request.Target.Split('?')[0];
                 if (_silentPaths.ContainsKey(path))
+                {
                     await Task.Delay(Timeout.Infinite, _stop.Token);
+                }
+
                 BeforeAnswering?.Invoke();
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(_answers.GetValueOrDefault(path, DefaultAnswer)), _stop.Token);
             }
@@ -87,15 +90,23 @@ public sealed class RecordingHttpServer : IDisposable
     {
         var requestLine = await ReadLineAsync(stream);
         if (string.IsNullOrEmpty(requestLine))
+        {
             return null;
+        }
+
         var headers = new List<string>();
         while (await ReadLineAsync(stream) is { Length: > 0 } line)
+        {
             headers.Add(line);
+        }
 
         var parts = requestLine.Split(' ');
         var request = new RecordedRequest(parts[0], parts[1], headers, "");
         if (request.Header("Transfer-Encoding") is not null)
+        {
             return request with { Body = await ReadChunkedBodyAsync(stream) };
+        }
+
         var length = int.Parse(request.Header("Content-Length") ?? "0", CultureInfo.InvariantCulture);
         return request with { Body = await ReadTextAsync(stream, length) };
     }
@@ -127,9 +138,14 @@ public sealed class RecordingHttpServer : IDisposable
         while (await stream.ReadAsync(one, _stop.Token) > 0)
         {
             if (one[0] == '\n')
+            {
                 return line.ToString();
+            }
+
             if (one[0] != '\r')
+            {
                 line.Append((char)one[0]);
+            }
         }
         return null;
     }

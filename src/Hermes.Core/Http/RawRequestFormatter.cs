@@ -13,13 +13,21 @@ public static class RawRequestFormatter
         sb.Append(request.Method).Append(' ').Append(hasUri ? uri!.PathAndQuery : request.Url).Append(" HTTP/1.1\n");
 
         if (hasUri && request.GetHeader("Host") is null)
+        {
             sb.Append("Host: ").Append(uri!.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}").Append('\n');
+        }
+
         foreach (var header in request.Headers)
+        {
             sb.Append(header.Key).Append(": ").Append(header.Value).Append('\n');
+        }
 
         var body = Body(request);
         if (body.Length > 0)
+        {
             sb.Append('\n').Append(body);
+        }
+
         return sb.ToString();
     }
 

@@ -48,7 +48,10 @@ internal sealed class WorkspaceStorage
     public bool Report(StorageError? error)
     {
         if (error is null)
+        {
             return false;
+        }
+
         StorageProblem?.Invoke(error);
         return true;
     }

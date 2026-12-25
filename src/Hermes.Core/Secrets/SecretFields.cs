@@ -34,8 +34,13 @@ public static partial class SecretFields
     {
         var copy = Serialization.ModelCloner.Clone(auth);
         foreach (var slot in Slots(copy, ""))
+        {
             if (!string.IsNullOrEmpty(slot.Get()))
+            {
                 slot.Set(Variables.VariableScope.MaskedValue);
+            }
+        }
+
         return copy;
     }
 
@@ -63,7 +68,10 @@ public static partial class SecretFields
         {
             var value = slot.Get();
             if (value is null || (slot.IsAuth ? !IsLiteral(value) : value.Length == 0))
+            {
                 continue;
+            }
+
             secrets[slot.Name] = value;
             slot.Set(null);
         }
@@ -73,10 +81,17 @@ public static partial class SecretFields
     private static void Restore(IEnumerable<Slot> slots, IReadOnlyDictionary<string, string> secrets)
     {
         if (secrets.Count == 0)
+        {
             return;
+        }
+
         foreach (var slot in slots)
+        {
             if (string.IsNullOrEmpty(slot.Get()) && secrets.TryGetValue(slot.Name, out var value))
+            {
                 slot.Set(value);
+            }
+        }
     }
 
     private static IEnumerable<Slot> Slots(CollectionModel collection) =>
@@ -92,11 +107,17 @@ public static partial class SecretFields
             {
                 case FolderModel folder:
                     foreach (var slot in Slots(folder.Auth, $"{folder.Id}/").Concat(Slots(folder.Items)))
+                    {
                         yield return slot;
+                    }
+
                     break;
                 case HttpRequestModel request:
                     foreach (var slot in Slots(request.Auth, $"{request.Id}/"))
+                    {
                         yield return slot;
+                    }
+
                     break;
             }
         }
@@ -116,7 +137,10 @@ public static partial class SecretFields
         {
             var occurrence = seen[variable.Key] = seen.GetValueOrDefault(variable.Key) + 1;
             if (variable.Type != VariableType.Secret)
+            {
                 continue;
+            }
+
             var name = $"{prefix}var/{variable.Key}#{occurrence}";
             yield return new Slot(name, () => variable.Value, v => variable.Value = v ?? "", IsAuth: false);
             yield return new Slot(name + "/current", () => variable.CurrentValue, v => variable.CurrentValue = v, IsAuth: false);

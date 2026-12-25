@@ -20,7 +20,10 @@ internal static class PrivateFiles
         }
         // .NET gives the mode to the last folder only, so missing parents are created one at a time.
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } parent && !Directory.Exists(parent))
+        {
             CreateDirectory(parent);
+        }
+
         Directory.CreateDirectory(path, FolderPermissions);
     }
 
@@ -31,7 +34,10 @@ internal static class PrivateFiles
         var options = new FileStreamOptions { Mode = mode, Access = access, Share = share };
         // Set as the file is created, so it is never readable by others, not even for a moment.
         if (!OperatingSystem.IsWindows())
+        {
             options.UnixCreateMode = FilePermissions;
+        }
+
         return new FileStream(path, options);
     }
 }

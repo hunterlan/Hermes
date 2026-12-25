@@ -26,7 +26,9 @@ public class ImportErrorTests
         foreach (var error in result.Errors)
         {
             foreach (var wording in DotNetWording)
+            {
                 Assert.DoesNotContain(wording, error.Message);
+            }
         }
     }
 

@@ -183,7 +183,10 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     {
         var bodyNotice = saved.BodyOmitted ? "[Body not saved: larger than 2 MB. Send again to see it.]" : null;
         if (!await ShowAsync(saved.Response, sentWith: null, bodyNotice))
+        {
             return false;
+        }
+
         Sent.SetSavedRequest(saved.SentRequest);
         return true;
     }
@@ -249,9 +252,13 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
         PrettyText = body.PrettyText;
 
         if (body.IsImage)
+        {
             ViewMode = ResponseViewMode.Preview;
+        }
         else if (ViewMode == ResponseViewMode.Preview)
+        {
             ViewMode = ResponseViewMode.Pretty;
+        }
 
         HasResponse = true;
         OnPropertyChanged(nameof(DisplayText));
@@ -289,32 +296,44 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     private void RunFailureAction(RequestFailureAction action)
     {
         if (Failure is { } failure)
+        {
             FailureActionRequested?.Invoke(this, new RequestFailureActionEventArgs(action, failure.Model));
+        }
     }
 
     [RelayCommand]
     private async Task Copy()
     {
         if (HasResponse)
+        {
             await _dialogs.CopyTextAsync(DisplayText);
+        }
     }
 
     [RelayCommand]
     private async Task SaveToFile()
     {
         if (_response is null)
+        {
             return;
+        }
+
         var ext = MimeTypes.ExtensionFor(_response.ContentType);
         var title = _response.IsBodyTruncated ? "Save truncated response" : "Save response";
         if (await _dialogs.SaveFileAsync(title, SuggestedFileName(_response), ext) is { } path)
+        {
             await WriteToFileAsync(path);
+        }
     }
 
     /// <summary>Writes the response body to <paramref name="path"/>. When that fails the reason is shown and this returns false.</summary>
     public async Task<bool> WriteToFileAsync(string path)
     {
         if (_response is not { } response)
+        {
             return false;
+        }
+
         return await UserFileWriter.WriteAsync(_dialogs, "Couldn't save the response", path,
             () => File.WriteAllBytesAsync(path, response.Body));
     }
@@ -328,7 +347,10 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     {
         // A saved response whose body wasn't kept has nothing to give the size of.
         if (!response.IsBodyTruncated || response.BodySize == 0)
+        {
             return ByteSizeText.Format(response.TotalSize);
+        }
+
         return response.FullBodySize is null ? $"first {ByteSizeText.Format(response.BodySize)}" : DescribeBodySize(response);
     }
 
@@ -340,7 +362,10 @@ public sealed partial class ResponseViewModel : ObservableObject, IDisposable
     private static string DescribeTruncation(ResponseModel response)
     {
         if (!response.IsBodyTruncated)
+        {
             return "";
+        }
+
         var fullSize = response.FullBodySize is { } size ? $"\nFull size: {ByteSizeText.Format(size)}" : "";
         return $"The body is larger than the max response size in Settings, so only its start was read.{fullSize}";
     }

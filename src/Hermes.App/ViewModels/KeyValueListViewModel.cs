@@ -16,7 +16,9 @@ public sealed partial class KeyValueListViewModel : ObservableObject
         AllowFiles = allowFiles;
         KeysReadOnly = keysReadOnly;
         if (!keysReadOnly)
+        {
             AddPlaceholder();
+        }
     }
 
     public ObservableCollection<KeyValueRowViewModel> Rows { get; } = [];
@@ -38,7 +40,9 @@ public sealed partial class KeyValueListViewModel : ObservableObject
     public void HideRevealedValues()
     {
         foreach (var row in Rows)
+        {
             row.Sensitive.Hide();
+        }
     }
 
     [ObservableProperty] public partial bool IsBulkEdit { get; set; }
@@ -68,7 +72,10 @@ public sealed partial class KeyValueListViewModel : ObservableObject
             });
         }
         if (!KeysReadOnly)
+        {
             AddPlaceholder();
+        }
+
         _loading = false;
         RaiseCounts();
     }
@@ -93,7 +100,10 @@ public sealed partial class KeyValueListViewModel : ObservableObject
     internal void OnRowChanged(KeyValueRowViewModel row)
     {
         if (_loading)
+        {
             return;
+        }
+
         if (row.IsPlaceholder && (row.Key.Length > 0 || row.Value.Length > 0 || row.Description.Length > 0))
         {
             row.IsPlaceholder = false;
@@ -106,7 +116,10 @@ public sealed partial class KeyValueListViewModel : ObservableObject
     internal void Remove(KeyValueRowViewModel row)
     {
         if (row.IsPlaceholder)
+        {
             return;
+        }
+
         Rows.Remove(row);
         RaiseCounts();
         Changed?.Invoke();
@@ -151,10 +164,16 @@ public sealed partial class KeyValueListViewModel : ObservableObject
         {
             var line = raw.TrimEnd('\r');
             if (line.Trim().Length == 0)
+            {
                 continue;
+            }
+
             var enabled = !line.StartsWith("//", StringComparison.Ordinal);
             if (!enabled)
+            {
                 line = line[2..];
+            }
+
             var colon = line.IndexOf(':');
             items.Add(colon < 0
                 ? new KeyValueItem(line.Trim(), "", enabled)

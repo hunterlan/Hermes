@@ -19,13 +19,18 @@ public partial class ImportDialog : Window
     {
         base.OnDataContextChanged(e);
         if (DataContext is ImportDialogViewModel vm)
+        {
             vm.CloseRequested += result => Close(result);
+        }
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (DataContext is not ImportDialogViewModel vm)
+        {
             return;
+        }
+
         var files = e.DataTransfer.TryGetFiles() ?? [];
         vm.AddFiles(files.Select(f => f.TryGetLocalPath()).OfType<string>());
     }

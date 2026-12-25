@@ -39,7 +39,10 @@ public abstract partial class TreeNodeViewModel : ObservableObject, IRenamable
     {
         var childMatch = false;
         foreach (var child in Children)
+        {
             childMatch |= child.ApplyFilter(filter);
+        }
+
         var selfMatch = filter.Length == 0 || Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
         IsVisible = selfMatch || childMatch;
         return IsVisible;
@@ -49,7 +52,11 @@ public abstract partial class TreeNodeViewModel : ObservableObject, IRenamable
     {
         yield return this;
         foreach (var child in Children)
+        {
             foreach (var node in child.SelfAndDescendants())
+            {
                 yield return node;
+            }
+        }
     }
 }

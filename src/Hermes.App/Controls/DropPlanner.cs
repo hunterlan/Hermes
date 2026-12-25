@@ -21,11 +21,15 @@ public static class DropPlanner
         {
             var overflow = RequiredWidth(items, step, groupSpacing) - availableWidth;
             if (overflow <= 0)
+            {
                 return new DropPlan(step, -1, 0);
+            }
 
             var squeezable = FindSqueezableIndex(items, step, overflow);
             if (squeezable >= 0)
+            {
                 return new DropPlan(step, squeezable, overflow);
+            }
         }
         return new DropPlan(lastStep, -1, 0);
     }
@@ -43,7 +47,9 @@ public static class DropPlanner
         {
             var item = items[index];
             if (item.IsShownAt(step) && item.ShrinkMinimumWidth > 0 && item.NaturalWidth - overflow >= item.ShrinkMinimumWidth)
+            {
                 return index;
+            }
         }
         return -1;
     }

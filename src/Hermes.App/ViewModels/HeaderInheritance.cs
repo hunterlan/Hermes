@@ -19,7 +19,10 @@ public static class HeaderInheritance
     {
         var levels = new List<HeaderSource>();
         if (collection is not null)
+        {
             levels.Add(new HeaderSource(HeaderSourceKind.Collection, collection.Id, collection.Name));
+        }
+
         levels.AddRange(folders.Select(f => new HeaderSource(HeaderSourceKind.Folder, f.Id, f.Name)));
         levels.Add(container);
 

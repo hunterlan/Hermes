@@ -47,7 +47,9 @@ public class HistoryRetentionTests : IDisposable
     public void Prune_deletes_only_expired_days()
     {
         for (var daysOld = 0; daysOld < 10; daysOld++)
+        {
             AppendOn(Today.AddDays(-daysOld));
+        }
 
         _store.Prune(3);
 
@@ -122,7 +124,9 @@ public class HistoryRetentionTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, true);
+        }
     }
 
     private void AppendOn(DateOnly day) =>

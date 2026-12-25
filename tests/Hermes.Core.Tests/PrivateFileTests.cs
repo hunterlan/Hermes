@@ -77,7 +77,9 @@ public class PrivateFileTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, recursive: true);
+        }
     }
 
     // Looks at the folder from inside the write, when only the temp file is there.

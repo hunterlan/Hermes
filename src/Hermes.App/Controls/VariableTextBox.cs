@@ -269,14 +269,19 @@ public sealed class VariableTextBox : UserControl
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
         if (_suggestionPopup.IsOpen && HandleSuggestionKey(e))
+        {
             return;
+        }
 
         switch (e.Key)
         {
             case Key.Enter when e.KeyModifiers == KeyModifiers.None:
                 e.Handled = true;
                 if (SubmitCommand?.CanExecute(null) == true)
+                {
                     SubmitCommand.Execute(null);
+                }
+
                 break;
             case Key.Tab:
                 // Let Tab move focus instead of inserting a tab character.
@@ -324,7 +329,9 @@ public sealed class VariableTextBox : UserControl
     private void CloseSuggestions()
     {
         if (_suggestionPopup.IsOpen)
+        {
             _suggestionPopup.IsOpen = false;
+        }
     }
 
     private bool HandleSuggestionKey(KeyEventArgs e)
@@ -340,7 +347,10 @@ public sealed class VariableTextBox : UserControl
                 break;
             case Key.Enter or Key.Tab when e.KeyModifiers == KeyModifiers.None:
                 if (_suggestionList.SelectedItem is not VariableSuggestion pick)
+                {
                     return false;
+                }
+
                 AcceptSuggestion(pick);
                 break;
             case Key.Escape:
@@ -369,7 +379,10 @@ public sealed class VariableTextBox : UserControl
         // Also swallow the rest of a name being edited in place, e.g. the "rl" in "{{baseU|rl}}".
         var end = _editor.CaretOffset;
         while (end < text.Length && text[end] is not ('{' or '}') && !char.IsWhiteSpace(text[end]))
+        {
             end++;
+        }
+
         var closed = string.CompareOrdinal(text, end, "}}", 0, 2) == 0;
         var insert = pick.Name + "}}";
         _editor.Document.Replace(_suggestionNameStart, end - _suggestionNameStart + (closed ? 2 : 0), insert);
@@ -411,7 +424,10 @@ public sealed class VariableTextBox : UserControl
             foreach (var match in VariableResolver.FindVariables(_editor.Text))
             {
                 if (offset < match.Start || offset > match.Start + match.Length)
+                {
                     continue;
+                }
+
                 var scope = Variables ?? VariableScope.Empty;
                 tip = scope.TryGetDisplay(match.Name, out var value)
                     ? scope.IsCyclic(match.Name)

@@ -48,14 +48,19 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         Columns.Clear();
         Columns.Add(new MatrixColumn(workspace.Globals, isGlobals: true, isActive: false));
         foreach (var env in workspace.Environments)
+        {
             Columns.Add(new MatrixColumn(env, isGlobals: false, isActive: env == workspace.ActiveEnvironment));
+        }
 
         var usage = CountUsage();
         var names = Columns.SelectMany(c => c.Model.Variables).Select(v => v.Key).Where(k => k.Length > 0)
             .Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.OrdinalIgnoreCase);
         Rows.Clear();
         foreach (var name in names)
+        {
             Rows.Add(CreateRow(name, usage.GetValueOrDefault(name)));
+        }
+
         _loading = false;
         _snapshot = Snapshot();
         UpdateState();
@@ -65,7 +70,10 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
     {
         var row = new MatrixRow(name, usedBy);
         foreach (var column in Columns)
+        {
             row.Cells.Add(new MatrixCell(column, column.Model.Variables.FirstOrDefault(v => v.Key == name), UpdateState));
+        }
+
         row.PropertyChanged += (_, _) => UpdateState();
         return row;
     }
@@ -78,7 +86,9 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         {
             var json = ModelCloner.Serialize(request);
             foreach (var name in VariableResolver.FindVariables(json).Select(m => m.Name).Distinct())
+            {
                 counts[name] = counts.GetValueOrDefault(name) + 1;
+            }
         }
         return counts;
 
@@ -94,7 +104,10 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
     private void UpdateState()
     {
         if (_loading)
+        {
             return;
+        }
+
         IsDirty = Snapshot() != _snapshot;
 
         var active = Columns.FirstOrDefault(c => c.IsActive);
@@ -133,13 +146,18 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
             var existing = rows.Where(r => r.SavedName is not null)
                 .ToDictionary(r => r, r => variables.FirstOrDefault(v => v.Key == r.SavedName));
             foreach (var row in rows.Where(r => r.SavedName is null))
+            {
                 existing[row] = variables.FirstOrDefault(v => v.Key == row.Name.Trim() && !existing.ContainsValue(v));
+            }
 
             foreach (var row in rows)
             {
                 var cell = row.Cells.First(c => c.Column == column);
                 if (!cell.IsSet)
+                {
                     continue;
+                }
+
                 var name = row.Name.Trim();
                 var variable = existing[row];
                 if (variable is null)
@@ -152,9 +170,13 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
                 {
                     // Edit the value the user sees: the local current value if one is set, else the shared one.
                     if (variable.CurrentValue is not null)
+                    {
                         variable.CurrentValue = cell.Value;
+                    }
                     else
+                    {
                         variable.Value = cell.Value;
+                    }
                 }
             }
             if (!await WriteWithRetryAsync(() => Services.Workspace.TrySaveEnvironmentAsync(column.Model)))
@@ -193,9 +215,13 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         // Pick up environments added, renamed or edited elsewhere, unless the user has unsaved edits here. A deleted
         // environment goes either way: saving its column would write it back.
         if (!IsDirty)
+        {
             Load();
+        }
         else
+        {
             RemoveDeletedColumns();
+        }
     }
 
     private void RemoveDeletedColumns()
@@ -205,7 +231,9 @@ public sealed partial class EnvironmentMatrixTabViewModel : TabViewModelBase
         {
             Columns.Remove(column);
             foreach (var row in Rows)
+            {
                 row.Cells.Remove(row.Cells.First(c => c.Column == column));
+            }
         }
         UpdateState();
     }

@@ -39,8 +39,13 @@ internal sealed class WorkspaceCollections
     public NodeLocation? Find(Guid nodeId)
     {
         foreach (var collection in Items)
+        {
             if (Find(collection, collection.Items, [], nodeId) is { } location)
+            {
                 return location;
+            }
+        }
+
         return null;
     }
 
@@ -49,14 +54,19 @@ internal sealed class WorkspaceCollections
         foreach (var node in items)
         {
             if (node.Id == id)
+            {
                 return new NodeLocation(collection, ancestors.ToList(), items, node);
+            }
+
             if (node is FolderModel folder)
             {
                 ancestors.Add(folder);
                 var found = Find(collection, folder.Items, ancestors, id);
                 ancestors.RemoveAt(ancestors.Count - 1);
                 if (found is not null)
+                {
                     return found;
+                }
             }
         }
         return null;
@@ -81,7 +91,10 @@ internal sealed class WorkspaceCollections
     public async Task<StorageError?> TryAddAsync(CollectionModel collection)
     {
         if (await TrySaveFileAsync(collection) is { } error)
+        {
             return error;
+        }
+
         Items.Add(collection);
         Items.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
         CollectionsListChanged?.Invoke();
@@ -96,7 +109,10 @@ internal sealed class WorkspaceCollections
     public async Task<StorageError?> TrySaveAsync(CollectionModel collection, SaveFailureWording? failure = null)
     {
         if (await TrySaveFileAsync(collection, failure) is { } error)
+        {
             return error;
+        }
+
         CollectionChanged?.Invoke(collection);
         VariablesChanged?.Invoke();
         return null;
@@ -109,7 +125,10 @@ internal sealed class WorkspaceCollections
         var error = await _storage.AttemptAsync(() => _repository.DeleteCollection(id),
             _repository.CollectionFile(id), StorageSubjects.Collection(collection), StorageOperation.Delete);
         if (_storage.Report(error))
+        {
             return false;
+        }
+
         Items.Remove(collection);
         var deletedResponses = _responses.DeleteForAsync(collection.Items);
         CollectionsListChanged?.Invoke();
@@ -127,12 +146,20 @@ internal sealed class WorkspaceCollections
         var items = folder?.Items ?? collection.Items;
         var before = items.ToList();
         if (index < 0 || index > items.Count)
+        {
             items.Add(node);
+        }
         else
+        {
             items.Insert(index, node);
+        }
+
         var error = await TrySaveAsync(collection);
         if (error is not null)
+        {
             Restore(items, before);
+        }
+
         return error;
     }
 
@@ -140,7 +167,10 @@ internal sealed class WorkspaceCollections
     public async Task<bool> DeleteNodeAsync(Guid nodeId)
     {
         if (Find(nodeId) is not { } location)
+        {
             return true;
+        }
+
         var before = location.Container.ToList();
         location.Container.Remove(location.Node);
         if (_storage.Report(await TrySaveAsync(location.Collection)))
@@ -156,10 +186,15 @@ internal sealed class WorkspaceCollections
     public async Task<bool> MoveNodeAsync(Guid nodeId, CollectionModel targetCollection, FolderModel? targetFolder, int index)
     {
         if (Find(nodeId) is not { } source)
+        {
             return false;
+        }
+
         if (source.Node is FolderModel movingFolder && targetFolder is not null &&
             (targetFolder == movingFolder || IsDescendant(movingFolder, targetFolder)))
+        {
             return false;
+        }
 
         var targetItems = targetFolder?.Items ?? targetCollection.Items;
         var sourceBefore = source.Container.ToList();
@@ -167,7 +202,10 @@ internal sealed class WorkspaceCollections
         var oldIndex = source.Container.IndexOf(source.Node);
         source.Container.RemoveAt(oldIndex);
         if (ReferenceEquals(source.Container, targetItems) && oldIndex < index)
+        {
             index--;
+        }
+
         index = Math.Clamp(index, 0, targetItems.Count);
         targetItems.Insert(index, source.Node);
 

@@ -19,9 +19,14 @@ public static partial class VariableResolver
     public static IEnumerable<VariableMatch> FindVariables(string? text)
     {
         if (string.IsNullOrEmpty(text))
+        {
             yield break;
+        }
+
         foreach (Match m in VariablePattern().Matches(text))
+        {
             yield return new VariableMatch(m.Index, m.Length, m.Groups[1].Value.Trim());
+        }
     }
 
     /// <summary>
@@ -47,7 +52,9 @@ public static partial class VariableResolver
     public static string Resolve(string? text, VariableScope scope)
     {
         if (string.IsNullOrEmpty(text) || !text.Contains("{{", StringComparison.Ordinal))
+        {
             return text ?? "";
+        }
 
         var current = text;
         var maxLength = (long)text.Length + MaxExpandedLength;
@@ -63,14 +70,19 @@ public static partial class VariableResolver
                     ? !scope.IsCyclic(name)
                     : IsDynamic(name) && scope.TryResolveDynamic(name, out value);
                 if (!found || length + value.Length - m.Length > maxLength)
+                {
                     return m.Value;
+                }
+
                 length += value.Length - m.Length;
                 changed = true;
                 return value;
             });
             current = next;
             if (!changed || !current.Contains("{{", StringComparison.Ordinal))
+            {
                 break;
+            }
         }
         return current;
     }

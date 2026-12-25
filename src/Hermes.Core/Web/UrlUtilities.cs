@@ -29,11 +29,17 @@ public static class UrlUtilities
     {
         var list = new List<KeyValueItem>();
         if (string.IsNullOrEmpty(query))
+        {
             return list;
+        }
+
         foreach (var pair in query.Split('&'))
         {
             if (pair.Length == 0)
+            {
                 continue;
+            }
+
             var eq = pair.IndexOf('=');
             list.Add(eq < 0 ? new KeyValueItem(pair, "") : new KeyValueItem(pair[..eq], pair[(eq + 1)..]));
         }
@@ -46,12 +52,20 @@ public static class UrlUtilities
         foreach (var item in items)
         {
             if (!item.Enabled || (item.Key.Length == 0 && item.Value.Length == 0))
+            {
                 continue;
+            }
+
             if (sb.Length > 0)
+            {
                 sb.Append('&');
+            }
+
             sb.Append(item.Key);
             if (item.Value.Length > 0)
+            {
                 sb.Append('=').Append(item.Value);
+            }
         }
         return sb.ToString();
     }
@@ -63,9 +77,15 @@ public static class UrlUtilities
         var query = BuildQuery(items);
         var sb = new StringBuilder(parts.Base);
         if (query.Length > 0)
+        {
             sb.Append('?').Append(query);
+        }
+
         if (parts.Fragment is not null)
+        {
             sb.Append('#').Append(parts.Fragment);
+        }
+
         return sb.ToString();
     }
 
@@ -94,7 +114,10 @@ public static class UrlUtilities
             }
         }
         for (; next < parsed.Count; next++)
+        {
             result.Add(parsed[next]);
+        }
+
         return result;
     }
 
@@ -132,11 +155,16 @@ public static class UrlUtilities
         var baseUrl = Split(url).Base;
         var start = PathStart(baseUrl);
         if (start < 0)
+        {
             return result;
+        }
+
         foreach (var segment in baseUrl[start..].Split('/'))
         {
             if (segment.Length > 1 && segment[0] == ':' && !result.Contains(segment[1..]))
+            {
                 result.Add(segment[1..]);
+            }
         }
         return result;
     }
@@ -144,11 +172,16 @@ public static class UrlUtilities
     public static string ReplacePathVariables(string url, IReadOnlyDictionary<string, string> values)
     {
         if (values.Count == 0)
+        {
             return url;
+        }
+
         var parts = Split(url);
         var start = PathStart(parts.Base);
         if (start < 0)
+        {
             return url;
+        }
 
         var segments = parts.Base[start..].Split('/');
         // A repeated name copies its value each time, so this is limited like {{variables}} are.
@@ -165,9 +198,15 @@ public static class UrlUtilities
         }
         var rebuilt = parts.Base[..start] + string.Join('/', segments);
         if (parts.Query is not null)
+        {
             rebuilt += "?" + parts.Query;
+        }
+
         if (parts.Fragment is not null)
+        {
             rebuilt += "#" + parts.Fragment;
+        }
+
         return rebuilt;
     }
 
@@ -176,7 +215,10 @@ public static class UrlUtilities
     {
         url = url.Trim();
         if (url.Length == 0 || url.Contains("://", StringComparison.Ordinal))
+        {
             return url;
+        }
+
         return "http://" + url;
     }
 }

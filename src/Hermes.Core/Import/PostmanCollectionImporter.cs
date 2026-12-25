@@ -37,15 +37,29 @@ public static partial class PostmanCollectionImporter
         ICollection<string>? warnings = null)
     {
         if (root is not JsonObject document)
+        {
             throw new ImportException("A Postman collection must be a JSON object");
+        }
+
         if (document["info"] is not JsonObject info)
+        {
             throw new ImportException(document["info"] is null ? "The collection has no `info` section" : "`info` must be an object");
+        }
+
         if (document["item"] is null)
+        {
             throw new ImportException("The collection has no `item` list");
+        }
+
         if (document["item"] is not JsonArray items)
+        {
             throw new ImportException("`item` must be a list");
+        }
+
         if (UnsupportedSchemaVersion(Str(info["schema"])) is { } version)
+        {
             throw new ImportException($"Unsupported Postman schema version {version}; Hermes reads v2.0 and v2.1");
+        }
 
         var collection = new CollectionModel
         {
@@ -57,7 +71,10 @@ public static partial class PostmanCollectionImporter
             EventsJson = document["event"]?.ToJsonString(),
         };
         if (collection.Auth.Type == AuthType.Inherit)
+        {
             collection.Auth = AuthConfig.NoAuth();
+        }
+
         collection.Items.AddRange(ReadItems(items, "item", skipped, warnings));
         return collection;
     }
@@ -67,7 +84,10 @@ public static partial class PostmanCollectionImporter
     {
         var match = schema is null ? null : SchemaVersion().Match(schema);
         if (match is not { Success: true })
+        {
             return null;
+        }
+
         var version = match.Groups["version"].Value;
         return version.StartsWith("2.0") || version.StartsWith("2.1") ? null : version;
     }
@@ -82,7 +102,10 @@ public static partial class PostmanCollectionImporter
         for (var index = 0; index < items.Count; index++)
         {
             if (items[index] is null)
+            {
                 continue;
+            }
+
             try
             {
                 nodes.Add(ReadItem(items[index]!, $"{path}[{index}]", skipped, warnings));
@@ -99,14 +122,21 @@ public static partial class PostmanCollectionImporter
         ICollection<string>? warnings)
     {
         if (node is not JsonObject item)
+        {
             throw new ImportException("An item must be an object, not a list or a single value", path);
+        }
 
         var label = Str(item["name"]) is { Length: > 0 } name ? $"\"{name}\"" : "without a name";
         if (item["item"] is null)
+        {
             return ReadRequest(item, label, path, warnings);
+        }
 
         if (item["item"] is not JsonArray children)
+        {
             throw new ImportException($"The folder {label} has an `item` that isn't a list", $"{path}.item");
+        }
+
         var folder = new FolderModel
         {
             Name = Str(item["name"]) ?? "Folder",
@@ -140,7 +170,10 @@ public static partial class PostmanCollectionImporter
                 break;
             case JsonObject:
                 if (request["url"] is not (null or JsonValue or JsonObject))
+                {
                     throw new ImportException($"The request {label} has a `url` that isn't text or an object", $"{path}.request.url");
+                }
+
                 model.Method = (Str(request["method"]) ?? "GET").ToUpperInvariant();
                 model.Description = Description(request["description"]) ?? Description(item["description"]);
                 model.Headers = ReadKeyValues(request["header"]);
@@ -154,8 +187,11 @@ public static partial class PostmanCollectionImporter
         }
 
         if (string.IsNullOrWhiteSpace(model.Url))
+        {
             warnings?.Add(new ImportException($"The request {label} has no URL", $"{path}.request.url").Message
                 + "; it was imported without one");
+        }
+
         return model;
     }
 
@@ -200,7 +236,9 @@ public static partial class PostmanCollectionImporter
     private static void ReadBody(JsonNode? body, HttpRequestModel model)
     {
         if (body is not JsonObject || Flag(body["disabled"]) == true)
+        {
             return;
+        }
 
         switch (Str(body["mode"]))
         {
@@ -221,13 +259,19 @@ public static partial class PostmanCollectionImporter
                 model.Body.FormData = ReadKeyValues(body["formdata"]);
                 // Text rows too: one switched to "File" later still holds the import's value.
                 foreach (var field in model.Body.FormData)
+                {
                     field.ImportedFile = new ImportedFile();
+                }
+
                 break;
             case "file":
                 model.Body.Mode = BodyMode.Binary;
                 model.Body.BinaryFilePath = Str(body["file"]?["src"]);
                 if (model.Body.BinaryFilePath is not null)
+                {
                     model.Body.ImportedBinaryFile = new ImportedFile();
+                }
+
                 break;
             default:
                 model.Body.Mode = BodyMode.None;
@@ -239,29 +283,58 @@ public static partial class PostmanCollectionImporter
     private static RawLanguage GuessLanguage(List<KeyValueItem> headers)
     {
         var contentType = headers.FirstOrDefault(h => h.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))?.Value ?? "";
-        if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase)) return RawLanguage.Json;
-        if (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase)) return RawLanguage.Xml;
-        if (contentType.Contains("html", StringComparison.OrdinalIgnoreCase)) return RawLanguage.Html;
-        if (contentType.Contains("javascript", StringComparison.OrdinalIgnoreCase)) return RawLanguage.JavaScript;
+        if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            return RawLanguage.Json;
+        }
+
+        if (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase))
+        {
+            return RawLanguage.Xml;
+        }
+
+        if (contentType.Contains("html", StringComparison.OrdinalIgnoreCase))
+        {
+            return RawLanguage.Html;
+        }
+
+        if (contentType.Contains("javascript", StringComparison.OrdinalIgnoreCase))
+        {
+            return RawLanguage.JavaScript;
+        }
+
         return RawLanguage.Text;
     }
 
     private static void ReadProtocolProfile(JsonNode? behavior, HttpRequestModel model)
     {
         if (behavior is not JsonObject)
+        {
             return;
+        }
+
         if (Flag(behavior["followRedirects"]) is { } follow)
+        {
             model.Settings.FollowRedirects = follow;
+        }
+
         if (Flag(behavior["strictSSL"]) is { } strict)
+        {
             model.Settings.VerifySsl = strict;
+        }
+
         if (Flag(behavior["hermesDontSaveResponses"]) is { } dontSave)
+        {
             model.Settings.DontSaveResponses = dontSave;
+        }
     }
 
     internal static AuthConfig? ReadAuth(JsonNode? auth)
     {
         if (auth is not JsonObject)
+        {
             return null;
+        }
 
         var type = Str(auth["type"]);
         var config = new AuthConfig();
@@ -304,7 +377,10 @@ public static partial class PostmanCollectionImporter
                 config.OAuth2.AccessToken = o.GetValueOrDefault("accessToken", "");
                 config.OAuth2.HeaderPrefix = o.GetValueOrDefault("headerPrefix", "Bearer");
                 if (o.TryGetValue("redirect_uri", out var redirect) && redirect.Length > 0)
+                {
                     config.OAuth2.RedirectUri = redirect;
+                }
+
                 config.OAuth2.ClientAuthentication = ParseClientAuthentication(o.GetValueOrDefault("client_authentication"));
                 break;
             default:
@@ -323,12 +399,20 @@ public static partial class PostmanCollectionImporter
         {
             case JsonArray array:
                 foreach (var a in array)
+                {
                     if (Str(Member(a, "key")) is { } key)
+                    {
                         result[key] = ValueString(Member(a, "value"));
+                    }
+                }
+
                 break;
             case JsonObject obj:
                 foreach (var (key, value) in obj)
+                {
                     result[key] = ValueString(value);
+                }
+
                 break;
         }
         return result;
@@ -338,11 +422,17 @@ public static partial class PostmanCollectionImporter
     {
         var list = new List<KeyValueItem>();
         if (node is not JsonArray array)
+        {
             return list;
+        }
+
         foreach (var kv in array)
         {
             if (kv is not JsonObject)
+            {
                 continue;
+            }
+
             var isFile = Str(kv["type"]) == "file";
             var value = isFile
                 ? kv["src"] switch

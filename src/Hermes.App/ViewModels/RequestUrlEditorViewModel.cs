@@ -121,7 +121,10 @@ public sealed partial class RequestUrlEditorViewModel : ObservableObject
     private void OnParamsEdited()
     {
         if (_syncing)
+        {
             return;
+        }
+
         ParamsEdited?.Invoke();
         _syncing = true;
         try
@@ -138,6 +141,8 @@ public sealed partial class RequestUrlEditorViewModel : ObservableObject
     private void OnPathVariablesEdited()
     {
         if (!_syncing)
+        {
             Changed?.Invoke();
+        }
     }
 }

@@ -62,6 +62,8 @@ public sealed class SettingRow : ContentControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsStackedProperty)
+        {
             PseudoClasses.Set(":stacked", IsStacked);
+        }
     }
 }

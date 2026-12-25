@@ -35,23 +35,34 @@ public static partial class RequestBuildFailureDescriber
     {
         var trimmed = url.Trim();
         if (trimmed.Length == 0)
+        {
             return "The URL is empty.";
+        }
 
         var variable = VariableReference().Match(trimmed);
         if (variable.Success)
+        {
             return $"The URL still has a variable that isn't resolved: {variable.Value}. Set it in the active environment.";
+        }
 
         var schemeEnd = trimmed.IndexOf("://", StringComparison.Ordinal);
         if (schemeEnd < 0)
+        {
             return "The URL doesn't start with http:// or https://.";
+        }
 
         var scheme = trimmed[..schemeEnd];
         if (!scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) && !scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
             return $"The scheme {scheme}:// isn't supported. Use http:// or https://.";
+        }
 
         var afterScheme = trimmed[(schemeEnd + 3)..];
         if (afterScheme.Length == 0 || afterScheme[0] is '/' or '?' or '#')
+        {
             return "The URL has no host name.";
+        }
+
         return Uri.TryCreate(trimmed, UriKind.Absolute, out _)
             ? "The URL has characters that aren't allowed."
             : "The host name has characters that aren't allowed, or the port isn't a number.";

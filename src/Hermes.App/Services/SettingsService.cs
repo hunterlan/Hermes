@@ -30,7 +30,10 @@ public sealed class SettingsService : IDisposable
     public async Task<StorageError?> UpdateAsync(AppSettings settings)
     {
         if (await TryWriteAsync(settings.Copy()) is { } error)
+        {
             return error;
+        }
+
         MakeCurrent(settings);
         return null;
     }
@@ -44,7 +47,10 @@ public sealed class SettingsService : IDisposable
     public StorageError? Update(AppSettings settings)
     {
         if (TryWriteAsync(settings.Copy()).GetAwaiter().GetResult() is { } error)
+        {
             return error;
+        }
+
         MakeCurrent(settings);
         return null;
     }
@@ -110,12 +116,14 @@ public sealed class SettingsService : IDisposable
     public void ApplyTheme()
     {
         if (Application.Current is { } app)
+        {
             app.RequestedThemeVariant = Current.Theme switch
             {
                 ThemePreference.Light => ThemeVariant.Light,
                 ThemePreference.Dark => ThemeVariant.Dark,
                 _ => ThemeVariant.Default,
             };
+        }
     }
 
     public Task ToggleThemeAsync()

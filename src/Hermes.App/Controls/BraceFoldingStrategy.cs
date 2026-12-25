@@ -22,9 +22,14 @@ public static class BraceFoldingStrategy
             if (inString)
             {
                 if (c == '\\')
+                {
                     i++;
+                }
                 else if (c == '"')
+                {
                     inString = false;
+                }
+
                 continue;
             }
             switch (c)
@@ -38,7 +43,10 @@ public static class BraceFoldingStrategy
                 case '}' or ']' when stack.Count > 0:
                     var start = stack.Pop();
                     if (document.GetLineByOffset(start).LineNumber != document.GetLineByOffset(i).LineNumber)
+                    {
                         foldings.Add(new NewFolding(start, i + 1));
+                    }
+
                     break;
             }
         }

@@ -139,7 +139,9 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         // The saved request gets only the yes; the tab's other edits stay unsaved. A failed write is reported by the
         // workspace and doesn't hold up the send.
         if (Services.Workspace.Find(RequestId) is { Node: HttpRequestModel saved } location && saved.Body.ConfirmUploads(uploads))
+        {
             await Services.Workspace.SaveCollectionAsync(location.Collection);
+        }
     }
 
     // The auth editor asks for these when it needs them, so they are not set up in the constructor.
@@ -180,9 +182,15 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     private void AfterEdit()
     {
         if (_changes.IsLoading)
+        {
             return;
+        }
+
         if (!IsDirty)
+        {
             UpdateDirty();
+        }
+
         _editsSettling.Restart();
     }
 
@@ -198,7 +206,9 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     private void UpdateDirty()
     {
         if (!_changes.IsLoading)
+        {
             IsDirty = _changes.IsDirty(CurrentSnapshot());
+        }
     }
 
     /// <summary>The request as it is now is the saved one.</summary>
@@ -263,13 +273,17 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         var listedBefore = Response.Saved.Items.Count;
         var saved = await Services.Workspace.LoadResponsesAsync(requestId);
         if (_isDisposed || RequestId != requestId)
+        {
             return;
+        }
         // A response sent and saved while the read ran was put in front of the list meanwhile; the read, queued
         // before its write, doesn't have it, so it stays in front.
         var savedMeanwhile = Response.Saved.Items.Take(Response.Saved.Items.Count - listedBefore).Select(item => item.Saved);
         Response.Saved.SetSaved([.. savedMeanwhile.Concat(saved).Take(WorkspaceRepository.MaxSavedResponses)]);
         if (Response.IsEmpty)
+        {
             await Response.Saved.ShowNewestAsync();
+        }
     }
 
     [RelayCommand]
@@ -293,7 +307,10 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         {
             // When the write is given up, the edits stay in the tab.
             if (!await Services.Saver.SaveExistingAsync(location, BuildModel()))
+            {
                 return false;
+            }
+
             MarkSaved();
             return true;
         }
@@ -311,12 +328,17 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         var dialogVm = new SaveRequestDialogViewModel(Services.Workspace, Name);
         var target = await Services.Dialogs.ShowDialogAsync<SaveRequestTarget>(new SaveRequestDialog { DataContext = dialogVm });
         if (target is null)
+        {
             return false;
+        }
 
         var previousId = RequestId;
         var previousName = Name;
         if (!keepId)
+        {
             RequestId = Guid.NewGuid();
+        }
+
         Name = target.Name;
         var model = BuildModel();
         if (!await Services.Saver.SaveNewAsync(target, model))
@@ -341,7 +363,10 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
     {
         IsRenaming = false;
         if (newName is not null)
+        {
             Name = string.IsNullOrWhiteSpace(newName) ? "Untitled Request" : newName;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -353,7 +378,9 @@ public sealed partial class RequestTabViewModel : TabViewModelBase, IRenamable, 
         var wasDirty = IsDirty;
         Name = name;
         if (!wasDirty)
+        {
             MarkSaved();
+        }
     }
 
     public override bool KeepsDraftInSession => true;

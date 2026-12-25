@@ -13,7 +13,9 @@ public partial class HelpView : UserControl
         DataContextChanged += (_, _) =>
         {
             if (DataContext is HelpTabViewModel help && Viewer.Engine is IMarkdownEngine2 engine)
+            {
                 engine.HyperlinkCommand = help.OpenLinkCommand;
+            }
         };
     }
 }

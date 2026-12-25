@@ -96,7 +96,9 @@ public sealed partial class RequestSettingsViewModel : ObservableObject
     private void RaiseChanged()
     {
         if (!_loading)
+        {
             Changed?.Invoke();
+        }
     }
 
     /// <summary>Drops the request's own settings, so it follows the app settings again.</summary>

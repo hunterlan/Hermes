@@ -29,7 +29,10 @@ internal sealed class GatedSecretStore : SecretStore
     {
         WriteStarted.Release();
         if (!Gate.Wait(GateTimeout))
+        {
             throw new TimeoutException("The gate stayed closed: the write was waiting on the thread that should open it.");
+        }
+
         _data = data;
         WriteThreads.Enqueue(Environment.CurrentManagedThreadId);
     }

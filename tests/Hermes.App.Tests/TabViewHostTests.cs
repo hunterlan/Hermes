@@ -154,7 +154,10 @@ public class TabViewHostTests
     private static void Close(Window window, MainWindowViewModel vm)
     {
         foreach (var tab in vm.Tabs.ToList())
+        {
             vm.RemoveTab(tab);
+        }
+
         window.Close();
     }
 }

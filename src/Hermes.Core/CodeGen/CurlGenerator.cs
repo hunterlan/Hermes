@@ -12,20 +12,33 @@ public static class CurlGenerator
 
         var sb = new StringBuilder("curl");
         if (request.FollowRedirects)
+        {
             sb.Append(" --location");
+        }
+
         if (!request.VerifySsl)
+        {
             sb.Append(" --insecure");
+        }
 
         // curl sends POST when a data flag is present and GET otherwise, whatever the body mode.
         if (request.Method != (data.Count > 0 ? "POST" : "GET"))
+        {
             sb.Append(" --request ").Append(Quote(request.Method));
+        }
 
         sb.Append(' ').Append(Quote(request.Url));
 
         foreach (var h in request.Headers)
+        {
             sb.Append(" \\\n--header ").Append(Quote($"{h.Key}: {h.Value}"));
+        }
+
         foreach (var flag in data)
+        {
             sb.Append(" \\\n").Append(flag);
+        }
+
         return sb.ToString();
     }
 

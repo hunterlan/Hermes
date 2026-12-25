@@ -21,10 +21,14 @@ public sealed class CertificateFailureLog
     {
         _byHost[facts.Host] = new RecordedFailure(facts, Stopwatch.GetTimestamp());
         if (_byHost.Count <= MaxHosts)
+        {
             return;
+        }
 
         foreach (var oldest in _byHost.OrderBy(pair => pair.Value.Timestamp).Take(_byHost.Count - MaxHosts).Select(pair => pair.Key))
+        {
             _byHost.TryRemove(oldest, out _);
+        }
     }
 
     /// <summary>A validation that passed: whatever was recorded for the host is out of date.</summary>
@@ -39,7 +43,9 @@ public sealed class CertificateFailureLog
     public CertificateFacts? Find(string host, long sinceTimestamp)
     {
         if (_byHost.TryGetValue(host, out var entry) && entry.Timestamp >= sinceTimestamp)
+        {
             return entry.Facts;
+        }
 
         return _byHost.Values.Where(recorded => recorded.Timestamp >= sinceTimestamp)
             .OrderByDescending(recorded => recorded.Timestamp)

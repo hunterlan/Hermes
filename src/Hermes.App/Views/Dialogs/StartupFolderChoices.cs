@@ -16,7 +16,10 @@ public static class StartupFolderChoices
     {
         var choices = new List<StorageDialogChoice>();
         if (!IsSameFolder(failedFolder, AppPaths.DefaultDataDirectory))
+        {
             choices.Add(new StorageDialogChoice("Use default folder", UseDefaultFolder));
+        }
+
         choices.Add(new StorageDialogChoice("Choose another folder", ChooseFolder, "accent", PicksFolder: true));
         return choices;
     }

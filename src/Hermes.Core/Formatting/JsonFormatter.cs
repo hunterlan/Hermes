@@ -49,7 +49,9 @@ public static class JsonFormatter
         {
             sb.Append('\n');
             for (var k = 0; k < indent; k++)
+            {
                 sb.Append(indentUnit);
+            }
         }
 
         for (var i = 0; i < text.Length; i++)
@@ -59,9 +61,14 @@ public static class JsonFormatter
             {
                 sb.Append(c);
                 if (c == '\\' && i + 1 < text.Length)
+                {
                     sb.Append(text[++i]);
+                }
                 else if (c == '"')
+                {
                     inString = false;
+                }
+
                 continue;
             }
 
@@ -87,7 +94,10 @@ public static class JsonFormatter
                     var close = c == '{' ? '}' : ']';
                     var j = i + 1;
                     while (j < text.Length && char.IsWhiteSpace(text[j]))
+                    {
                         j++;
+                    }
+
                     if (j < text.Length && text[j] == close)
                     {
                         sb.Append(close);
@@ -111,7 +121,10 @@ public static class JsonFormatter
                     break;
                 default:
                     if (!char.IsWhiteSpace(c))
+                    {
                         sb.Append(c);
+                    }
+
                     break;
             }
         }

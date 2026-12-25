@@ -84,7 +84,9 @@ public static class CurlParser
     {
         var tokens = Tokenize(command);
         if (tokens.Count == 0 || !tokens[0].StartsWith("curl", StringComparison.OrdinalIgnoreCase))
+        {
             throw new ImportException("This isn't a cURL command; it has to start with curl");
+        }
 
         var request = new HttpRequestModel();
         string? method = null;
@@ -111,7 +113,10 @@ public static class CurlParser
                 case "-H" or "--header":
                     var colon = value!.IndexOf(':');
                     if (colon > 0)
+                    {
                         request.Headers.Add(new KeyValueItem(value[..colon].Trim(), value[(colon + 1)..].Trim()));
+                    }
+
                     break;
                 case "-d" or "--data" or "--data-raw" or "--data-binary" or "--data-ascii":
                     dataParts.Add(new DataPart(value!, DataFlagsReadingFiles.Contains(flag)));
@@ -129,7 +134,10 @@ public static class CurlParser
                     var formValue = eq < 0 ? "" : value[(eq + 1)..];
                     var isFile = flag != "--form-string" && formValue.StartsWith('@');
                     if (isFile)
+                    {
                         formValue = formValue[1..].Split(';')[0];
+                    }
+
                     request.Body.Mode = BodyMode.FormData;
                     request.Body.FormData.Add(new KeyValueItem(key, formValue)
                     {
@@ -181,7 +189,10 @@ public static class CurlParser
                     break;
                 default:
                     if (!IsKnownOption(flag))
+                    {
                         unknownOptions.Add(flag);
+                    }
+
                     break;
             }
         }
@@ -198,11 +209,20 @@ public static class CurlParser
         // An unknown option may take a value, which is then one of the bare words. That only matters when no word looks
         // like a URL: the choice is then a guess, so say which option is to blame instead of importing a wrong URL.
         if (unknownOptions.Count > 0 && explicitUrl is null && !bareWords.Any(LooksLikeUrl))
+        {
             throw new ImportException($"The cURL command uses the option {unknownOptions[0]}, which Hermes doesn't know, so it can't tell which word is the URL");
+        }
+
         if (request.Url.Length == 0)
+        {
             throw new ImportException("The cURL command has no URL");
+        }
+
         if (urlQueries.Count > 0)
+        {
             request.Url += (request.Url.Contains('?') ? "&" : "?") + string.Join('&', urlQueries);
+        }
+
         var hasData = dataParts.Count > 0 || urlEncodedParts.Count > 0;
 
         if (forceGet && hasData)
@@ -246,13 +266,17 @@ public static class CurlParser
             {
                 var eq = arg.IndexOf('=');
                 if (eq > 0 && FlagsWithValue.Contains(arg[..eq]))
+                {
                     yield return new CurlOption(arg[..eq], arg[(eq + 1)..]);
+                }
                 else if (FlagsWithValue.Contains(arg))
                 {
                     yield return new CurlOption(arg, Next() ?? throw MissingValue(arg));
                 }
                 else
+                {
                     yield return new CurlOption(arg, null);
+                }
             }
             else if (arg.Length > 1 && arg[0] == '-')
             {
@@ -296,7 +320,9 @@ public static class CurlParser
     private static void AddHeaderIfMissing(HttpRequestModel request, string name, string value)
     {
         if (!request.Headers.Any(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
             request.Headers.Add(new KeyValueItem(name, value));
+        }
     }
 
     private static void ApplyData(HttpRequestModel request, List<DataPart> dataParts, List<string> urlEncodedParts)
@@ -393,7 +419,10 @@ public static class CurlParser
             {
                 i++;
                 while (i < input.Length && input[i] is '\r' or '\n')
+                {
                     i++;
+                }
+
                 continue;
             }
 
@@ -415,9 +444,15 @@ public static class CurlParser
                 case '\'':
                     i++;
                     while (i < input.Length && input[i] != '\'')
+                    {
                         current.Append(input[i++]);
+                    }
+
                     if (i >= input.Length)
+                    {
                         throw UnterminatedQuote("'");
+                    }
+
                     i++;
                     break;
 
@@ -438,7 +473,10 @@ public static class CurlParser
                         i++;
                     }
                     if (i >= input.Length)
+                    {
                         throw UnterminatedQuote("'");
+                    }
+
                     i++;
                     break;
 
@@ -447,11 +485,17 @@ public static class CurlParser
                     while (i < input.Length && input[i] != '"')
                     {
                         if (input[i] == '\\' && i + 1 < input.Length && input[i + 1] is '"' or '\\' or '$' or '`')
+                        {
                             i++;
+                        }
+
                         current.Append(input[i++]);
                     }
                     if (i >= input.Length)
+                    {
                         throw UnterminatedQuote("\"");
+                    }
+
                     i++;
                     break;
 
@@ -467,7 +511,10 @@ public static class CurlParser
             }
         }
         if (inToken)
+        {
             tokens.Add(current.ToString());
+        }
+
         return tokens;
     }
 }

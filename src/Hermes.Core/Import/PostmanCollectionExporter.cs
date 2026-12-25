@@ -32,11 +32,19 @@ public static class PostmanCollectionExporter
             ["item"] = WriteItems(collection.Items, collection, []),
         };
         if (WriteAuth(collection.Auth) is { } auth)
+        {
             root["auth"] = auth;
+        }
+
         if (ParseEvents(collection.EventsJson) is { } events)
+        {
             root["event"] = events;
+        }
+
         if (collection.Variables.Count > 0)
+        {
             root["variable"] = WriteVariables(collection.Variables);
+        }
 
         RemoveNulls(root);
         return root.ToJsonString(WriteOptions);
@@ -59,9 +67,15 @@ public static class PostmanCollectionExporter
                         ["item"] = WriteItems(folder.Items, collection, [.. ancestors, folder]),
                     };
                     if (WriteAuth(folder.Auth) is { } folderAuth)
+                    {
                         f["auth"] = folderAuth;
+                    }
+
                     if (ParseEvents(folder.EventsJson) is { } folderEvents)
+                    {
                         f["event"] = folderEvents;
+                    }
+
                     array.Add(f);
                     break;
 
@@ -86,29 +100,50 @@ public static class PostmanCollectionExporter
             ["header"] = WriteKeyValues(r.Headers.Concat(headers.InheritedToSend)),
         };
         if (WriteAuth(r.Auth) is { } auth)
+        {
             request["auth"] = auth;
+        }
+
         if (WriteBody(r.Body) is { } body)
+        {
             request["body"] = body;
+        }
+
         request["url"] = WriteUrl(r);
         if (r.Description is not null)
+        {
             request["description"] = r.Description;
+        }
 
         var item = new JsonObject
         {
             ["name"] = r.Name,
         };
         if (ParseEvents(r.EventsJson) is { } events)
+        {
             item["event"] = events;
+        }
 
         var behavior = new JsonObject();
         if (r.Settings.FollowRedirects is { } follow)
+        {
             behavior["followRedirects"] = follow;
+        }
+
         if (r.Settings.VerifySsl is { } strict)
+        {
             behavior["strictSSL"] = strict;
+        }
+
         if (r.Settings.DontSaveResponses)
+        {
             behavior["hermesDontSaveResponses"] = true;
+        }
+
         if (behavior.Count > 0)
+        {
             item["protocolProfileBehavior"] = behavior;
+        }
 
         item["request"] = request;
         item["response"] = new JsonArray();
@@ -140,16 +175,25 @@ public static class PostmanCollectionExporter
         }
         url["host"] = new JsonArray(hostPort.Split('.').Select(s => (JsonNode?)JsonValue.Create(s)).ToArray());
         if (path.Length > 0)
+        {
             url["path"] = new JsonArray(path.Split('/').Select(s => (JsonNode?)JsonValue.Create(s)).ToArray());
+        }
+
         if (r.QueryParams.Count > 0)
+        {
             url["query"] = WriteKeyValues(r.QueryParams);
+        }
+
         if (r.PathVariables.Count > 0)
+        {
             url["variable"] = new JsonArray(r.PathVariables.Select(v => (JsonNode?)new JsonObject
             {
                 ["key"] = v.Key,
                 ["value"] = v.Value,
                 ["description"] = v.Description,
             }).ToArray());
+        }
+
         return url;
     }
 
@@ -248,7 +292,10 @@ public static class PostmanCollectionExporter
                 ["type"] = VariableTypeName(v.Type),
             };
             if (!v.Enabled)
+            {
                 o["disabled"] = true;
+            }
+
             return (JsonNode?)o;
         }).ToArray());
 
@@ -265,19 +312,30 @@ public static class PostmanCollectionExporter
             {
                 o["value"] = i.Value;
                 if (formData)
+                {
                     o["type"] = "text";
+                }
             }
             if (i.Description is not null)
+            {
                 o["description"] = i.Description;
+            }
+
             if (!i.Enabled)
+            {
                 o["disabled"] = true;
+            }
+
             return (JsonNode?)o;
         }).ToArray());
 
     private static JsonNode? ParseEvents(string? json)
     {
         if (string.IsNullOrEmpty(json))
+        {
             return null;
+        }
+
         try
         {
             return JsonNode.Parse(json);
@@ -294,13 +352,22 @@ public static class PostmanCollectionExporter
         {
             case JsonObject o:
                 foreach (var key in o.Where(p => p.Value is null).Select(p => p.Key).ToList())
+                {
                     o.Remove(key);
+                }
+
                 foreach (var (_, value) in o)
+                {
                     RemoveNulls(value);
+                }
+
                 break;
             case JsonArray a:
                 foreach (var child in a)
+                {
                     RemoveNulls(child);
+                }
+
                 break;
         }
     }

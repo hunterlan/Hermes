@@ -51,9 +51,15 @@ public sealed record RequestFailure
         text.AppendLine(Headline);
         text.AppendLine(Facts);
         if (Details.Count > 0)
+        {
             text.AppendLine();
+        }
+
         foreach (var detail in Details)
+        {
             text.AppendLine($"{detail.Label}: {detail.Value}");
+        }
+
         if (OriginalMessage is not null)
         {
             text.AppendLine();

@@ -65,7 +65,9 @@ public sealed partial class EnvironmentTabViewModel : TabViewModelBase
     private void UpdateDirty()
     {
         if (!_loading)
+        {
             IsDirty = Snapshot() != _snapshot;
+        }
     }
 
     partial void OnNameChanged(string value)
@@ -78,7 +80,10 @@ public sealed partial class EnvironmentTabViewModel : TabViewModelBase
     {
         var previous = (_environment.Name, _environment.Variables, _environment.ConfirmBeforeSend, _environment.Color);
         if (!IsGlobals)
+        {
             _environment.Name = string.IsNullOrWhiteSpace(Name) ? "New Environment" : Name.Trim();
+        }
+
         _environment.Variables = Variables.ToModels();
         _environment.ConfirmBeforeSend = ConfirmBeforeSend && !IsGlobals;
         _environment.Color = IsGlobals ? EnvironmentColor.None : Color;
@@ -101,7 +106,9 @@ public sealed partial class EnvironmentTabViewModel : TabViewModelBase
     private void SetActive()
     {
         if (!IsGlobals)
+        {
             Services.Workspace.ActiveEnvironment = _environment;
+        }
     }
 
     public override void OnVariablesChanged()

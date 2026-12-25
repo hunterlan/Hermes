@@ -135,7 +135,9 @@ public class ImportedFileTests
     {
         var collection = PostmanCollectionImporter.Import(Collection);
         foreach (var request in collection.Items.Cast<HttpRequestModel>())
+        {
             request.Body.ConfirmUploads(RequestPreparer.Prepare(request, RequestContext.Empty).UnconfirmedUploads);
+        }
 
         var again = Import(PostmanCollectionExporter.Export(collection));
 

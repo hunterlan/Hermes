@@ -24,7 +24,10 @@ public static class XmlFormatter
                 OmitXmlDeclaration = doc.Declaration is null,
             };
             using (var writer = XmlWriter.Create(sb, settings))
+            {
                 doc.Save(writer);
+            }
+
             formatted = sb.ToString();
             return true;
         }

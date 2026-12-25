@@ -94,7 +94,9 @@ public abstract partial class TabViewModelBase(TabServices services) : Observabl
         while (await write() is { } error)
         {
             if (!await Services.Dialogs.ShowSaveFailedAsync(error))
+            {
                 return false;
+            }
         }
         return true;
     }

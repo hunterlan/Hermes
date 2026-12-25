@@ -16,7 +16,10 @@ public static class HistoryRetention
     {
         var daysBeforeToday = (long)retentionDays - 1;
         if (retentionDays <= KeepForever || daysBeforeToday > today.DayNumber)
+        {
             return null;
+        }
+
         return today.AddDays(-(int)daysBeforeToday);
     }
 

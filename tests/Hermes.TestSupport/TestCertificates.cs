@@ -54,7 +54,10 @@ public static class TestCertificates
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName(dnsName);
         if (includeLoopback)
+        {
             names.AddIpAddress(IPAddress.Loopback);
+        }
+
         return names.Build();
     }
 

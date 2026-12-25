@@ -39,7 +39,9 @@ public static class ModelCloner
     public static string SerializeContent(HttpRequestModel model)
     {
         if (!model.Body.HasConfirmations())
+        {
             return Serialize(model);
+        }
 
         var copy = Clone(model);
         copy.Body.ForgetConfirmations();
@@ -61,8 +63,12 @@ public static class ModelCloner
         {
             n.Id = Guid.NewGuid();
             if (n is FolderModel f)
+            {
                 foreach (var child in f.Items)
+                {
                     Reassign(child);
+                }
+            }
         }
     }
 }

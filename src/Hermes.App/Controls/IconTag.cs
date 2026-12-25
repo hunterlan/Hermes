@@ -47,7 +47,9 @@ public sealed class IconTag : TemplatedControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == KindProperty)
+        {
             UpdateKindPseudoClasses();
+        }
     }
 
     private void UpdateKindPseudoClasses()

@@ -172,9 +172,14 @@ public sealed partial class RequestBodyViewModel : ObservableObject
         {
             var confirmed = new ImportedFile(upload.FullPath);
             if (ImportedBinaryFile is not null && BinaryFilePath == upload.WrittenPath)
+            {
                 ImportedBinaryFile = confirmed;
+            }
+
             foreach (var row in FormData.Rows.Where(r => r.ImportedFile is not null && r.Value == upload.WrittenPath).ToList())
+            {
                 row.ImportedFile = confirmed;
+            }
         }
     }
 
@@ -211,7 +216,9 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     private void RaiseChanged()
     {
         if (!_loading)
+        {
             Changed?.Invoke();
+        }
     }
 
     [RelayCommand]
@@ -227,7 +234,10 @@ public sealed partial class RequestBodyViewModel : ObservableObject
                 break;
             case RawLanguage.Xml or RawLanguage.Html:
                 if (XmlFormatter.TryFormat(RawBody, out var xml))
+                {
                     RawBody = xml;
+                }
+
                 break;
         }
     }
@@ -236,6 +246,8 @@ public sealed partial class RequestBodyViewModel : ObservableObject
     private async Task SelectBinaryFile()
     {
         if (await _dialogs.PickFileAsync(FilePickerTitle) is { } path)
+        {
             UsePickedBinaryFile(path);
+        }
     }
 }

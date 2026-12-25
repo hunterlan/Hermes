@@ -23,11 +23,19 @@ public sealed partial class VariableRowViewModel(VariableListViewModel owner) : 
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(IsSecret) or nameof(IsRevealed))
+        {
             OnPropertyChanged(nameof(PasswordChar));
+        }
+
         if (e.PropertyName == nameof(IsPlaceholder))
+        {
             OnPropertyChanged(nameof(CanRemove));
+        }
+
         if (e.PropertyName is nameof(Enabled) or nameof(Key) or nameof(InitialValue) or nameof(CurrentValue) or nameof(IsSecret))
+        {
             owner.OnRowChanged(this);
+        }
     }
 
     [RelayCommand]

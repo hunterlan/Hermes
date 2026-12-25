@@ -84,7 +84,10 @@ public static class RequestPreparer
         // (possible in imported collections) takes its last value, as in Postman.
         var pathValues = new Dictionary<string, string>();
         foreach (var p in request.PathVariables.Where(p => p.Key.Length > 0))
+        {
             pathValues[p.Key] = R(p.Value);
+        }
+
         prepared.Url = UrlUtilities.EnsureScheme(R(UrlUtilities.ReplacePathVariables(request.Url, pathValues)));
 
         // The request's own headers, then those inherited from its folders and collection. Both win over the
@@ -117,14 +120,18 @@ public static class RequestPreparer
                     var resolved = new KeyValueItem(R(field.Key), R(field.Value)) { Kind = field.Kind };
                     prepared.FormFields.Add(resolved);
                     if (resolved.Kind == KeyValueKind.File)
+                    {
                         AddIfUnconfirmed(prepared, field.ImportedFile, field.Value, resolved.Value);
+                    }
                 }
                 // The multipart boundary is generated when sending, so the user's Content-Type can't be honoured.
                 foreach (var removed in prepared.Headers.Where(h => string.Equals(h.Key, "Content-Type", StringComparison.OrdinalIgnoreCase)).ToList())
                 {
                     prepared.Headers.Remove(removed);
                     if (rowOfHeader.TryGetValue(removed, out var row))
+                    {
                         prepared.RowsReplacedByBody.Add(row);
+                    }
                 }
                 break;
             case BodyMode.Binary:
@@ -137,8 +144,12 @@ public static class RequestPreparer
         }
 
         if (includeDefaultHeaders)
+        {
             foreach (var h in DefaultHeaders)
+            {
                 AddIfMissing(prepared, h.Key, h.Value, PreparedHeaderOrigin.Default);
+            }
+        }
 
         return prepared;
     }
@@ -153,16 +164,22 @@ public static class RequestPreparer
     private static void AddIfUnconfirmed(PreparedRequest request, ImportedFile? imported, string writtenPath, string path)
     {
         if (imported is null || path.Length == 0)
+        {
             return;
+        }
 
         var fullPath = ImportedFile.FullPathOf(path);
         if (imported.ConfirmedPath != fullPath)
+        {
             request.UnconfirmedUploads.Add(new ImportedUpload(writtenPath, fullPath));
+        }
     }
 
     private static void AddIfMissing(PreparedRequest request, string name, string value, PreparedHeaderOrigin origin)
     {
         if (request.GetHeader(name) is null)
+        {
             request.AddAutomaticHeader(new KeyValueItem(name, value), origin);
+        }
     }
 }

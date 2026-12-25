@@ -71,7 +71,10 @@ public sealed partial class SaveRequestDialogViewModel : ObservableObject
     {
         var name = NewCollectionName.Trim();
         if (name.Length == 0)
+        {
             return;
+        }
+
         _newCollection = new CollectionModel { Name = name };
         IsCreatingCollection = false;
         Rebuild();
@@ -82,7 +85,10 @@ public sealed partial class SaveRequestDialogViewModel : ObservableObject
     private void Save()
     {
         if (SelectedTarget is null)
+        {
             return;
+        }
+
         var name = string.IsNullOrWhiteSpace(Name) ? "Untitled Request" : Name.Trim();
         CloseRequested?.Invoke(new SaveRequestTarget(name, SelectedTarget.Collection, SelectedTarget.Folder,
             IsNewCollection: SelectedTarget.Collection == _newCollection));

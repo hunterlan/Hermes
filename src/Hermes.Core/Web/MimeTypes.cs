@@ -30,14 +30,28 @@ public static class MimeTypes
     public static string ExtensionFor(string? contentType)
     {
         if (string.IsNullOrEmpty(contentType))
+        {
             return ".txt";
+        }
+
         foreach (var (ext, type) in ByExtension)
+        {
             if (contentType.StartsWith(type, StringComparison.OrdinalIgnoreCase))
+            {
                 return ext;
+            }
+        }
+
         if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
             return ".json";
+        }
+
         if (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase))
+        {
             return ".xml";
+        }
+
         return contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ? ".txt" : ".bin";
     }
 }

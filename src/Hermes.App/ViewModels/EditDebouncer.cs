@@ -28,7 +28,10 @@ public sealed class EditDebouncer : IDisposable
     public void Flush()
     {
         if (!_timer.IsEnabled)
+        {
             return;
+        }
+
         _timer.Stop();
         Settled?.Invoke(this, EventArgs.Empty);
     }

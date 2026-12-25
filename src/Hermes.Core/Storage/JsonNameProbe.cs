@@ -14,14 +14,23 @@ internal static class JsonNameProbe
         {
             var reader = new Utf8JsonReader(File.ReadAllBytes(path), isFinalBlock: true, state: default);
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
                 return null;
+            }
+
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
                 var isName = reader.ValueTextEquals("name"u8);
                 if (!reader.Read())
+                {
                     return null;
+                }
+
                 if (isName)
+                {
                     return reader.TokenType == JsonTokenType.String && reader.GetString() is { Length: > 0 } name ? name : null;
+                }
+
                 reader.Skip();
             }
         }

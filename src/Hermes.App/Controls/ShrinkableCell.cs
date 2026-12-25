@@ -16,7 +16,10 @@ public class ShrinkableCell : Decorator
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Child is null)
+        {
             return default;
+        }
+
         Child.Measure(availableSize);
         return double.IsInfinity(availableSize.Width)
             ? Child.DesiredSize

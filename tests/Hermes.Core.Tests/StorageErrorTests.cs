@@ -647,8 +647,13 @@ public class StorageErrorTests : IDisposable
         if (Directory.Exists(_dir))
         {
             if (!OperatingSystem.IsWindows())
+            {
                 foreach (var file in Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories))
+                {
                     File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+            }
+
             Directory.Delete(_dir, true);
         }
     }

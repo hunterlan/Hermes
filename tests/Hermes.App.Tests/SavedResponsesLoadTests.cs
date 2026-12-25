@@ -17,7 +17,10 @@ public class SavedResponsesLoadTests
         var request = new HttpRequestModel { Name = "List", Url = "https://example.com/pets" };
         await temp.Workspace.AddNodeAsync(collection, null, request);
         foreach (var statusCode in statusCodes)
+        {
             await temp.Workspace.SaveResponseAsync(request.Id, Saved(statusCode));
+        }
+
         return request;
     }
 

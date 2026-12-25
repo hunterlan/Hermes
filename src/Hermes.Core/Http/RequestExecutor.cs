@@ -25,7 +25,9 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (request.TimeoutMs > 0)
+        {
             timeout.CancelAfter(request.TimeoutMs);
+        }
 
         // Redirects are followed here, not by the client, so credentials can be kept from other hosts.
         var client = clients.Get(followRedirects: false, request.VerifySsl);
@@ -98,7 +100,10 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
             {
                 var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                 if (!redirects.TryFollow(response))
+                {
                     return response;
+                }
+
                 response.Dispose();
             }
             message = HttpMessageFactory.Create(request, redirects.Current);
@@ -109,11 +114,21 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
     {
         var list = new List<KeyValueItem>();
         foreach (var h in response.Headers)
+        {
             foreach (var v in h.Value)
+            {
                 list.Add(new KeyValueItem(h.Key, v));
+            }
+        }
+
         foreach (var h in response.Content.Headers)
+        {
             foreach (var v in h.Value)
+            {
                 list.Add(new KeyValueItem(h.Key, v));
+            }
+        }
+
         return list;
     }
 
@@ -122,8 +137,13 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
         // "HTTP/1.1 200 OK\r\n" + "Name: value\r\n" per header + "\r\n"
         long size = 9 + 4 + (response.ReasonPhrase?.Length ?? 0) + 2 + 2;
         foreach (var h in response.Headers.Concat(response.Content.Headers))
+        {
             foreach (var v in h.Value)
+            {
                 size += h.Key.Length + 2 + v.Length + 2;
+            }
+        }
+
         return size;
     }
 
@@ -180,7 +200,9 @@ public sealed class RequestExecutor(HttpClientProvider clients, TimeProvider? ti
         for (var current = ex; current is not null; current = current.InnerException)
         {
             if (current is AuthenticationException)
+            {
                 return current.Message;
+            }
         }
         return ExceptionText.Flatten(ex);
     }

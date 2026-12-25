@@ -46,18 +46,27 @@ public sealed partial class HistoryPaneViewModel : ObservableObject
         for (var index = Rows.Count - 1; index >= 0; index--)
         {
             if (!wantedSet.Contains(Rows[index]))
+            {
                 Rows.RemoveAt(index);
+            }
         }
         for (var index = 0; index < wantedRows.Count; index++)
         {
             var wanted = wantedRows[index];
             if (index < Rows.Count && ReferenceEquals(Rows[index], wanted))
+            {
                 continue;
+            }
+
             var currentIndex = Rows.IndexOf(wanted);
             if (currentIndex < 0)
+            {
                 Rows.Insert(index, wanted);
+            }
             else
+            {
                 Rows.Move(currentIndex, index);
+            }
         }
         OnPropertyChanged(nameof(IsEmpty));
     }
@@ -69,9 +78,13 @@ public sealed partial class HistoryPaneViewModel : ObservableObject
         foreach (var row in Rows)
         {
             if (row is HistoryItemViewModel item)
+            {
                 existingItems[item.Entry] = item;
+            }
             else if (row is HistoryDayHeaderViewModel header)
+            {
                 existingHeaders[header.Day] = header;
+            }
         }
 
         var filter = Filter.Trim();
@@ -93,11 +106,17 @@ public sealed partial class HistoryPaneViewModel : ObservableObject
                 var title = DayTitle(day, today);
                 // A header whose title went stale (Today after midnight) is replaced, as a rebuild would.
                 if (!existingHeaders.TryGetValue(day, out var header) || header.Title != title)
+                {
                     header = new HistoryDayHeaderViewModel(day, title);
+                }
+
                 wantedRows.Add(header);
             }
             if (!existingItems.TryGetValue(entry, out var itemViewModel))
+            {
                 itemViewModel = new HistoryItemViewModel(entry);
+            }
+
             wantedRows.Add(itemViewModel);
         }
         return wantedRows;
@@ -118,7 +137,10 @@ public sealed partial class HistoryPaneViewModel : ObservableObject
     private async Task Open(HistoryItemViewModel? item)
     {
         if (item is null)
+        {
             return;
+        }
+
         var copy = ModelCloner.Clone(item.Entry.Request);
         copy.Id = Guid.NewGuid();
         copy.Name = string.IsNullOrWhiteSpace(copy.Url) ? "Untitled Request" : copy.Url;
@@ -129,15 +151,22 @@ public sealed partial class HistoryPaneViewModel : ObservableObject
     private void Delete(HistoryItemViewModel? item)
     {
         if (item is not null)
+        {
             _workspace.DeleteHistory(item.Entry);
+        }
     }
 
     [RelayCommand]
     private async Task ClearAll()
     {
         if (_workspace.History.Count == 0)
+        {
             return;
+        }
+
         if (await _dialogs.ConfirmAsync("Clear history?", "All history entries will be permanently deleted.", "Clear all"))
+        {
             _workspace.ClearHistory();
+        }
     }
 }

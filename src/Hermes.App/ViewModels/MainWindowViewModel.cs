@@ -36,27 +36,41 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         Workspace.VariablesChanged += () =>
         {
             foreach (var tab in Tabs)
+            {
                 tab.OnVariablesChanged();
+            }
+
             RefreshEnvironmentOptions();
         };
         Workspace.EnvironmentsChanged += () =>
         {
             RefreshEnvironmentOptions();
             foreach (var matrix in Tabs.OfType<EnvironmentMatrixTabViewModel>())
+            {
                 matrix.OnVariablesChanged();
+            }
         };
         Tabs.CollectionChanged += (_, e) =>
         {
             foreach (var tab in e.NewItems?.OfType<TabViewModelBase>() ?? [])
+            {
                 tab.PropertyChanged += OnTabPropertyChanged;
+            }
+
             foreach (var tab in e.OldItems?.OfType<TabViewModelBase>() ?? [])
+            {
                 tab.PropertyChanged -= OnTabPropertyChanged;
+            }
+
             OnTabsChanged();
         };
         services.Settings.Changed += () =>
         {
             foreach (var tab in Tabs)
+            {
                 tab.OnSettingsChanged();
+            }
+
             Collections.OnShowTabsChanged();
             History.OnShowTabsChanged();
             OnPropertyChanged(nameof(ShowTabs));
@@ -87,11 +101,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     public void ReportStorageProblem(StorageError error) => Dispatcher.UIThread.Post(() =>
     {
         if (_windowClosed)
+        {
             return;
+        }
+
         if (_windowOpened)
+        {
             _ = Dialogs.ShowStorageErrorsAsync("Storage problem", [error]);
+        }
         else
+        {
             _problemsBeforeWindowOpened.Add(error);
+        }
     });
 
     /// <summary>The main window is open: shows what was reported before.</summary>
@@ -99,7 +120,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         _windowOpened = true;
         if (_problemsBeforeWindowOpened.Count == 0)
+        {
             return;
+        }
+
         var problems = _problemsBeforeWindowOpened.ToList();
         _problemsBeforeWindowOpened.Clear();
         _ = Dialogs.ShowStorageErrorsAsync("Storage problem", problems);
@@ -114,13 +138,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private IEnumerable<PaletteItem> PaletteItems()
     {
         foreach (var (request, path) in CommandPaletteViewModel.Requests(Workspace.Collections))
+        {
             yield return new PaletteItem(request.Name, $"{path} · {request.Url}", request.Method, null, () => OpenRequestCommand.Execute(request));
+        }
 
         yield return new PaletteItem("New request", null, null, "Ctrl T", () => NewRequestCommand.Execute(null));
         yield return new PaletteItem("Import…", "Postman collection or environment, cURL", null, "Ctrl O", () => _ = OpenImport());
         yield return new PaletteItem("Open environments matrix", null, null, null, () => OpenEnvironmentMatrixCommand.Execute(null));
         foreach (var option in EnvironmentOptions)
+        {
             yield return new PaletteItem($"Use environment: {option.Name}", null, null, null, () => SelectedEnvironment = option);
+        }
+
         yield return new PaletteItem("Toggle sidebar", null, null, "Ctrl \\", () => IsSidebarVisible = !IsSidebarVisible);
         yield return new PaletteItem("Collapse / expand response", null, null, "Ctrl J", () => ToggleActiveResponseCommand.Execute(null));
         yield return new PaletteItem("Show collections", null, null, null, () => ShowPane(SidebarPane.Collections));
@@ -177,7 +206,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private async Task ShowSecretsProblem()
     {
         if (Workspace.Secrets.UnprotectedProblem is not { } problem)
+        {
             return;
+        }
+
         var facts = $"Secret values are stored as plain text in {DataDirectory}.";
         await Dialogs.ShowStorageErrorsAsync("Secrets aren't protected", [problem with { Summary = $"{facts} {problem.Summary}" }]);
     }
@@ -187,7 +219,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private void NotifyWorkspaceChanged()
     {
         foreach (var tab in Tabs)
+        {
             tab.OnWorkspaceChanged();
+        }
+
         UpdateTitlePrefixes();
     }
 
@@ -224,7 +259,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
             var active = Workspace.ActiveEnvironment;
             EnvironmentOptions.Add(new EnvironmentOption("No environment", null, active is null));
             foreach (var env in Workspace.Environments)
+            {
                 EnvironmentOptions.Add(new EnvironmentOption(env.Name, env, env == active));
+            }
+
             SelectedEnvironment = EnvironmentOptions.FirstOrDefault(o => o.IsActive) ?? EnvironmentOptions[0];
         }
         finally
@@ -259,7 +297,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private async Task EditActiveEnvironment()
     {
         if (Workspace.ActiveEnvironment is { } env)
+        {
             await OpenEnvironmentAsync(env);
+        }
     }
 
     [RelayCommand]
@@ -277,9 +317,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     public Task OpenContainerAsync(Guid id)
     {
         if (Workspace.FindCollection(id) is { } collection)
+        {
             return OpenCollectionAsync(collection);
+        }
+
         if (Workspace.Find(id)?.Node is FolderModel folder)
+        {
             return OpenFolderAsync(folder);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -293,7 +339,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         if (await OpenOrFocusAsync(HelpTabViewModel.HelpId, () => new HelpTabViewModel(_services))
             && fileName is not null && ActiveTab is HelpTabViewModel help)
+        {
             help.Navigate(fileName);
+        }
     }
 
     public Task OpenEnvironmentAsync(EnvironmentModel environment) =>
@@ -303,7 +351,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         RequestTabViewModel? draft = null;
         if (await OpenNewTabAsync(() => draft = DraftTab(model)) && draft is not null)
+        {
             _historyDraft = new HistoryDraft(draft, ContentOf(draft));
+        }
     }
 
     /// <summary>A tab for an unsaved request, compared against a blank one so it shows as modified.</summary>
@@ -323,13 +373,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var ids = entityIds.ToHashSet();
         foreach (var tab in Tabs.Where(t => ids.Contains(t.EntityId)).ToList())
+        {
             RemoveTab(tab);
+        }
     }
 
     public void OnRequestRenamed(Guid requestId, string name)
     {
         if (Tabs.OfType<RequestTabViewModel>().FirstOrDefault(t => t.RequestId == requestId) is { } tab)
+        {
             tab.ApplyExternalRename(name);
+        }
     }
 
     partial void OnActiveTabChanged(TabViewModelBase? oldValue, TabViewModelBase? newValue)
@@ -362,7 +416,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
             return true;
         }
         if (!IsUntouchedHistoryDraft(current) && !await ConfirmDiscardAsync(current))
+        {
             return false;
+        }
+
         var tab = create();
         var index = Tabs.IndexOf(current);
         if (index < 0)
@@ -400,7 +457,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var opened = await OpenOrFocusAsync(model.Id, () => new RequestTabViewModel(_services, ModelCloner.Clone(model)));
         if (opened && ActiveTab is not null)
+        {
             ActiveTab.IsPreview = false;
+        }
     }
 
     public async Task PreviewRequestAsync(HttpRequestModel model)
@@ -457,17 +516,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var closing = TabsNotKeptInSingleTabMode.ToList();
         if (closing.Count == 0)
+        {
             return true;
+        }
+
         var confirmed = await Dialogs.ConfirmAsync("Turn off tabs?",
             $"{closing.Count} {(closing.Count == 1 ? "tab" : "tabs")} will be closed: every tab except the current one, " +
             "including pinned tabs. You'll be asked to save any with unsaved changes.",
             "Close tabs");
         if (!confirmed)
+        {
             return false;
+        }
+
         foreach (var tab in closing)
         {
             if (!await TryCloseTabAsync(tab))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -475,7 +542,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private void OnTabPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(TabViewModelBase.Title))
+        {
             UpdateTitlePrefixes();
+        }
     }
 
     private void OnTabsChanged()
@@ -489,7 +558,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var duplicates = Tabs.GroupBy(t => t.Title).Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
         foreach (var tab in Tabs)
+        {
             tab.TitlePrefix = duplicates.Contains(tab) ? tab.CollectionName : null;
+        }
     }
 
     [RelayCommand]
@@ -500,14 +571,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         tab ??= ActiveTab;
         if (tab is not null)
+        {
             await TryCloseTabAsync(tab);
+        }
     }
 
     /// <summary>Closes the tab after asking about unsaved changes. False when the user cancelled.</summary>
     private async Task<bool> TryCloseTabAsync(TabViewModelBase tab)
     {
         if (!await ConfirmDiscardAsync(tab))
+        {
             return false;
+        }
+
         RemoveTab(tab);
         return true;
     }
@@ -516,7 +592,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private async Task<bool> ConfirmDiscardAsync(TabViewModelBase tab)
     {
         if (!tab.IsDirty)
+        {
             return true;
+        }
+
         return await Dialogs.AskSaveChangesAsync(tab.Title) switch
         {
             SaveChangesResult.Cancel => false,
@@ -537,7 +616,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         {
             ActiveTab = tab;
             if (!await ConfirmDiscardAsync(tab))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -546,7 +627,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     public void Dispose()
     {
         foreach (var tab in Tabs)
+        {
             tab.Dispose();
+        }
     }
 
     /// <summary>Removes a tab without prompting (e.g. its entity was deleted).</summary>
@@ -554,11 +637,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var index = Tabs.IndexOf(tab);
         if (index < 0)
+        {
             return;
+        }
+
         Tabs.RemoveAt(index);
         tab.Dispose();
         if (ActiveTab == tab)
+        {
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+        }
+
         OnPropertyChanged(nameof(HasTabs));
     }
 
@@ -566,23 +655,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private async Task CloseOtherTabs(TabViewModelBase tab)
     {
         foreach (var other in Tabs.Where(t => t != tab && !t.IsPinned).ToList())
+        {
             if (!await TryCloseTabAsync(other))
+            {
                 return;
+            }
+        }
     }
 
     [RelayCommand]
     private async Task CloseAllTabs()
     {
         foreach (var tab in Tabs.Where(t => !t.IsPinned).ToList())
+        {
             if (!await TryCloseTabAsync(tab))
+            {
                 return;
+            }
+        }
     }
 
     [RelayCommand]
     private async Task DuplicateTab(TabViewModelBase tab)
     {
         if (tab is not RequestTabViewModel request)
+        {
             return;
+        }
+
         var copy = request.BuildModel();
         copy.Id = Guid.NewGuid();
         copy.Name += " Copy";
@@ -598,7 +698,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private void CycleTab(int delta)
     {
         if (Tabs.Count == 0)
+        {
             return;
+        }
+
         var index = ActiveTab is null ? 0 : Tabs.IndexOf(ActiveTab);
         ActiveTab = Tabs[(index + delta + Tabs.Count) % Tabs.Count];
     }
@@ -607,7 +710,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private async Task SaveActive()
     {
         if (ActiveTab is not null)
+        {
             await ActiveTab.SaveAsync();
+        }
     }
 
     /// <summary>Sends the active request, or cancels it while it's in flight.</summary>
@@ -619,7 +724,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     private void ToggleActiveResponse()
     {
         if (ActiveTab is RequestTabViewModel tab)
+        {
             tab.Response.Pane.ToggleCollapsedCommand.Execute(null);
+        }
     }
 
     // Concurrent runs allowed: the theme applies at once, and the button stays enabled while the setting is written.
@@ -636,10 +743,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var vm = new ImportDialogViewModel(Dialogs);
         if (files is not null)
+        {
             vm.AddFiles(files);
+        }
+
         var result = await Dialogs.ShowDialogAsync<Core.Import.ImportResult>(new Views.Dialogs.ImportDialog { DataContext = vm });
         if (result is not null)
+        {
             await ApplyImportAsync(result);
+        }
     }
 
     /// <summary>Adds imported collections/environments to the workspace and opens imported cURL requests.</summary>
@@ -648,16 +760,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         // Ones that can't be written are left out of the workspace and listed with the import's own errors.
         var errors = result.Errors.ToList();
         foreach (var collection in result.Collections)
+        {
             if (await Workspace.TryAddCollectionAsync(collection) is { } error)
+            {
                 errors.Add(error);
+            }
+        }
+
         foreach (var environment in result.Environments)
+        {
             if (await Workspace.TryAddEnvironmentAsync(environment) is { } error)
+            {
                 errors.Add(error);
+            }
+        }
+
         foreach (var request in result.Requests)
         {
             // With tabs off each draft replaces the last; cancelling a save prompt stops opening the rest.
             if (!await OpenNewTabAsync(() => DraftTab(request)))
+            {
                 break;
+            }
         }
 
         if (result.Collections.Count > 0)
@@ -677,7 +801,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         }
 
         if (errors.Count > 0)
+        {
             await Dialogs.ShowStorageErrorsAsync("Some items couldn't be imported", errors);
+        }
     }
 
     [RelayCommand]
@@ -686,9 +812,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         var vm = new SettingsDialogViewModel(_services.Settings, Dialogs, _services.Http, Workspace.DataDirectory, CloseTabsForTurningTabsOffAsync);
         await Dialogs.ShowDialogAsync<bool>(new Views.Dialogs.SettingsDialog { DataContext = vm });
         if (vm.ManualRequested)
+        {
             await OpenManualAsync();
+        }
+
         foreach (var tab in Tabs)
+        {
             tab.OnVariablesChanged();
+        }
     }
 
     [RelayCommand]
@@ -740,7 +871,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
     {
         var session = Workspace.LoadSession();
         if (session.ActiveEnvironmentId is { } envId && Workspace.FindEnvironment(envId) is { } env && env != Workspace.Globals)
+        {
             Workspace.ActiveEnvironment = env;
+        }
+
         SidebarWidth = Math.Clamp(session.SidebarWidth, 200, 600);
 
         // ActiveTabIndex counts the saved tabs, some of which may not come back (their entity was deleted).
@@ -755,7 +889,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
                 (tab as RequestTabViewModel)?.RestoreSession(saved);
                 restored.Add(tab);
                 if (index <= session.ActiveTabIndex || active is null)
+                {
                     active = tab;
+                }
             }
         }
 
@@ -764,15 +900,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, ITabHost, ID
         foreach (var tab in restored)
         {
             if (ShowTabs || tab == active)
+            {
                 Tabs.Add(tab);
+            }
             else
+            {
                 tab.Dispose();
+            }
         }
 
         if (active is null)
+        {
             InsertTab(new RequestTabViewModel(_services, HttpRequestModel.CreateNew()));
+        }
         else
+        {
             ActiveTab = active;
+        }
+
         OnPropertyChanged(nameof(HasTabs));
     }
 

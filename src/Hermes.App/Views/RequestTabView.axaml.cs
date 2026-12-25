@@ -34,7 +34,10 @@ public partial class RequestTabView : UserControl
         base.OnAttachedToVisualTree(e);
         _settings = App.Services?.GetService<SettingsService>();
         if (_settings is not null)
+        {
             _settings.Changed += ApplyLayout;
+        }
+
         ApplyLayout();
     }
 
@@ -42,7 +45,9 @@ public partial class RequestTabView : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         if (_settings is not null)
+        {
             _settings.Changed -= ApplyLayout;
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -73,7 +78,9 @@ public partial class RequestTabView : UserControl
         if (e.PropertyName is nameof(ResponsePaneLayoutViewModel.IsResponseCollapsed)
             or nameof(ResponsePaneLayoutViewModel.ResponseSplitRatio)
             or nameof(ResponsePaneLayoutViewModel.SideBySideResponseSplitRatio))
+        {
             ApplyLayout();
+        }
     }
 
     /// <summary>
@@ -83,7 +90,9 @@ public partial class RequestTabView : UserControl
     private void OnSplitterDragCompleted(object? sender, VectorEventArgs e)
     {
         if (_tab?.Response.Pane is not { IsResponseCollapsed: false } pane)
+        {
             return;
+        }
         // The splitter sets the two lengths in proportion to the sizes it dragged them to.
         var horizontal = IsSideBySide;
         var requestLength = horizontal ? SplitGrid.ColumnDefinitions[0].Width.Value : SplitGrid.RowDefinitions[0].Height.Value;
@@ -92,22 +101,34 @@ public partial class RequestTabView : UserControl
             ? SplitGrid.ColumnDefinitions[0].ActualWidth + SplitGrid.ColumnDefinitions[2].ActualWidth
             : SplitGrid.RowDefinitions[0].ActualHeight + SplitGrid.RowDefinitions[2].ActualHeight;
         if (requestLength + responseLength <= 0 || splitLength <= 0)
+        {
             return;
+        }
+
         var responseShare = responseLength / (requestLength + responseLength);
         var collapsedLength = horizontal ? ResponseStripWidth : ResponseBarHeight;
         if (responseShare * splitLength <= collapsedLength)
+        {
             // The share from before the drag stays, so expanding brings back the pane the user had.
             pane.IsResponseCollapsed = true;
+        }
         else if (horizontal)
+        {
             pane.SideBySideResponseSplitRatio = responseShare;
+        }
         else
+        {
             pane.ResponseSplitRatio = responseShare;
+        }
     }
 
     private void OnSplitterDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (_tab?.Response.Pane.ToggleCollapsedCommand is not { } toggle || !toggle.CanExecute(null))
+        {
             return;
+        }
+
         toggle.Execute(null);
         e.Handled = true;
     }

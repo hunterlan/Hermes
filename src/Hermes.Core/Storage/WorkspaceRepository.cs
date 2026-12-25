@@ -204,7 +204,10 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     private T WithoutSecrets<T>(T model, Func<T, T> clone, Func<T, Dictionary<string, string>> strip, string owner)
     {
         if (!Secrets.IsProtected)
+        {
             return model;
+        }
+
         var copy = clone(model);
         Secrets.Set(owner, strip(copy));
         return Secrets.IsProtected ? copy : model;
@@ -218,7 +221,10 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     {
         var list = new List<T>();
         if (!Directory.Exists(dir))
+        {
             return list;
+        }
+
         List<string> files;
         try
         {
@@ -234,7 +240,9 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
             try
             {
                 if (read(file) is { } item)
+                {
                     list.Add(item);
+                }
             }
             catch (Exception ex)
             {
@@ -249,6 +257,8 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
     private static void DeleteFile(string path)
     {
         if (File.Exists(path))
+        {
             File.Delete(path);
+        }
     }
 }

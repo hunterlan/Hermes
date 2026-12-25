@@ -54,11 +54,17 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
         {
             var node = new CollectionNodeViewModel(collection) { RenameCommitter = CommitRenameAsync };
             foreach (var n in node.SelfAndDescendants())
+            {
                 n.IsExpanded = expanded.Contains(n.Id);
+            }
+
             Collections.Add(node);
         }
         if (Filter.Length > 0)
+        {
             OnFilterChanged(Filter);
+        }
+
         SelectedNode = selected is { } id ? Find(id) : null;
         OnPropertyChanged(nameof(IsEmpty));
     }
@@ -70,7 +76,10 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     public void Reveal(Guid id)
     {
         if (Find(id) is not { } node)
+        {
             return;
+        }
+
         ExpandTo(id);
         SelectedNode = node;
     }
@@ -78,7 +87,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     private void ExpandTo(Guid id)
     {
         for (var node = Find(id)?.Parent; node is not null; node = node.Parent)
+        {
             node.IsExpanded = true;
+        }
     }
 
     private void BeginRename(Guid id)
@@ -104,9 +115,13 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     private async Task Activate(TreeNodeViewModel? node)
     {
         if (node is RequestNodeViewModel r)
+        {
             await _host.PreviewRequestAsync(r.Model);
+        }
         else if (node is not null)
+        {
             node.IsExpanded = !node.IsExpanded;
+        }
     }
 
     [RelayCommand]
@@ -133,17 +148,25 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     {
         var collection = new CollectionModel { Name = "New Collection" };
         if (await _workspace.AddCollectionAsync(collection))
+        {
             BeginRename(collection.Id);
+        }
     }
 
     [RelayCommand]
     private async Task AddRequest(TreeNodeViewModel? node)
     {
         if (ContainerOf(node) is not { } container)
+        {
             return;
+        }
+
         var request = new HttpRequestModel { Name = "New Request" };
         if (!await _workspace.AddNodeAsync(container.Collection, container.Folder, request))
+        {
             return;
+        }
+
         ExpandTo(request.Id);
         if (Find(request.Id) is { } created)
         {
@@ -157,12 +180,21 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     private async Task AddFolder(TreeNodeViewModel? node)
     {
         if (ContainerOf(node) is not { } container)
+        {
             return;
+        }
+
         var newFolder = new FolderModel { Name = "New Folder" };
         if (!await _workspace.AddNodeAsync(container.Collection, container.Folder, newFolder))
+        {
             return;
+        }
+
         if (Find(newFolder.Id)?.Parent is { } parent)
+        {
             parent.IsExpanded = true;
+        }
+
         BeginRename(newFolder.Id);
     }
 
@@ -186,7 +218,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     private void Rename(TreeNodeViewModel? node)
     {
         if (node is not null)
+        {
             node.IsRenaming = true;
+        }
     }
 
     /// <summary>Ends an inline rename: saves the new name, or puts the old one back everywhere when that fails.</summary>
@@ -218,7 +252,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
             return;
         }
         if (node is RequestNodeViewModel renamed)
+        {
             _host.OnRequestRenamed(renamed.Model.Id, newName);
+        }
     }
 
     /// <summary>
@@ -229,7 +265,10 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     {
         setName(newName);
         if (await _workspace.SaveCollectionAsync(collection, new SaveFailureWording(subject, $"couldn't be renamed to \"{newName}\"")))
+        {
             return true;
+        }
+
         setName(previousName);
         return false;
     }
@@ -259,7 +298,10 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
                 break;
             case FolderNodeViewModel or RequestNodeViewModel:
                 if (_workspace.Find(node.Id) is not { } location)
+                {
                     return;
+                }
+
                 var duplicate = ModelCloner.Duplicate(location.Node);
                 duplicate.Name += " Copy";
                 await _workspace.AddNodeAsync(location.Collection, location.Parent, duplicate, location.Container.IndexOf(location.Node) + 1);
@@ -271,35 +313,53 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     private async Task Delete(TreeNodeViewModel? node)
     {
         if (node is null)
+        {
             return;
+        }
+
         var kind = node.IsCollection ? "collection" : node.IsFolder ? "folder" : "request";
         if (!await _dialogs.ConfirmAsync($"Delete \"{node.Name}\"?",
                 node.IsRequest
                     ? "This request will be permanently deleted."
                     : $"This {kind} and everything in it will be permanently deleted."))
+        {
             return;
+        }
 
         var ids = node.SelfAndDescendants().Select(n => n.Id).ToList();
         var deleted = node is CollectionNodeViewModel c
             ? await _workspace.DeleteCollectionAsync(c.Model)
             : await _workspace.DeleteNodeAsync(node.Id);
         if (deleted)
+        {
             _host.CloseTabsFor(ids);
+        }
     }
 
     [RelayCommand]
     private async Task Export(TreeNodeViewModel? node)
     {
         if (node?.Root is not { } root)
+        {
             return;
+        }
+
         if (InheritedHeaderScan.HasTickedHeaders(root.Model) && !await _dialogs.ConfirmExportWithInheritedHeadersAsync())
+        {
             return;
+        }
+
         var model = ModelCloner.Clone(root.Model);
         if (SecretFields.Strip(model).Count > 0 && await _dialogs.AskIncludeSecretsAsync())
+        {
             model = root.Model;
+        }
+
         var fileName = $"{root.Model.Name}.postman_collection.json";
         if (await _dialogs.SaveFileAsync("Export collection (Postman v2.1)", fileName, ".json") is { } path)
+        {
             await WriteExportAsync(model, path);
+        }
     }
 
     /// <summary>Writes the Postman export of <paramref name="model"/> to <paramref name="path"/>. When that fails the reason is shown and this returns false.</summary>
@@ -314,15 +374,28 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     public bool CanDrop(TreeNodeViewModel dragged, TreeNodeViewModel target, DropPosition position)
     {
         if (dragged == target || dragged.IsCollection)
+        {
             return false;
+        }
+
         if (target.IsCollection && position != DropPosition.Inside)
+        {
             return false;
+        }
+
         if (position == DropPosition.Inside && !target.CanContainChildren)
+        {
             return false;
+        }
         // Can't drop a folder into itself or its descendants.
         for (var n = target; n is not null; n = n.Parent)
+        {
             if (n == dragged)
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 
@@ -333,7 +406,9 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
     public async Task DropAsync(TreeNodeViewModel dragged, TreeNodeViewModel target, DropPosition position)
     {
         if (!CanDrop(dragged, target, position))
+        {
             return;
+        }
 
         CollectionModel collection;
         FolderModel? folder;
@@ -349,7 +424,10 @@ public sealed partial class CollectionsPaneViewModel : ObservableObject
         else
         {
             if (_workspace.Find(target.Id) is not { } location)
+            {
                 return;
+            }
+
             collection = location.Collection;
             folder = location.Parent;
             index = location.Container.IndexOf(location.Node) + (position == DropPosition.After ? 1 : 0);

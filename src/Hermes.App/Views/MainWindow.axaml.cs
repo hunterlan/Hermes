@@ -45,7 +45,9 @@ public partial class MainWindow : Window
         _sessionTimer.Tick += (_, _) =>
         {
             if (!IsQuittingAfterBug && _viewModel is { } viewModel)
+            {
                 viewModel.SaveSessionCommand.Execute(null);
+            }
         };
         Closed += (_, _) => _viewModel?.OnWindowClosed();
         Opened += OnOpened;
@@ -58,7 +60,9 @@ public partial class MainWindow : Window
     {
         base.OnPropertyChanged(change);
         if (change.Property == BoundsProperty)
+        {
             UpdateHeaderDensity(Bounds.Width);
+        }
     }
 
     private void UpdateHeaderDensity(double windowWidth) => Classes.Set("tight", windowWidth < TightHeaderWidth);
@@ -94,7 +98,10 @@ public partial class MainWindow : Window
     {
         var delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
         if (delta == 0)
+        {
             return;
+        }
+
         var maxOffsetX = Math.Max(0, TabScroller.Extent.Width - TabScroller.Viewport.Width);
         var offsetX = Math.Clamp(TabScroller.Offset.X - delta * TabStripWheelStepPixels, 0, maxOffsetX);
         TabScroller.Offset = new Vector(offsetX, TabScroller.Offset.Y);
@@ -105,7 +112,10 @@ public partial class MainWindow : Window
     private void ScrollActiveTabIntoView() => Dispatcher.UIThread.Post(() =>
     {
         if (_viewModel?.ActiveTab is not { } activeTab)
+        {
             return;
+        }
+
         var index = _viewModel.Tabs.IndexOf(activeTab);
         TabScroller.UpdateLayout();
         TabItems.ContainerFromIndex(index)?.BringIntoView();
@@ -116,15 +126,22 @@ public partial class MainWindow : Window
     private void OnPaletteChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(CommandPaletteViewModel.IsOpen) && _viewModel?.CommandPalette.IsOpen == true)
+        {
             Dispatcher.UIThread.Post(() => PaletteBox.Focus());
+        }
         else if (e.PropertyName == nameof(CommandPaletteViewModel.Selected) && _viewModel?.CommandPalette.Selected is { } selected)
+        {
             PaletteList.ScrollIntoView(selected);
+        }
     }
 
     private void OnPaletteKeyDown(object? sender, KeyEventArgs e)
     {
         if (_viewModel?.CommandPalette is not { } palette)
+        {
             return;
+        }
+
         switch (e.Key)
         {
             case Key.Down:
@@ -148,7 +165,9 @@ public partial class MainWindow : Window
     private void OnPaletteItemTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Control { DataContext: PaletteItem item })
+        {
             _viewModel?.CommandPalette.Run(item);
+        }
     }
 
     private void OnPaletteBackdropPressed(object? sender, PointerPressedEventArgs e) => _viewModel?.CommandPalette.Close();
@@ -161,7 +180,9 @@ public partial class MainWindow : Window
             return;
         }
         if (e.PropertyName != nameof(MainWindowViewModel.IsSidebarVisible) || _viewModel is null)
+        {
             return;
+        }
         // The splitter sets a pixel width on the column, so hiding the pane must collapse the column too.
         if (_viewModel.IsSidebarVisible)
         {
@@ -199,7 +220,9 @@ public partial class MainWindow : Window
     private static async Task ReportHandlerFailureAsync(string action, Exception exception)
     {
         if (App.Services?.GetService<DialogService>() is { } dialogs)
+        {
             await dialogs.ReportUnexpectedErrorAsync(action, exception);
+        }
     }
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
@@ -217,7 +240,10 @@ public partial class MainWindow : Window
     private async Task HandleClosingAsync(WindowClosingEventArgs e)
     {
         if (_viewModel is null)
+        {
             return;
+        }
+
         if (IsQuittingAfterBug)
         {
             _sessionTimer.Stop();
@@ -244,7 +270,10 @@ public partial class MainWindow : Window
                 _confirmingQuit = false;
             }
             if (!confirmed)
+            {
                 return;
+            }
+
             _quitConfirmed = true;
             Close();
             return;
@@ -252,10 +281,15 @@ public partial class MainWindow : Window
 
         _sessionTimer.Stop();
         if (_viewModel.IsSidebarVisible && SidebarColumn.ActualWidth > 0)
+        {
             _viewModel.SidebarWidth = SidebarColumn.ActualWidth;
+        }
+
         if (_viewModel.SaveSessionBeforeQuit() is not { } error || _draftLossAccepted
             || e.CloseReason == WindowCloseReason.OSShutdown)
+        {
             return;
+        }
 
         // Unsaved drafts live only in the session; without it they'd be lost without a word.
         e.Cancel = true;
@@ -293,7 +327,10 @@ public partial class MainWindow : Window
     private void OnEnvironmentListKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || EnvironmentList.SelectedItem is not EnvironmentOption option)
+        {
             return;
+        }
+
         ActivateEnvironment(option);
         e.Handled = true;
     }
@@ -301,14 +338,19 @@ public partial class MainWindow : Window
     private void OnEnvironmentListTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Control { DataContext: EnvironmentOption option })
+        {
             ActivateEnvironment(option);
+        }
     }
 
     // The picker stays open so the newly active environment's values are visible.
     private void ActivateEnvironment(EnvironmentOption option)
     {
         if (_viewModel is null)
+        {
             return;
+        }
+
         _viewModel.SelectedEnvironment = option;
         // Switching rebuilds the options, which drops the list's selection and focus.
         FocusActiveEnvironment();
@@ -319,7 +361,9 @@ public partial class MainWindow : Window
         var active = _viewModel?.EnvironmentOptions.FirstOrDefault(o => o.IsActive);
         EnvironmentList.SelectedItem = active;
         if (active is not null)
+        {
             EnvironmentList.ContainerFromItem(active)?.Focus(NavigationMethod.Directional);
+        }
     }, DispatcherPriority.Loaded);
 
     // ---- drop files anywhere to import ----
@@ -327,16 +371,23 @@ public partial class MainWindow : Window
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.Contains(DataFormat.File))
+        {
             e.DragEffects = DragDropEffects.Copy;
+        }
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (_viewModel is null || !e.DataTransfer.Contains(DataFormat.File))
+        {
             return;
+        }
+
         var files = (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
         if (files.Count > 0)
+        {
             _ = _viewModel.OpenImportCommand.ExecuteAsync(files);
+        }
     }
 
     // ---- shortcuts ----
@@ -344,7 +395,9 @@ public partial class MainWindow : Window
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (_viewModel is not { } vm)
+        {
             return;
+        }
 
         if (e.Key == Key.F1)
         {
@@ -355,7 +408,10 @@ public partial class MainWindow : Window
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
         if (!ctrl)
+        {
             return;
+        }
+
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
         switch (e.Key)
@@ -413,6 +469,8 @@ public partial class MainWindow : Window
     private static void Run(ICommand command)
     {
         if (command.CanExecute(null))
+        {
             command.Execute(null);
+        }
     }
 }

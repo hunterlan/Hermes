@@ -38,7 +38,10 @@ public sealed class DynamicValueLog
             return DynamicVariables.TryResolve(name, out value);
         }
         if (!DynamicVariables.TryResolve(name, out value))
+        {
             return false;
+        }
+
         (_values.TryGetValue(name, out var list) ? list : _values[name] = []).Add(value);
         return true;
     }

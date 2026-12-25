@@ -236,7 +236,9 @@ public sealed class CertificateFailureTests : IDisposable
     {
         var log = new CertificateFailureLog();
         for (var number = 0; number < 200; number++)
+        {
             log.Record(CreateFacts() with { Host = $"host{number}.test" });
+        }
 
         Assert.NotEqual("host0.test", log.Find("host0.test", 0)?.Host);
         Assert.Equal("host199.test", log.Find("host199.test", 0)?.Host);
@@ -395,7 +397,10 @@ public sealed class CertificateFailureTests : IDisposable
     public void Dispose()
     {
         foreach (var server in _servers)
+        {
             server.Dispose();
+        }
+
         _clients.Dispose();
     }
 }

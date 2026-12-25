@@ -82,7 +82,9 @@ public class SavedResponsesViewModelTests
     {
         var saved = ListShowing();
         for (var i = 0; i < WorkspaceRepository.MaxSavedResponses + 2; i++)
+        {
             saved.AddSaved(SavedWith(200 + i));
+        }
 
         Assert.Equal(WorkspaceRepository.MaxSavedResponses, saved.Items.Count);
         Assert.Equal(200 + WorkspaceRepository.MaxSavedResponses + 1, saved.Items[0].Saved.Response.StatusCode);

@@ -34,7 +34,9 @@ internal sealed class RedirectFollower(PreparedRequest request, Uri requestedUri
     public bool TryFollow(HttpResponseMessage response)
     {
         if (!request.FollowRedirects || _redirectCount == MaxRedirects || FindTarget(Current.Uri, response) is not { } target)
+        {
             return false;
+        }
 
         _redirectCount++;
         WithholdCredentials(target);
@@ -53,7 +55,9 @@ internal sealed class RedirectFollower(PreparedRequest request, Uri requestedUri
             // The handler never sends the Authorization headers after a redirect, not even to the same host.
             var isWithheld = isCredential && (!isSameSite || SensitiveHeaders.HasAuthenticationScheme(header.Key));
             if (isWithheld && header.Key.Length > 0 && _withheldRows.Add(header))
+            {
                 _withheldHeaders.Add(new WithheldHeader(header.Key, FormatHost(target)));
+            }
         }
     }
 
@@ -64,7 +68,10 @@ internal sealed class RedirectFollower(PreparedRequest request, Uri requestedUri
     private static bool IsSameSite(Uri from, Uri to)
     {
         if (!string.Equals(from.IdnHost, to.IdnHost, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
+
         var isUpgrade = from.Scheme == Uri.UriSchemeHttp && to.Scheme == Uri.UriSchemeHttps && from.IsDefaultPort && to.IsDefaultPort;
         return isUpgrade || (from.Scheme == to.Scheme && from.Port == to.Port);
     }
@@ -73,13 +80,20 @@ internal sealed class RedirectFollower(PreparedRequest request, Uri requestedUri
     {
         if (response.StatusCode is not (HttpStatusCode.MultipleChoices or HttpStatusCode.Moved or HttpStatusCode.Found
             or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect))
+        {
             return null;
+        }
 
         // Location is null when it is missing or can't be parsed.
         if (response.Headers.Location is not { } location || !Uri.TryCreate(current, location, out var target))
+        {
             return null;
+        }
+
         if (!SupportedSchemes.Contains(target.Scheme) || (SecureSchemes.Contains(current.Scheme) && !SecureSchemes.Contains(target.Scheme)))
+        {
             return null;
+        }
 
         // A location without a fragment keeps the one it was reached with (RFC 9110, 10.2.2).
         return current.Fragment.Length > 0 && target.Fragment.Length == 0

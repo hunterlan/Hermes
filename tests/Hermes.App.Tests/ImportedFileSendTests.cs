@@ -96,9 +96,14 @@ public sealed class ImportedFileSendTests : IDisposable
         var send = tab.Sending.SendCommand.ExecuteAsync(null);
         var dialog = await NextDialog();
         if (escape)
+        {
             dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        }
         else
+        {
             dialog.Close();
+        }
+
         await Finish(send);
 
         Assert.Equal(0, _requestsReceived);

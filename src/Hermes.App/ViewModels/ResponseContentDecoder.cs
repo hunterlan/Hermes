@@ -63,24 +63,47 @@ public static class ResponseContentDecoder
     public static string DetectLanguage(string contentType, string body)
     {
         if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
             return "json";
+        }
+
         if (contentType.Contains("html", StringComparison.OrdinalIgnoreCase))
+        {
             return "html";
+        }
+
         if (contentType.Contains("xml", StringComparison.OrdinalIgnoreCase))
+        {
             return "xml";
+        }
+
         if (contentType.Contains("javascript", StringComparison.OrdinalIgnoreCase))
+        {
             return "javascript";
+        }
+
         if (contentType.Contains("css", StringComparison.OrdinalIgnoreCase))
+        {
             return "css";
+        }
 
         // Servers often mislabel; sniff the body.
         var trimmed = body.AsSpan().TrimStart();
         if (trimmed.StartsWith("{") || trimmed.StartsWith("["))
+        {
             return "json";
+        }
+
         if (trimmed.StartsWith("<!DOCTYPE html", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
+        {
             return "html";
+        }
+
         if (trimmed.StartsWith("<"))
+        {
             return "xml";
+        }
+
         return "text";
     }
 

@@ -72,7 +72,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
             void AddPart(int count, string label)
             {
                 if (count > 0)
+                {
                     parts.Add($"{count} {label}");
+                }
             }
         }
     }
@@ -103,7 +105,10 @@ public sealed class RequestHeadersViewModel : ObservableObject
     {
         _revealState.Clear();
         foreach (var row in InheritedRows.Concat(AutomaticRows))
+        {
             row.Sensitive.Hide();
+        }
+
         Headers.HideRevealedValues();
     }
 
@@ -133,7 +138,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
         Headers.SetRowTags(model.Headers.Select(row =>
         {
             if (!resolvedByRow.TryGetValue(row, out var header))
+            {
                 return new RowTag("", "");
+            }
             // The nearest level that sets the name is the last inherited row of it (outermost first).
             var overridden = header.OverridesOuter
                 ? effective.Inherited.LastOrDefault(inherited => string.Equals(inherited.Key, header.Key, StringComparison.OrdinalIgnoreCase))
@@ -175,7 +182,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
         var name = row.Key.Trim();
         _skippedInheritedHeaders.RemoveAll(skipped => string.Equals(skipped.Trim(), name, StringComparison.OrdinalIgnoreCase));
         if (!isSent)
+        {
             _skippedInheritedHeaders.Add(name);
+        }
 
         try
         {
@@ -190,7 +199,10 @@ public sealed class RequestHeadersViewModel : ObservableObject
                 {
                     var resolved = effective.Inherited[i];
                     if (InheritedRows[i].IsOverridden)
+                    {
                         continue;
+                    }
+
                     InheritedRows[i].Update(resolved.State != HeaderState.Skipped, resolved.ReplacesAuthHeader ? ReplacesAuthTag : "",
                         resolved.ReplacesAuthHeader);
                 }
@@ -222,7 +234,10 @@ public sealed class RequestHeadersViewModel : ObservableObject
         var rows = new List<HeaderRowViewModel>();
 
         if (Uri.TryCreate(prepared.Url, UriKind.Absolute, out var uri))
+        {
             rows.Add(new HeaderRowViewModel("Host", uri.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}", AutomaticHeaderTag));
+        }
+
         foreach (var header in prepared.Headers)
         {
             var tag = prepared.OriginOf(header) switch
@@ -233,7 +248,9 @@ public sealed class RequestHeadersViewModel : ObservableObject
                 _ => null,
             };
             if (tag is null)
+            {
                 continue;
+            }
             // Auth headers are credentials whatever their name (an API key may use any header).
             var isSensitive = prepared.OriginOf(header) == PreparedHeaderOrigin.Auth || SensitiveHeaders.IsSensitiveName(header.Key);
             rows.Add(new HeaderRowViewModel(header.Key, header.Value, tag)
@@ -242,9 +259,15 @@ public sealed class RequestHeadersViewModel : ObservableObject
             });
         }
         if (model.Body.Mode is BodyMode.FormData)
+        {
             rows.Add(new HeaderRowViewModel("Content-Type", "multipart/form-data; boundary=<calculated when request is sent>", BodyHeaderTag));
+        }
+
         if (model.Body.Mode != BodyMode.None)
+        {
             rows.Add(new HeaderRowViewModel("Content-Length", "<calculated when request is sent>", BodyHeaderTag));
+        }
+
         return rows;
     }
 }

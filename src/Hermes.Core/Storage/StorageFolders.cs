@@ -9,6 +9,8 @@ internal static class StorageFolders
     public static void DeleteIfEmpty(string folder)
     {
         if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+        {
             Directory.Delete(folder);
+        }
     }
 }

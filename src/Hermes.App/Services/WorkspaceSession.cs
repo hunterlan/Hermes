@@ -26,7 +26,10 @@ internal sealed class WorkspaceSession(WorkspaceRepository repository, Workspace
             return;
         }
         if (_failureReported)
+        {
             return;
+        }
+
         _failureReported = true;
         storage.Report(error);
     }

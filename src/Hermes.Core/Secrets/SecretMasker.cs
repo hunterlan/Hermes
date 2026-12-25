@@ -29,7 +29,10 @@ public static class SecretMasker
         {
             var colon = lines[i].IndexOf(':');
             if (colon <= 0 || !SensitiveHeaders.IsSensitiveName(lines[i][..colon]))
+            {
                 continue;
+            }
+
             var value = lines[i][(colon + 1)..].Trim();
             var space = value.IndexOf(' ');
             var hasScheme = SensitiveHeaders.HasAuthenticationScheme(lines[i][..colon]) && space > 0
@@ -49,16 +52,23 @@ public static class SecretMasker
     {
         var forms = SearchForms(secrets);
         if (forms.Count == 0)
+        {
             return;
+        }
 
         string M(string text) => ReplaceForms(text, forms);
 
         request.Url = M(request.Url);
         request.RawBody = M(request.RawBody);
         foreach (var h in request.Headers)
+        {
             h.Value = M(h.Value);
+        }
+
         foreach (var f in request.FormFields)
+        {
             f.Value = M(f.Value);
+        }
     }
 
     /// <summary>
@@ -73,7 +83,10 @@ public static class SecretMasker
     {
         var masked = new StringBuilder(text);
         foreach (var form in forms)
+        {
             masked.Replace(form, Mask);
+        }
+
         return masked.ToString();
     }
 
@@ -86,7 +99,10 @@ public static class SecretMasker
         string[] forms = [secret, Uri.EscapeDataString(secret), System.Net.WebUtility.UrlEncode(secret)];
         // A '#' would end the query, leaving only part of the secret.
         if (!secret.Contains('#') && Uri.TryCreate("http://x/?" + secret, UriKind.Absolute, out var uri))
+        {
             forms = [.. forms, uri.Query[1..]];
+        }
+
         return forms;
     }
 }

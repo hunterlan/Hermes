@@ -21,9 +21,14 @@ public class StorageErrorDialogTests : IDisposable
     {
         // A click handler runs on the event; a bound command runs only through Button's own click logic.
         if (button.Command is { } command)
+        {
             command.Execute(button.CommandParameter);
+        }
         else
+        {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
         UiTestHelpers.Pump();
     }
 
@@ -221,7 +226,10 @@ public class StorageErrorDialogTests : IDisposable
         var quit = ButtonNamed(dialog, "Quit");
         Assert.Equal(left, LeftEdge(dialog, quit));
         foreach (var label in new[] { "Copy details", "Use default folder", "Choose another folder" })
+        {
             Assert.True(LeftEdge(dialog, ButtonNamed(dialog, label)) > LeftEdge(dialog, quit) + quit.Bounds.Width);
+        }
+
         Assert.True(LeftEdge(dialog, ButtonNamed(dialog, "Copy details"))
             < LeftEdge(dialog, ButtonNamed(dialog, "Use default folder")));
         dialog.Close();
@@ -330,6 +338,8 @@ public class StorageErrorDialogTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, true);
+        }
     }
 }

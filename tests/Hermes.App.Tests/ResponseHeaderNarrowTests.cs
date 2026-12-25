@@ -152,7 +152,10 @@ public class ResponseHeaderNarrowTests
         {
             Assert.Equal(0, shown.Header.Step);
             foreach (var name in new[] { "CollapseResponseButton", "ResponseLabel", "HeaderStatusTag", "TimeText", "SizeText", "SentWithEnvironment", "SideBySideButton", "StackedButton" })
+            {
                 Assert.True(IsShown(shown, name), name);
+            }
+
             Assert.False(IsShown(shown, "EarlierResponseTag"));
             AssertNothingOverlaps(shown);
             // The layout buttons sit flush right, the rest from the left.
@@ -181,7 +184,9 @@ public class ResponseHeaderNarrowTests
                 Assert.True(shown.Header.Step >= previousStep, $"The step went back from {previousStep} to {shown.Header.Step} at width {width}.");
                 previousStep = shown.Header.Step;
                 foreach (var name in NeverDropped.Where(name => name != "EarlierResponseTag"))
+                {
                     Assert.False(DropPriorityPanel.GetIsDropped(Item(shown, name)), $"{name} is dropped at width {width}.");
+                }
             }
             // Everything that can go has gone at the narrowest.
             Assert.Equal(5, shown.Header.Step);
@@ -298,7 +303,10 @@ public class ResponseHeaderNarrowTests
             {
                 Resize(shown, width);
                 foreach (var name in AllItems.Where(name => Item(shown, name).IsVisible && DropPriorityPanel.GetIsDropped(Item(shown, name))))
+                {
                     Assert.True(Item(shown, name).Bounds.X >= shown.Header.Bounds.Width, $"{name} is dropped but inside the header at width {width}.");
+                }
+
                 Assert.Equal(expected, PixelsOf(shown.Host, ChevronRegion(shown)));
             }
         }
@@ -399,7 +407,10 @@ public class ResponseHeaderNarrowTests
         try
         {
             foreach (var name in new[] { "CollapseResponseButton", "HeaderStatusTag", "SideBySideButton", "StackedButton" })
+            {
                 Assert.True(IsShown(shown, name), name);
+            }
+
             Assert.False(IsShown(shown, "SentWithEnvironment"));
             AssertNothingOverlaps(shown);
             Assert.True(Item(shown, "StackedButton").Bounds.Right <= shown.Header.Bounds.Width + 0.5);
@@ -522,7 +533,9 @@ public class ResponseHeaderNarrowTests
                 AssertNothingOverlaps(shown);
                 AssertDroppedInOrder(shown);
                 foreach (var name in new[] { "CollapseResponseButton", "HeaderStatusTag", "EarlierResponseTag", "SideBySideButton", "StackedButton" })
+                {
                     Assert.False(DropPriorityPanel.GetIsDropped(Item(shown, name)), $"{name} is dropped at width {width}.");
+                }
                 // Exactly one of the two Saved buttons is on screen.
                 Assert.NotEqual(IsShown(shown, "SavedButton"), IsShown(shown, "CompactSavedButton"));
             }
@@ -717,11 +730,16 @@ public class ResponseHeaderNarrowTests
             .ToList();
         var tag = shown.Bar.GetVisualDescendants().OfType<IconTag>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible);
         if (tag is not null)
+        {
             items.Add(("status", tag.TranslatePoint(default, BarItem(shown, "BarItems")) is { } origin ? new Rect(origin, tag.Bounds.Size) : default));
+        }
+
         foreach (var first in items)
         {
             foreach (var second in items.Where(other => string.CompareOrdinal(other.Name, first.Name) > 0))
+            {
                 Assert.False(first.Bounds.Intersects(second.Bounds), $"{first.Name} {first.Bounds} overlaps {second.Name} {second.Bounds} at width {shown.Host.Width}.");
+            }
         }
         if (items.Any(item => item.Name == "ShortcutHint"))
         {
@@ -801,8 +819,10 @@ public class ResponseHeaderNarrowTests
                 // Dropped in order: the hint, the size, the time, the label.
                 var order = new[] { "ShortcutHint", "SizeText", "TimeText", "ResponseLabel" };
                 for (var index = 1; index < order.Length; index++)
+                {
                     Assert.True(!items.Contains(order[index - 1]) || items.Contains(order[index]),
                         $"{order[index - 1]} is shown but {order[index]}, which goes after it, is not, at width {width}.");
+                }
             }
             Assert.Equal(shownCounts.OrderByDescending(count => count), shownCounts);
             Assert.Equal(["ExpandResponseButton"], ShownBarItems(shown));

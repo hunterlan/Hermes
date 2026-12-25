@@ -47,9 +47,14 @@ public sealed class OAuth2Service : IDisposable
 
         var tokenUrl = R(config.AccessTokenUrl);
         if (!Uri.TryCreate(tokenUrl, UriKind.Absolute, out var tokenUri))
+        {
             return Fail(OAuth2FailureDescriber.FromMessage("Access Token URL is missing or invalid."));
+        }
+
         if (!WebAddress.IsWeb(tokenUri))
+        {
             return Fail(OAuth2FailureDescriber.FromMessage(AccessTokenUrlSchemeMessage));
+        }
 
         var fields = new List<KeyValuePair<string, string>>();
         var scopeValue = R(config.Scope);
@@ -70,21 +75,31 @@ public sealed class OAuth2Service : IDisposable
                 var verifier = config.UsePkce ? CreateCodeVerifier() : null;
                 var code = await AuthorizeAsync(config, R, redirectUri, verifier, openBrowser, cancellationToken).ConfigureAwait(false);
                 if (code.Cancelled)
+                {
                     return new OAuth2TokenResult { IsCancelled = true };
+                }
+
                 if (code.Failure is not null)
+                {
                     return Fail(code.Failure);
+                }
+
                 fields.Add(new("grant_type", "authorization_code"));
                 fields.Add(new("code", code.Code!));
                 fields.Add(new("redirect_uri", redirectUri));
                 if (verifier is not null)
+                {
                     fields.Add(new("code_verifier", verifier));
+                }
                 // Scope is only sent with the authorization request in this flow.
                 scopeValue = "";
                 break;
         }
 
         if (scopeValue.Length > 0)
+        {
             fields.Add(new("scope", scopeValue));
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, tokenUri);
         var clientId = R(config.ClientId);
@@ -98,7 +113,9 @@ public sealed class OAuth2Service : IDisposable
         {
             fields.Add(new("client_id", clientId));
             if (clientSecret.Length > 0)
+            {
                 fields.Add(new("client_secret", clientSecret));
+            }
         }
         request.Content = new FormUrlEncodedContent(fields);
         request.Headers.Accept.ParseAdd("application/json");
@@ -134,15 +151,22 @@ public sealed class OAuth2Service : IDisposable
         {
             using var doc = JsonDocument.Parse(body);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
                 return Fail(OAuth2FailureDescriber.FromUnexpectedResponse("It answered, but not with a JSON object.", body, status));
+            }
+
             foreach (var p in doc.RootElement.EnumerateObject())
+            {
                 values[p.Name] = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : p.Value.GetRawText();
+            }
         }
         catch (JsonException)
         {
             // Some providers (e.g. GitHub without an Accept header) answer form-encoded.
             foreach (var pair in UrlUtilities.ParseQuery(body))
+            {
                 values[Uri.UnescapeDataString(pair.Key)] = Uri.UnescapeDataString(pair.Value.Replace('+', ' '));
+            }
         }
 
         if (values.TryGetValue("error", out var error))
@@ -151,7 +175,9 @@ public sealed class OAuth2Service : IDisposable
             return Fail(OAuth2FailureDescriber.FromServerError(error, description, status));
         }
         if (!values.TryGetValue("access_token", out var token) || token.Length == 0)
+        {
             return Fail(OAuth2FailureDescriber.FromUnexpectedResponse("It answered, but the answer has no access token.", body, status));
+        }
 
         DateTimeOffset? expiresAt = values.TryGetValue("expires_in", out var expires) && int.TryParse(expires, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             ? (timeProvider ?? TimeProvider.System).GetUtcNow().AddSeconds(seconds)
@@ -171,16 +197,25 @@ public sealed class OAuth2Service : IDisposable
         string? verifier, Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(resolve(config.AuthUrl), UriKind.Absolute, out var authUri))
+        {
             return new CodeResult(null, OAuth2FailureDescriber.FromMessage("Auth URL is missing or invalid."));
+        }
         // Checked before the callback listener starts and before the browser is asked to open the address.
         if (!WebAddress.IsWeb(authUri))
+        {
             return new CodeResult(null, OAuth2FailureDescriber.FromMessage(AuthUrlSchemeMessage));
+        }
+
         if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var redirect) || redirect.Scheme != Uri.UriSchemeHttp || !redirect.IsLoopback)
+        {
             return new CodeResult(null, OAuth2FailureDescriber.FromMessage("Callback URL must be a loopback address such as http://localhost:5577/callback so Hermes can receive the authorization code."));
+        }
 
         var state = resolve(config.State);
         if (state.Length == 0)
+        {
             state = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        }
 
         var query = new List<string>
         {
@@ -191,7 +226,10 @@ public sealed class OAuth2Service : IDisposable
         };
         var scope = resolve(config.Scope);
         if (scope.Length > 0)
+        {
             query.Add("scope=" + Uri.EscapeDataString(scope));
+        }
+
         if (verifier is not null)
         {
             query.Add("code_challenge=" + CreateCodeChallenge(verifier));
@@ -202,7 +240,9 @@ public sealed class OAuth2Service : IDisposable
 
         // HttpListener would start happily next to a program that holds the port on the other loopback address.
         if (LoopbackPortProbe.FindConflict(redirect.Port) is { } conflict)
+        {
             return new CodeResult(null, OAuth2FailureDescriber.FromCallbackListener(conflict, redirect.Host, redirect.Port));
+        }
 
         using var listener = new HttpListener();
         listener.Prefixes.Add($"{redirect.Scheme}://{redirect.Host}:{redirect.Port}/");
@@ -232,7 +272,10 @@ public sealed class OAuth2Service : IDisposable
             catch (Exception) when (timeout.IsCancellationRequested)
             {
                 if (cancellationToken.IsCancellationRequested)
+                {
                     return new CodeResult(null, null, Cancelled: true);
+                }
+
                 var message = receivedWrongState ? WrongStateTimeoutMessage : AuthorizationTimeoutMessage;
                 return new CodeResult(null, OAuth2FailureDescriber.FromMessage(message, offerRetry: true));
             }
@@ -265,7 +308,10 @@ public sealed class OAuth2Service : IDisposable
     private static CodeResult ReadAuthorizationResponse(NameValueCollection parameters)
     {
         if (parameters["error"] is { } error)
+        {
             return new CodeResult(null, OAuth2FailureDescriber.FromAuthorizationError(error, parameters["error_description"]));
+        }
+
         return parameters["code"] is { Length: > 0 } code
             ? new CodeResult(code, null)
             : new CodeResult(null, OAuth2FailureDescriber.FromMessage("Authorization response did not contain a code."));

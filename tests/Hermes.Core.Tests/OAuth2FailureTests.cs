@@ -33,7 +33,9 @@ public sealed class OAuth2FailureTests : IDisposable
     private static void AssertNoTypeNames(RequestFailure failure)
     {
         foreach (var typeName in TypeNames)
+        {
             Assert.DoesNotContain(typeName, VisibleText(failure));
+        }
     }
 
     [Fact]

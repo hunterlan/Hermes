@@ -38,7 +38,10 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
         Items.Clear();
         Items.Add(new EnvironmentItemViewModel(_workspace.Globals, isGlobals: true, isActive: false, CommitRenameAsync));
         foreach (var env in _workspace.Environments)
+        {
             Items.Add(new EnvironmentItemViewModel(env, isGlobals: false, isActive: env == _workspace.ActiveEnvironment, CommitRenameAsync));
+        }
+
         ApplyFilter();
         SelectedItem = Items.FirstOrDefault(i => i.Model.Id == selected);
     }
@@ -46,14 +49,18 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
     private void ApplyFilter()
     {
         foreach (var item in Items)
+        {
             item.IsVisible = Filter.Length == 0 || item.IsGlobals || item.Name.Contains(Filter.Trim(), StringComparison.CurrentCultureIgnoreCase);
+        }
     }
 
     [RelayCommand]
     private async Task Open(EnvironmentItemViewModel? item)
     {
         if (item is not null)
+        {
             await _host.OpenEnvironmentAsync(item.Model);
+        }
     }
 
     [RelayCommand]
@@ -74,7 +81,9 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
     private void Rename(EnvironmentItemViewModel? item)
     {
         if (item is { IsGlobals: false })
+        {
             item.IsRenaming = true;
+        }
     }
 
     /// <summary>Ends an inline rename: saves the new name, or puts the old one back when that fails.</summary>
@@ -83,11 +92,16 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
         item.IsRenaming = false;
         name = name?.Trim();
         if (string.IsNullOrEmpty(name) || name == item.Model.Name)
+        {
             return;
+        }
+
         var previousName = item.Model.Name;
         item.Model.Name = name;
         if (await _workspace.SaveEnvironmentAsync(item.Model))
+        {
             return;
+        }
         // Not on disk, so the old name stays everywhere.
         item.Model.Name = previousName;
     }
@@ -96,7 +110,10 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
     private async Task Duplicate(EnvironmentItemViewModel? item)
     {
         if (item is null)
+        {
             return;
+        }
+
         var copy = ModelCloner.Clone(item.Model);
         copy.Id = Guid.NewGuid();
         copy.Name = item.Model.Name + " Copy";
@@ -107,31 +124,49 @@ public sealed partial class EnvironmentsPaneViewModel : ObservableObject
     private async Task Delete(EnvironmentItemViewModel? item)
     {
         if (item is not { IsGlobals: false })
+        {
             return;
+        }
+
         if (!await _dialogs.ConfirmAsync($"Delete \"{item.Name}\"?", "This environment and its variables will be permanently deleted."))
+        {
             return;
+        }
+
         if (await _workspace.DeleteEnvironmentAsync(item.Model))
+        {
             _host.CloseTabsFor([item.Model.Id]);
+        }
     }
 
     [RelayCommand]
     private void SetActive(EnvironmentItemViewModel? item)
     {
         if (item is { IsGlobals: false })
+        {
             _workspace.ActiveEnvironment = item.IsActive ? null : item.Model;
+        }
     }
 
     [RelayCommand]
     private async Task Export(EnvironmentItemViewModel? item)
     {
         if (item is null)
+        {
             return;
+        }
+
         var suffix = item.IsGlobals ? "postman_globals" : "postman_environment";
         var model = ModelCloner.Clone(item.Model);
         if (SecretFields.Strip(model).Count > 0 && await _dialogs.AskIncludeSecretsAsync())
+        {
             model = item.Model;
+        }
+
         if (await _dialogs.SaveFileAsync("Export environment", $"{item.Name}.{suffix}.json", ".json") is { } path)
+        {
             await WriteExportAsync(model, item.IsGlobals, path);
+        }
     }
 
     /// <summary>Writes the Postman export of <paramref name="model"/> to <paramref name="path"/>. When that fails the reason is shown and this returns false.</summary>

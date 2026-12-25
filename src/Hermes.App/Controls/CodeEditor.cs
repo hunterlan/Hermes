@@ -136,15 +136,23 @@ public sealed class CodeEditor : UserControl
         }
         _editor.Background = Brushes.Transparent;
         if (this.TryFindResource("TextPrimaryBrush", ActualThemeVariant, out var fg) && fg is IBrush brush)
+        {
             _editor.Foreground = brush;
+        }
+
         if (this.TryFindResource("TextTertiaryBrush", ActualThemeVariant, out var ln) && ln is IBrush lineNumbers)
+        {
             _editor.LineNumbersForeground = lineNumbers;
+        }
     }
 
     private void ApplyLanguage()
     {
         if (_textMate is null || _registry is null)
+        {
             return;
+        }
+
         var languageId = Language switch
         {
             "json" => "json",
@@ -177,7 +185,10 @@ public sealed class CodeEditor : UserControl
         if (change.Property == TextProperty)
         {
             if (_updatingFromEditor)
+            {
                 return;
+            }
+
             var text = change.GetNewValue<string?>() ?? "";
             if (_editor.Text != text)
             {
@@ -261,8 +272,12 @@ public sealed class CodeEditor : UserControl
 
         _foldings ??= FoldingManager.Install(_editor.TextArea);
         if (Language is "xml" or "html")
+        {
             new XmlFoldingStrategy().UpdateFoldings(_foldings, _editor.Document);
+        }
         else
+        {
             BraceFoldingStrategy.UpdateFoldings(_foldings, _editor.Document);
+        }
     }
 }

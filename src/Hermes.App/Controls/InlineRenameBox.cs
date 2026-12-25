@@ -18,7 +18,9 @@ public sealed class InlineRenameBox : TextBox
         IsVisibleProperty.Changed.AddClassHandler<InlineRenameBox>((box, change) =>
         {
             if (change.GetNewValue<bool>())
+            {
                 box.BeginEditing();
+            }
         });
     }
 
@@ -29,7 +31,9 @@ public sealed class InlineRenameBox : TextBox
         base.OnAttachedToVisualTree(e);
         // A row realised after the rename started never sees IsVisible change, so start editing here too.
         if (IsVisible && DataContext is IRenamable { IsRenaming: true })
+        {
             BeginEditing();
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -48,7 +52,9 @@ public sealed class InlineRenameBox : TextBox
     {
         base.OnLostFocus(e);
         if (DataContext is IRenamable { IsRenaming: true } renamable)
+        {
             renamable.CommitRenameCommand.Execute(Text);
+        }
     }
 
     private void BeginEditing()

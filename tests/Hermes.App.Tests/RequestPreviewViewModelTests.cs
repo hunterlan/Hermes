@@ -23,7 +23,10 @@ public class RequestPreviewViewModelTests
         public HttpRequestModel BuildModel()
         {
             if (FailsToBuild)
+            {
                 throw new InvalidOperationException("The request can't be built.");
+            }
+
             var copy = ModelCloner.Clone(Model);
             copy.Id = RequestId;
             return copy;

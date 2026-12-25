@@ -15,7 +15,10 @@ public static class CorruptFile
     {
         var target = path + Extension;
         for (var attempt = 2; File.Exists(target); attempt++)
+        {
             target = $"{path}{Extension}{attempt}";
+        }
+
         File.Move(path, target);
         return target;
     }

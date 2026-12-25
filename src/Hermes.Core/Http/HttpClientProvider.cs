@@ -48,7 +48,10 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
             ConnectTimeout = connectTimeout ?? DefaultConnectTimeout,
         };
         if (useCookies)
+        {
             handler.CookieContainer = Cookies;
+        }
+
         handler.SslOptions.RemoteCertificateValidationCallback = verifySsl ? ValidateAndRecord : (_, _, _, _) => true;
         return handler;
     }
@@ -66,12 +69,19 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
             _ => null,
         };
         if (host is null)
+        {
             return policyErrors == SslPolicyErrors.None;
+        }
 
         if (policyErrors == SslPolicyErrors.None)
+        {
             CertificateFailures.Clear(host);
+        }
         else if (CertificateFacts.Capture(host, certificate, chain, policyErrors) is { } facts)
+        {
             CertificateFailures.Record(facts);
+        }
+
         return policyErrors == SslPolicyErrors.None;
     }
 
@@ -81,8 +91,12 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
     public void DeleteCookie(Cookie cookie)
     {
         foreach (Cookie c in Cookies.GetAllCookies())
+        {
             if (c.Name == cookie.Name && c.Domain == cookie.Domain && c.Path == cookie.Path)
+            {
                 c.Expired = true;
+            }
+        }
     }
 
     /// <summary>
@@ -92,13 +106,18 @@ public sealed class HttpClientProvider(bool useCookies = true, TimeSpan? connect
     public void ClearCookies()
     {
         foreach (Cookie c in Cookies.GetAllCookies())
+        {
             c.Expired = true;
+        }
     }
 
     public void Dispose()
     {
         foreach (var client in _clients.Values)
+        {
             client.Dispose();
+        }
+
         _clients.Clear();
     }
 }

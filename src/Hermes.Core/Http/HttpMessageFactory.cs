@@ -21,7 +21,9 @@ public static class HttpMessageFactory
     public static HttpRequestMessage Create(PreparedRequest request)
     {
         if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
             throw new UriFormatException($"Invalid URL: {request.Url}");
+        }
 
         return Create(request, new RequestHop(uri, new HttpMethod(request.Method), HasBody: true, new HashSet<KeyValueItem>()));
     }
@@ -43,21 +45,34 @@ public static class HttpMessageFactory
             {
                 // A row whose name is empty (a variable that resolved to nothing) is left out, as it always was.
                 if (header.Key.Length == 0 || hop.WithheldRows.Contains(header))
+                {
                     continue;
+                }
+
                 if (!IsHeaderName(header.Key))
+                {
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.Name);
+                }
                 // A line break in a value would end the header early and start another one.
                 if (header.Value.Any(character => char.IsControl(character) && character != '\t'))
+                {
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.Value);
+                }
+
                 if (header.Value.Any(character => character > MaxAscii))
+                {
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.NonAsciiValue);
+                }
 
                 bool added;
                 if (ContentHeaderNames.Contains(header.Key))
                 {
                     // Length is computed from the actual content.
                     if (!hop.HasBody || string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))
+                    {
                         continue;
+                    }
+
                     message.Content ??= new ByteArrayContent([]);
                     message.Content.Headers.Remove(header.Key);
                     added = message.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
@@ -68,12 +83,16 @@ public static class HttpMessageFactory
                 }
 
                 if (!added)
+                {
                     throw new InvalidHeaderException(header.Key, header.Value, InvalidHeaderProblem.Value);
+                }
             }
 
             // Chunked describes the body; without one the client refuses to send it.
             if (!hop.HasBody && message.Headers.TransferEncodingChunked == true)
+            {
                 message.Headers.TransferEncodingChunked = false;
+            }
         }
         catch
         {
@@ -105,7 +124,10 @@ public static class HttpMessageFactory
                         if (field.Kind == KeyValueKind.File)
                         {
                             if (field.Value.Length == 0)
+                            {
                                 continue;
+                            }
+
                             var file = new StreamContent(OpenBodyFile(field.Value));
                             file.Headers.ContentType = new MediaTypeHeaderValue(MimeTypes.FromFileName(field.Value));
                             multipart.Add(file, Quote(field.Key), Quote(Path.GetFileName(field.Value)));
@@ -126,7 +148,10 @@ public static class HttpMessageFactory
 
             case BodyMode.Binary:
                 if (string.IsNullOrEmpty(request.BinaryFilePath))
+                {
                     return null;
+                }
+
                 return new StreamContent(OpenBodyFile(request.BinaryFilePath));
 
             default:

@@ -19,7 +19,9 @@ public sealed class RequestSaveService(WorkspaceService workspace, DialogService
         while (await workspace.TrySaveCollectionAsync(location.Collection) is { } error)
         {
             if (await dialogs.ShowSaveFailedAsync(error))
+            {
                 continue;
+            }
             // Not on disk, so not in the collection either.
             location.Container[location.Container.IndexOf(model)] = previous;
             return false;
@@ -38,7 +40,9 @@ public sealed class RequestSaveService(WorkspaceService workspace, DialogService
             while (await workspace.TryAddNodeAsync(target.Collection, target.Folder, model) is { } error)
             {
                 if (!await dialogs.ShowSaveFailedAsync(error))
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -47,7 +51,10 @@ public sealed class RequestSaveService(WorkspaceService workspace, DialogService
         while (await workspace.TryAddCollectionAsync(target.Collection) is { } collectionError)
         {
             if (await dialogs.ShowSaveFailedAsync(collectionError))
+            {
                 continue;
+            }
+
             target.Collection.Items.Remove(model);
             return false;
         }

@@ -61,9 +61,15 @@ public sealed class VariableScope
     public bool TryGetDisplay(string key, out string value)
     {
         if (!_values.TryGetValue(key, out value!))
+        {
             return false;
+        }
+
         if (IsSecret(key))
+        {
             value = MaskedValue;
+        }
+
         return true;
     }
 

@@ -90,15 +90,24 @@ public class DropPriorityPanel : Panel
             var isShown = items[index].IsShownAt(_plan.Step);
             SetDropped(child, !isShown);
             if (!isShown)
+            {
                 continue;
+            }
+
             if (index == _plan.ShrunkItemIndex)
+            {
                 child.Measure(new Size(items[index].NaturalWidth - _plan.ShrinkAmount, availableSize.Height));
+            }
+
             width += child.DesiredSize.Width;
         }
         var hasBothGroups = Children.Any(child => !GetIsDropped(child) && !GetIsEndAligned(child) && child.DesiredSize.Width > 0)
             && Children.Any(child => !GetIsDropped(child) && GetIsEndAligned(child) && child.DesiredSize.Width > 0);
         if (hasBothGroups)
+        {
             width += GroupSpacing;
+        }
+
         return new Size(double.IsInfinity(availableSize.Width) ? width : Math.Min(width, availableSize.Width), height);
     }
 
@@ -123,7 +132,10 @@ public class DropPriorityPanel : Panel
 
         // Past the clipped right edge: a zero-size rect can't shrink a child with a fixed size.
         foreach (var child in Children.Where(GetIsDropped))
+        {
             child.Arrange(new Rect(finalSize.Width, 0, child.DesiredSize.Width, finalSize.Height));
+        }
+
         return finalSize;
     }
 

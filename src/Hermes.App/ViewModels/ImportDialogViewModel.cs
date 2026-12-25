@@ -27,8 +27,13 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
     public void AddFiles(IEnumerable<string> paths)
     {
         foreach (var path in paths)
+        {
             if (!Files.Contains(path))
+            {
                 Files.Add(path);
+            }
+        }
+
         OnPropertyChanged(nameof(HasFiles));
         ImportCommand.NotifyCanExecuteChanged();
     }
@@ -65,7 +70,9 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
             }
         }
         if (Text.Trim().Length > 0)
+        {
             ImportService.ImportText(Text, result);
+        }
 
         if (result.IsEmpty)
         {
@@ -84,7 +91,10 @@ public sealed partial class ImportDialogViewModel(DialogService dialogs) : Obser
     {
         Errors.Clear();
         foreach (var error in errors)
+        {
             Errors.Add(error);
+        }
+
         OnPropertyChanged(nameof(HasErrors));
         OnPropertyChanged(nameof(HasDetails));
     }

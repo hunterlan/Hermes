@@ -61,7 +61,10 @@ public sealed class DialogFooter : ContentControl
     {
         base.OnPropertyChanged(change);
         if (change.Property != CloseButtonTextProperty && change.Property != CloseButtonOnLeadingProperty)
+        {
             return;
+        }
+
         var hasText = !string.IsNullOrEmpty(CloseButtonText);
         SetValue(ShowsTrailingCloseButtonProperty, hasText && !CloseButtonOnLeading);
         SetValue(ShowsLeadingCloseButtonProperty, hasText && CloseButtonOnLeading);
@@ -79,7 +82,10 @@ public sealed class DialogFooter : ContentControl
     private void Detach(ref Button? button)
     {
         if (button is not null)
+        {
             button.Click -= OnCloseClick;
+        }
+
         button = null;
     }
 
@@ -87,7 +93,10 @@ public sealed class DialogFooter : ContentControl
     {
         var button = e.NameScope.Find<Button>(name);
         if (button is not null)
+        {
             button.Click += OnCloseClick;
+        }
+
         return button;
     }
 

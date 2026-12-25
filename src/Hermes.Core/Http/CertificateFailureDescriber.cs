@@ -68,11 +68,17 @@ public static class CertificateFailureDescriber
         {
             // The flag covers every certificate in the chain; the dates here are the leaf's, so they decide the wording.
             if (facts.NotBefore > now)
+            {
                 return new CertificateClassification(RequestFailureKind.CertificateExpired, "Certificate isn't valid yet",
                     $"The certificate for {facts.Host} isn't valid until {FormatDate(facts.NotBefore)}.");
+            }
+
             if (facts.NotAfter < now)
+            {
                 return new CertificateClassification(RequestFailureKind.CertificateExpired, "Certificate expired",
                     $"The certificate for {facts.Host} expired on {FormatDate(facts.NotAfter)}.");
+            }
+
             return new CertificateClassification(RequestFailureKind.CertificateExpired, "A certificate in the chain has expired",
                 $"The certificate for {facts.Host} is valid, but one of the certificates it depends on has expired or isn't valid yet.");
         }
@@ -115,7 +121,9 @@ public static class CertificateFailureDescriber
         foreach (var flag in Enum.GetValues<X509ChainStatusFlags>())
         {
             if (flag != X509ChainStatusFlags.NoError && facts.ChainStatus.HasFlag(flag))
+            {
                 checks.Add(flag.ToString());
+            }
         }
 
         // The chain flags say more than "there were chain errors", so that one is only listed when nothing else is.
@@ -123,11 +131,16 @@ public static class CertificateFailureDescriber
         foreach (var error in new[] { SslPolicyErrors.RemoteCertificateNameMismatch, SslPolicyErrors.RemoteCertificateNotAvailable })
         {
             if (policyErrors.HasFlag(error))
+            {
                 checks.Add(error.ToString());
+            }
         }
 
         if (checks.Count == 0 && facts.PolicyErrors != SslPolicyErrors.None)
+        {
             checks.Add(facts.PolicyErrors.ToString());
+        }
+
         return string.Join(", ", checks);
     }
 

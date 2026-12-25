@@ -21,7 +21,9 @@ public sealed class DisposeAppServicesAttribute : BeforeAfterTestAttribute
     {
         // No Avalonia test has started an app yet.
         if (App.Services is not IDisposable services)
+        {
             return;
+        }
 
         // Avalonia tests run After on the headless UI thread, the only thread with a dispatcher.
         // Plain [Fact] tests run in parallel on other threads and own no app, but App.Services
@@ -32,7 +34,9 @@ public sealed class DisposeAppServicesAttribute : BeforeAfterTestAttribute
         // then makes that thread the UI thread, so the next Avalonia test fails to start
         // ("a different thread owns it"). FromThread only looks; it never creates a dispatcher.
         if (Dispatcher.FromThread(Thread.CurrentThread) is not { } uiThread || uiThread != Dispatcher.UIThread)
+        {
             return;
+        }
 
         // A layout pass still queued by the test attaches views that look the container up,
         // so run it before disposing.

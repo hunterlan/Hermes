@@ -12,7 +12,10 @@ internal static class VariableCycles
     {
         var search = new Search(values);
         foreach (var name in values.Keys)
+        {
             search.Visit(name);
+        }
+
         return search.Cyclic.ToFrozenSet(StringComparer.Ordinal);
     }
 
@@ -31,7 +34,10 @@ internal static class VariableCycles
         public void Visit(string root)
         {
             if (_visited.ContainsKey(root))
+            {
                 return;
+            }
+
             Enter(root);
             while (_path.TryPeek(out var node))
             {
@@ -39,17 +45,27 @@ internal static class VariableCycles
                 {
                     var reference = node.References[node.Next++];
                     if (!_visited.TryGetValue(reference, out var target))
+                    {
                         Enter(reference);
+                    }
                     else if (target.InComponent)
+                    {
                         node.LowLink = Math.Min(node.LowLink, target.Index);
+                    }
+
                     continue;
                 }
 
                 _path.Pop();
                 if (_path.TryPeek(out var parent))
+                {
                     parent.LowLink = Math.Min(parent.LowLink, node.LowLink);
+                }
+
                 if (node.LowLink == node.Index)
+                {
                     CloseComponent(node);
+                }
             }
         }
 
@@ -76,7 +92,9 @@ internal static class VariableCycles
                 member = _component.Pop();
                 member.InComponent = false;
                 if (isCycle)
+                {
                     Cyclic.Add(member.Name);
+                }
             }
             while (member != root);
         }

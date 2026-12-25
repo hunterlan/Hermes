@@ -30,7 +30,9 @@ public sealed class RequestSendService(WorkspaceService workspace, IRequestExecu
     public async Task<SavedResponse?> RecordAsync(CompletedSend send, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
+        {
             return null;
+        }
 
         // Responses are kept with saved requests, so reopening shows the last result and earlier ones.
         // The saved copy has credentials masked; the one on screen stays exact. It is written off the UI thread.

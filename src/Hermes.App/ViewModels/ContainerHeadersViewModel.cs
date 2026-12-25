@@ -44,7 +44,10 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     {
         _revealState.Clear();
         foreach (var row in InheritedRows)
+        {
             row.Sensitive.Hide();
+        }
+
         Headers.HideRevealedValues();
     }
 
@@ -110,7 +113,9 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     private void Recompute()
     {
         if (Locate() is not { } location)
+        {
             throw new InvalidOperationException("The container is no longer in the workspace.");
+        }
 
         var ownRows = Headers.ToModels();
         var effective = ContainerHeaderResolver.Resolve(ownRows, location.Outer, location.OuterCollection);
@@ -141,9 +146,15 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
     private ContainerLocation? Locate()
     {
         if (_services.Workspace.FindCollection(_containerId) is { } collection)
+        {
             return new ContainerLocation(collection, null, [], null);
+        }
+
         if (_services.Workspace.Find(_containerId) is { Node: FolderModel folder } location)
+        {
             return new ContainerLocation(location.Collection, location.Collection, location.Ancestors, folder);
+        }
+
         return null;
     }
 
@@ -155,7 +166,9 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
         Headers.SetRowTags(ownRows.Select(row =>
         {
             if (!resolvedByRow.TryGetValue(row, out var header))
+            {
                 return new RowTag(!row.Enabled && row.Key.Trim().Length > 0 ? OffTagText : "", "");
+            }
             // The nearest outer level that sets the name is the last inherited row of it (outermost first).
             var overridden = header.OverridesOuter
                 ? effective.Inherited.LastOrDefault(h => string.Equals(h.Key, header.Key, StringComparison.OrdinalIgnoreCase))
@@ -194,10 +207,16 @@ public sealed partial class ContainerHeadersViewModel : ObservableObject
 
         var text = $"Applies to {Plural(usage.RequestCount, "request")}";
         if (usage.SubfolderCount > 0)
+        {
             text += $" in {Plural(usage.SubfolderCount, "subfolder")}";
+        }
+
         text += ".";
         if (usage.Overriding.Count > 0)
+        {
             text += $" {Plural(usage.Overriding.Count, "request")} {(usage.Overriding.Count == 1 ? "overrides" : "override")} {string.Join(", ", usage.OverriddenNames)}.";
+        }
+
         UsageText = text;
     }
 

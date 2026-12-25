@@ -15,8 +15,10 @@ public sealed class BackgroundWriter
     public void Enqueue(Action write)
     {
         lock (_gate)
+        {
             _tail = _tail.ContinueWith(_ => Run(write), CancellationToken.None,
                 TaskContinuationOptions.None, TaskScheduler.Default);
+        }
     }
 
     /// <summary>
@@ -41,7 +43,9 @@ public sealed class BackgroundWriter
     public Task FlushAsync()
     {
         lock (_gate)
+        {
             return _tail;
+        }
     }
 
     private void Run(Action write)

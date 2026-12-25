@@ -70,7 +70,10 @@ public sealed class LocalHttpsServer : IDisposable
         {
             var read = await stream.ReadAsync(buffer, _stop.Token);
             if (read == 0)
+            {
                 return;
+            }
+
             received.Append(Encoding.ASCII.GetString(buffer, 0, read));
         }
     }

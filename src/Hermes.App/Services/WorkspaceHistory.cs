@@ -82,7 +82,10 @@ internal sealed class WorkspaceHistory : IDisposable
         Dispatcher.UIThread.Post(() =>
         {
             if (_disposed)
+            {
                 return;
+            }
+
             ApplyRetention();
             _dayChangeTimer.Change(UntilNextMidnight(), Timeout.InfiniteTimeSpan);
         });

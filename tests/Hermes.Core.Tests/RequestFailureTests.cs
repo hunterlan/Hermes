@@ -442,7 +442,10 @@ public sealed class RequestFailureTests : IDisposable
 
         // Some networks refuse the address at once; then the connect timeout was never involved.
         if (!failure.Details.Single(detail => detail.Label == "Error").Value.Contains(nameof(TimeoutException)))
+        {
             Assert.Skip("The network answered 10.255.255.1 at once, so the connect timeout path was not exercised.");
+        }
+
         Assert.Equal(RequestFailureKind.ConnectionFailed, failure.Kind);
     }
 

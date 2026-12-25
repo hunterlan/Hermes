@@ -115,7 +115,10 @@ public sealed class WorkspaceService : IDisposable
     {
         var ancestors = new List<FolderModel>();
         if (folder is not null && Find(folder.Id) is { } location)
+        {
             ancestors.AddRange(location.Ancestors);
+        }
+
         return new RequestContext
         {
             Collection = collection,

@@ -80,7 +80,9 @@ public sealed partial class RequestFailureActionRouter(
         }
 
         if (await dialogs.PickFileAsync("Select file") is { } picked)
+        {
             UseChosenBodyFile(picked, unreadablePath);
+        }
     }
 
     /// <summary>
@@ -92,7 +94,10 @@ public sealed partial class RequestFailureActionRouter(
     {
         var replaced = body.UseChosenBodyFile(picked, unreadablePath);
         if (!replaced)
+        {
             sections.RevealBody();
+        }
+
         return replaced;
     }
 }
