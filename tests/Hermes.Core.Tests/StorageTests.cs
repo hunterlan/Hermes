@@ -22,6 +22,37 @@ public class StorageTests : IDisposable
     }
 
     [Fact]
+    public void A_lock_file_that_cannot_be_opened_for_another_reason_is_not_taken_for_another_window()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows needs a privilege to create symbolic links.");
+        Directory.CreateDirectory(_dir);
+        // A link that points at itself: opening it fails with "too many levels of symbolic links", not "in use".
+        File.CreateSymbolicLink(DataFolderLock.FileFor(_dir), DataFolderLock.FileFor(_dir));
+
+        var failure = Assert.ThrowsAny<IOException>(() => DataFolderLock.TryAcquire(_dir));
+
+        Assert.NotEqual(StorageErrorKind.FileInUse, StorageErrorDescriber.Classify(failure));
+        var error = StorageErrorDescriber.Describe(failure, _dir, "Data folder", StorageOperation.Use,
+            target: StorageTarget.Folder);
+        Assert.DoesNotContain("another", error.Summary + error.NextStep, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_lock_held_by_another_process_is_reported_as_in_use()
+    {
+        // The same open the lock does, so what .NET throws for a held lock on this system is what Classify sees.
+        Directory.CreateDirectory(_dir);
+        using var holder = new FileStream(DataFolderLock.FileFor(_dir), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+            FileShare.None);
+
+        var failure = Assert.ThrowsAny<IOException>(() =>
+            new FileStream(DataFolderLock.FileFor(_dir), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+
+        Assert.Equal(StorageErrorKind.FileInUse, StorageErrorDescriber.Classify(failure));
+        Assert.Null(DataFolderLock.TryAcquire(_dir));
+    }
+
+    [Fact]
     public async Task A_save_waits_for_a_reader_that_briefly_holds_the_file()
     {
         var path = Path.Combine(_dir, "held.json");
