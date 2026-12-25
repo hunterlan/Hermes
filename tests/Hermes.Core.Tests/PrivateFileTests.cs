@@ -45,8 +45,7 @@ public class PrivateFileTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), NoUnixModes);
         var modes = new List<UnixFileMode>();
 
-        JsonFileStore.WriteLines(Path.Combine(_dir, "history.jsonl"), RecordingTempModes(modes),
-            HermesJsonContext.Default.HistoryEntry);
+        JsonFileStore.WriteLines(Path.Combine(_dir, "history.jsonl"), RecordingTempModes(modes));
 
         Assert.Equal([PrivateFile], modes);
     }
@@ -83,10 +82,10 @@ public class PrivateFileTests : IDisposable
     }
 
     // Looks at the folder from inside the write, when only the temp file is there.
-    private IEnumerable<HistoryEntry> RecordingTempModes(List<UnixFileMode> modes)
+    private IEnumerable<ReadOnlyMemory<byte>> RecordingTempModes(List<UnixFileMode> modes)
     {
         modes.AddRange(Directory.GetFiles(_dir, "*.tmp").Select(File.GetUnixFileMode));
-        yield return new HistoryEntry();
+        yield return "{}"u8.ToArray();
     }
 
     // As an earlier version left them; set outright so the umask doesn't matter.

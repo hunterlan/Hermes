@@ -111,7 +111,21 @@ A rename that can't be saved names the old name and the new one, for example `Co
 When Hermes can't start because of the data folder, **Quit** is at the left of the dialog, apart from **Copy details**,
 **Use default folder** and **Choose another folder**.
 
-A damaged line in a history file is skipped and reported once; the other entries load normally.
+### History entries that can't be read
+
+A history file holds one entry per line. When Hermes can't read a line, the other entries load normally and the dialog
+names the file and the line. Either the line isn't valid JSON, often because a crash cut it short, or it isn't in the
+form Hermes expects, for example because a newer version of Hermes wrote it. You choose what happens to it:
+
+- **Fix it:** choose **Reveal file**, repair the line in a text editor and save the file. Then choose **Check again**.
+  If Hermes can read the entry now, it appears in History without a restart.
+- **Delete it:** choose **Delete entry**. Only that line is removed. With several unreadable entries you can delete all
+  of them at once.
+
+If you close the dialog without choosing, the entry stays in the file and Hermes asks again at the next start. If a
+newer version wrote it, you can also leave it and go back to that version.
+
+Clearing the history, or the history setting that removes old days, deletes unreadable entries too.
 
 ### When saving fails
 

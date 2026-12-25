@@ -25,6 +25,28 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <StackPanel DataContext="{Binding UnreadableHistory}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                    x:DataType="vm:UnreadableHistoryViewModel" Spacing="{StaticResource Spacing12}">
+          <TextBlock Classes="secondary" Text="{Binding NextStep}" TextWrapping="Wrap" IsVisible="{Binding HasNextStep}" />
+          <ItemsControl ItemsSource="{Binding Shown}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:UnreadableEntryViewModel">
+                <StackPanel Spacing="{StaticResource Spacing6}" Margin="0,0,0,12">
+                  <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                  <TextBlock Classes="secondary" Text="{Binding Outcome}" TextWrapping="Wrap" IsVisible="{Binding HasOutcome}" />
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Spacing8}" IsVisible="{Binding IsPending}">
+                    <Button Classes="outline" Content="Reveal file" Command="{Binding RevealCommand}" />
+                    <Button Classes="outline" Content="Check again" Command="{Binding CheckAgainCommand}" />
+                    <Button Classes="outline" Content="Delete entry" Command="{Binding DeleteCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="secondary" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+          <Button Classes="outline" Content="{Binding DeleteAllText}" Command="{Binding DeleteAllCommand}"
+                  IsVisible="{Binding CanDeleteAll}" />
+        </StackPanel>
         <c:CollapsibleSection Header="Details">
           <TextBox Classes="mono" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
                    Text="{Binding DetailsText, Mode=OneWay}" Background="{DynamicResource BgCodeBrush}" />

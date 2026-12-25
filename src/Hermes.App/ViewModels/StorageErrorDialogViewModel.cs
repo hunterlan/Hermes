@@ -5,13 +5,21 @@ using Hermes.Core.Storage;
 namespace Hermes.App.ViewModels;
 
 /// <summary>The errors shown by the storage error dialog, and its Details / Copy details.</summary>
+/// <param name="errors">The errors to show.</param>
+/// <param name="reveal">Shows a file or folder in the file manager.</param>
+/// <param name="copy">Puts text on the clipboard.</param>
+/// <param name="unreadableHistory">The errors about history entries, which have choices of their own, or null.</param>
 public sealed partial class StorageErrorDialogViewModel(
     IReadOnlyList<StorageError> errors,
     Func<string, Task> reveal,
-    Func<string, Task> copy) : ObservableObject
+    Func<string, Task> copy,
+    UnreadableHistoryViewModel? unreadableHistory = null) : ObservableObject
 {
     public IReadOnlyList<StorageErrorItemViewModel> Items { get; } =
-        errors.Select(error => new StorageErrorItemViewModel(error, reveal)).ToList();
+        errors.Where(error => unreadableHistory is null || error.Line is null)
+            .Select(error => new StorageErrorItemViewModel(error, reveal)).ToList();
+
+    public UnreadableHistoryViewModel? UnreadableHistory { get; } = unreadableHistory;
 
     /// <summary>The raw text of every error, separated by blank lines.</summary>
     public string DetailsText { get; } = string.Join("\n\n", errors.Select(error => error.Details));

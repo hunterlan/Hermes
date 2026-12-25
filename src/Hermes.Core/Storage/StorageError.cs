@@ -20,6 +20,9 @@ public sealed record StorageError(
     string? Location = null,
     bool CanMoveAside = false)
 {
+    /// <summary>The line concerned when this is about one line of <see cref="Location"/>, which the user can fix or delete.</summary>
+    public UnreadableLine? Line { get; init; }
+
     /// <summary>The summary followed by the next step, as one text.</summary>
     public string Message => NextStep is null ? Summary : $"{Summary} {NextStep}";
 

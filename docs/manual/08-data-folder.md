@@ -9,7 +9,7 @@ settings.json              app settings
 collections/{id}.json      one file per collection
 environments/{id}.json     one file per environment
 globals.json               global variables
-history/yyyy-MM-dd.json    request history, one file per day
+history/yyyy-MM-dd.jsonl   request history, one file per day
 responses/{requestId}.json last responses of a saved request
 session.json               open tabs, drafts, active environment
 workspace.json             the data folder's id and last known path
@@ -39,8 +39,8 @@ Files you export or save through a file dialog are yours, and get your system's 
 ## When a file can't be read
 
 A file that is damaged or locked is reported when Hermes starts, naming the collection or environment. You can
-reveal the file in your file manager, or move a corrupt one aside (it is renamed to `.corrupt` and kept). See
-[Troubleshooting](10-troubleshooting.md).
+reveal the file in your file manager, or move a corrupt one aside (it is renamed to `.corrupt` and kept). For a history
+entry that can't be read you choose whether to fix or delete it. See [Troubleshooting](10-troubleshooting.md).
 
 ## Backup and Git
 

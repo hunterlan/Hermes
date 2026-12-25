@@ -160,6 +160,12 @@ public sealed class WorkspaceRepository(string root, SecretStore? secrets = null
 
     public void ClearHistory() => _history.Clear();
 
+    /// <inheritdoc cref="HistoryStore.Check"/>
+    public HistoryFileCheck CheckHistoryFile(string file) => _history.Check(file);
+
+    /// <inheritdoc cref="HistoryStore.DeleteUnreadable"/>
+    public void DeleteUnreadableHistory(IEnumerable<StorageError> problems) => _history.DeleteUnreadable(problems);
+
     // ---- saved responses ----
 
     /// <inheritdoc cref="SavedResponseStore.Load"/>

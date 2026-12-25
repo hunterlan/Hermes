@@ -205,10 +205,9 @@ public partial class MainWindow : Window
             _sessionTimer.Start();
             _viewModel?.OnWindowOpened();
             var workspace = App.Services?.GetService<WorkspaceService>();
-            if (workspace?.LoadErrors is { Count: > 0 } errors)
+            if (workspace?.LoadErrors.Count > 0)
             {
-                var dialogs = App.Services!.GetRequiredService<DialogService>();
-                await dialogs.ShowStorageErrorsAsync("Some files couldn't be loaded", errors);
+                await App.Services!.GetRequiredService<DialogService>().ShowLoadErrorsAsync(workspace);
             }
         }
         catch (Exception exception)
