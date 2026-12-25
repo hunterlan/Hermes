@@ -83,7 +83,7 @@ public class ResponseMaskerTests
     [InlineData("pässwörd")]
     public void A_secret_escaped_in_json_is_masked(string secret)
     {
-        var body = JsonSerializer.SerializeToUtf8Bytes(secret, HermesJsonContext.Default.Options.GetTypeInfo(typeof(string)));
+        var body = JsonSerializer.SerializeToUtf8Bytes(secret, HermesJson.InfoOf(typeof(string)));
 
         var saved = Masked(Response(body), secret);
 

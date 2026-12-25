@@ -36,7 +36,7 @@ public sealed class SavedResponseStore(string directory)
         {
             try
             {
-                if (JsonFileStore.Read(file, HermesJsonContext.Default.SavedResponse) is { } saved)
+                if (JsonFileStore.Read(file, HermesJson.SavedResponse) is { } saved)
                 {
                     items.Add(saved);
                 }
@@ -70,7 +70,7 @@ public sealed class SavedResponseStore(string directory)
         var newest = FilesFor(requestId).Select(SequenceOf).FirstOrDefault();
         var sequence = Math.Max(saved.Timestamp.UtcTicks, newest + 1);
         JsonFileStore.Write(Path.Combine(DirectoryFor(requestId), $"{sequence:D19}.json"), saved,
-            HermesJsonContext.Default.SavedResponse);
+            HermesJson.SavedResponse);
         Prune(requestId);
         return saved;
     }

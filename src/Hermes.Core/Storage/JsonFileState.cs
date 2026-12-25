@@ -13,7 +13,7 @@ namespace Hermes.Core.Storage;
 /// </param>
 public sealed record JsonFileState(bool Exists, bool ParsesAsJson)
 {
-    // The same leniency as Hermes's own reader (HermesJsonContext), so a hand-edited file with comments or trailing
+    // The same leniency as Hermes's own reader (HermesJson), so a hand-edited file with comments or trailing
     // commas isn't called broken because of them.
     private static readonly JsonDocumentOptions LenientJson = new()
     {

@@ -77,7 +77,7 @@ public abstract class SecretStore
 
             try
             {
-                Write(JsonSerializer.SerializeToUtf8Bytes(owners, HermesJsonContext.Default.DictionaryStringDictionaryStringString));
+                Write(JsonSerializer.SerializeToUtf8Bytes(owners, HermesJson.SecretsByOwner));
             }
             catch (Exception ex)
             {
@@ -120,7 +120,7 @@ public abstract class SecretStore
                 var data = Read();
                 _owners = data.Length == 0
                     ? []
-                    : JsonSerializer.Deserialize(data, HermesJsonContext.Default.DictionaryStringDictionaryStringString) ?? [];
+                    : JsonSerializer.Deserialize(data, HermesJson.SecretsByOwner) ?? [];
             }
             catch (Exception ex)
             {

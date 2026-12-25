@@ -10,7 +10,7 @@ public static class SettingsStore
     {
         try
         {
-            return JsonFileStore.Read(AppPaths.SettingsFile, HermesJsonContext.Default.AppSettings) ?? new AppSettings();
+            return JsonFileStore.Read(AppPaths.SettingsFile, HermesJson.AppSettings) ?? new AppSettings();
         }
         catch
         {
@@ -19,5 +19,5 @@ public static class SettingsStore
     }
 
     public static void Save(AppSettings settings) =>
-        JsonFileStore.Write(AppPaths.SettingsFile, settings, HermesJsonContext.Default.AppSettings);
+        JsonFileStore.Write(AppPaths.SettingsFile, settings, HermesJson.AppSettings);
 }

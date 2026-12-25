@@ -151,7 +151,7 @@ public class ImportedFileTests
             { "body": { "mode": "formData", "formData": [ { "key": "f", "value": "/old/file", "kind": "file" } ],
                         "binaryFilePath": "/old/binary" } }
             """;
-        var request = JsonSerializer.Deserialize(saved, HermesJsonContext.Default.HttpRequestModel)!;
+        var request = JsonSerializer.Deserialize(saved, HermesJson.HttpRequestModel)!;
 
         Assert.Null(request.Body.ImportedBinaryFile);
         Assert.Empty(Unconfirmed(request));

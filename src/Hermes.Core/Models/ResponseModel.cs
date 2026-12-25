@@ -1,12 +1,16 @@
 namespace Hermes.Core.Models;
 
+/// <summary>
+/// A received response. A null in a saved file becomes the default where null isn't allowed. The properties do that
+/// themselves, since the JSON reader can't skip a null for an init-only property.
+/// </summary>
 public sealed record ResponseModel
 {
     public int StatusCode { get; init; }
-    public string ReasonPhrase { get; init; } = "";
-    public string HttpVersion { get; init; } = "";
-    public IReadOnlyList<KeyValueItem> Headers { get; init; } = [];
-    public byte[] Body { get; init; } = [];
+    public string ReasonPhrase { get; init => field = value ?? ""; } = "";
+    public string HttpVersion { get; init => field = value ?? ""; } = "";
+    public IReadOnlyList<KeyValueItem> Headers { get; init => field = value ?? []; } = [];
+    public byte[] Body { get; init => field = value ?? []; } = [];
 
     /// <summary>True when the body was larger than the max response size, so <see cref="Body"/> holds only its start.</summary>
     public bool IsBodyTruncated { get; init; }
@@ -22,7 +26,7 @@ public sealed record ResponseModel
     public TimeSpan TimeToFirstByte { get; init; }
     public TimeSpan TotalTime { get; init; }
     public long HeadersSize { get; init; }
-    public IReadOnlyList<ResponseCookie> Cookies { get; init; } = [];
+    public IReadOnlyList<ResponseCookie> Cookies { get; init => field = value ?? []; } = [];
 
     public long BodySize => Body.LongLength;
     public long TotalSize => HeadersSize + BodySize;

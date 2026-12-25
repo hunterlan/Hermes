@@ -26,4 +26,4 @@ namespace Hermes.Core.Serialization;
 [JsonSerializable(typeof(SavedResponse))]
 [JsonSerializable(typeof(Dictionary<string, Dictionary<string, string>>))]
 [JsonSerializable(typeof(WorkspaceInfo))]
-public sealed partial class HermesJsonContext : JsonSerializerContext;
+internal sealed partial class HermesJsonContext : JsonSerializerContext;

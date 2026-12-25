@@ -56,7 +56,7 @@ public class StorageTests : IDisposable
     public async Task A_save_waits_for_a_reader_that_briefly_holds_the_file()
     {
         var path = Path.Combine(_dir, "held.json");
-        JsonFileStore.Write(path, new AppSettings { ShowTabs = false }, HermesJsonContext.Default.AppSettings);
+        JsonFileStore.Write(path, new AppSettings { ShowTabs = false }, HermesJson.AppSettings);
         // Opened the way other programs usually read: the file can't be replaced until this lets go (on Windows).
         var holder = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var release = Task.Run(async () =>
@@ -65,10 +65,10 @@ public class StorageTests : IDisposable
             await holder.DisposeAsync();
         }, TestContext.Current.CancellationToken);
 
-        JsonFileStore.Write(path, new AppSettings { ShowTabs = true }, HermesJsonContext.Default.AppSettings);
+        JsonFileStore.Write(path, new AppSettings { ShowTabs = true }, HermesJson.AppSettings);
         await release;
 
-        Assert.True(JsonFileStore.Read(path, HermesJsonContext.Default.AppSettings)!.ShowTabs);
+        Assert.True(JsonFileStore.Read(path, HermesJson.AppSettings)!.ShowTabs);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class StorageTests : IDisposable
         Assert.False(response.IsBodyTruncated);
         Assert.Null(response.FullBodySize);
         Assert.Null(response.WithheldHeaders);
-        Assert.Equal(ResponseSizeLimit.DefaultMb, JsonFileStore.Read(settings, HermesJsonContext.Default.AppSettings)!.MaxResponseSizeMb);
+        Assert.Equal(ResponseSizeLimit.DefaultMb, JsonFileStore.Read(settings, HermesJson.AppSettings)!.MaxResponseSizeMb);
     }
 
     [Fact]
@@ -240,9 +240,9 @@ public class StorageTests : IDisposable
     {
         var path = Path.Combine(_dir, "session.json");
 
-        Parallel.For(0, 200, i => JsonFileStore.Write(path, new SessionState { ActiveTabIndex = i }, HermesJsonContext.Default.SessionState));
+        Parallel.For(0, 200, i => JsonFileStore.Write(path, new SessionState { ActiveTabIndex = i }, HermesJson.SessionState));
 
-        var stored = JsonFileStore.Read(path, HermesJsonContext.Default.SessionState);
+        var stored = JsonFileStore.Read(path, HermesJson.SessionState);
         Assert.NotNull(stored);
         Assert.InRange(stored.ActiveTabIndex, 0, 199);
         Assert.Equal(["session.json"], Directory.GetFiles(_dir).Select(Path.GetFileName));

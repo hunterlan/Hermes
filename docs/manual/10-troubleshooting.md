@@ -115,6 +115,10 @@ file it is, and why, in a dialog. Each problem comes with a next step:
 The technical message is kept under **Details**; choose **Copy details** to put it, after the sentence that says what
 failed, on the clipboard, for example to include in a bug report. Once you move a file aside, its next step is removed.
 
+If you edit a file by hand, a list or a group of settings that you set to `null` (for example `"headers": null`) is read
+as empty, the same as leaving it out. A `null` for a number, a switch or a choice (for example `"enabled": null`) is
+still reported as damaged. The next time Hermes saves the file, it writes the empty list or the default settings.
+
 A rename that can't be saved names the old name and the new one, for example `Collection "Beta" couldn't be renamed to
 "Gamma"`, and the sidebar keeps the old name.
 
