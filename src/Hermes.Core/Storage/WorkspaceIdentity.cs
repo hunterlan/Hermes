@@ -12,7 +12,7 @@ public static class WorkspaceIdentity
 {
     public static string FileFor(string dataDirectory) => System.IO.Path.Combine(dataDirectory, "workspace.json");
 
-    /// <exception cref="IOException">workspace.json exists but couldn't be read.</exception>
+    /// <exception cref="IOException">workspace.json exists but couldn't be read (an <see cref="UnreadableIdFileException"/> when its content is the problem).</exception>
     public static WorkspaceIdentityState Resolve(string dataDirectory)
     {
         var current = System.IO.Path.GetFullPath(dataDirectory);
@@ -47,7 +47,9 @@ public static class WorkspaceIdentity
         catch (System.Text.Json.JsonException ex)
         {
             // Treated like any unreadable file: a new id here would cut the folder off from its secrets.
-            throw new IOException(StorageErrorDescriber.Describe(ex, file, "The data folder's id file").Summary, ex);
+            var state = JsonFileStore.StateOf(file);
+            var summary = StorageErrorDescriber.Describe(ex, file, "The data folder's id file", file: state).Summary;
+            throw new UnreadableIdFileException(summary, ex, state);
         }
     }
 

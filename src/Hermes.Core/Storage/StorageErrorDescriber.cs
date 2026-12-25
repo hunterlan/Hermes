@@ -17,14 +17,6 @@ public static partial class StorageErrorDescriber
     private const int WindowsFacilityMask = unchecked((int)0xFFFF0000);
     private const int WindowsFacility = unchecked((int)0x80070000);
 
-    // The same leniency as Hermes's own reader (HermesJsonContext), so a hand-edited file with comments or trailing
-    // commas isn't called broken because of them.
-    private static readonly JsonDocumentOptions LenientJson = new()
-    {
-        AllowTrailingCommas = true,
-        CommentHandling = JsonCommentHandling.Skip,
-    };
-
     /// <summary>
     /// Describes why <paramref name="exception"/> happened to the file or folder at <paramref name="path"/>.
     /// </summary>
@@ -35,9 +27,13 @@ public static partial class StorageErrorDescriber
     /// <c>couldn't be renamed to "Gamma"</c>.
     /// </param>
     /// <param name="target">Whether <paramref name="path"/> is a file or a folder, as the caller knows it; the disk isn't asked.</param>
+    /// <param name="file">
+    /// For a <see cref="JsonException"/> only: what the code that read the file found out about it
+    /// (<see cref="JsonFileStore.StateOf"/>). Null counts as <see cref="JsonFileState.Missing"/>.
+    /// </param>
     public static StorageError Describe(Exception exception, string path, string subject,
         StorageOperation operation = StorageOperation.Read, string? failedAction = null,
-        StorageTarget target = StorageTarget.File)
+        StorageTarget target = StorageTarget.File, JsonFileState? file = null)
     {
         var kind = Classify(exception);
         var lead = $"{subject} {failedAction ?? Verb(operation)}";
@@ -45,8 +41,9 @@ public static partial class StorageErrorDescriber
         if (kind == StorageErrorKind.InvalidJson)
         {
             var position = exception is JsonException json ? JsonErrorPosition.Describe(json) : null;
-            var canMoveAside = File.Exists(path);
-            var problem = canMoveAside && FileParsesAsJson(path) ? WrongShape : NotJson;
+            var state = file ?? JsonFileState.Missing;
+            var canMoveAside = state.Exists;
+            var problem = canMoveAside && state.ParsesAsJson ? WrongShape : NotJson;
             var summary = $"{lead}: {problem}{position}.";
             return new StorageError(kind, summary,
                 canMoveAside
@@ -77,7 +74,7 @@ public static partial class StorageErrorDescriber
     public static StorageError DescribeLine(JsonException exception, string path, string subject, UnreadableLine line)
     {
         var column = exception.BytePositionInLine is { } position ? $", column {position + 1}" : "";
-        var problem = ParsesAsJson(line.Text.ToArray())
+        var problem = JsonFileState.IsWellFormed(line.Text)
             ? "isn't in the form Hermes expects"
             : "isn't valid JSON, or was cut short";
         var summary = $"{subject} has an entry that can't be read: line {line.Number}{column} {problem}.";
@@ -171,34 +168,6 @@ public static partial class StorageErrorDescriber
         StorageOperation.Delete => "Hermes couldn't delete it.",
         _ => "Hermes couldn't read it.",
     };
-
-    // System.Text.Json also throws JsonException for well-formed JSON of the wrong shape (a text where a number is
-    // expected, an unknown value), where a syntax error is the wrong thing to look for.
-    private static bool ParsesAsJson(ReadOnlyMemory<byte> utf8)
-    {
-        try
-        {
-            using var _ = JsonDocument.Parse(utf8, LenientJson);
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
-    // Runs inside error handling, so a file that can't be read a second time just counts as "not JSON".
-    private static bool FileParsesAsJson(string path)
-    {
-        try
-        {
-            return ParsesAsJson(File.ReadAllBytes(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException)
-        {
-            return false;
-        }
-    }
 
     // A folder is named as one. A file needs its own permissions to be read, and its folder's to be created, replaced
     // or removed; it may not exist yet when writing, so it is named only "if it exists". The path is spelled out only

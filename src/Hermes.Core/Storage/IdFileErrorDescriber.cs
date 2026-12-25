@@ -13,7 +13,8 @@ public static class IdFileErrorDescriber
         var path = WorkspaceIdentity.FileFor(dataDirectory);
         // The identity reader wraps a JSON error in an IOException; the original says more.
         var cause = exception.InnerException is System.Text.Json.JsonException json ? json : exception;
-        var error = StorageErrorDescriber.Describe(cause, path, "The data folder's id file", operation);
+        var error = StorageErrorDescriber.Describe(cause, path, "The data folder's id file", operation,
+            file: exception is UnreadableIdFileException unreadable ? unreadable.FileState : null);
         return error.Kind == StorageErrorKind.InvalidJson
             ? error with
             {

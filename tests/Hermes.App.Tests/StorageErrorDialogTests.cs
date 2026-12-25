@@ -142,7 +142,8 @@ public class StorageErrorDialogTests : IDisposable
         Directory.CreateDirectory(_dir);
         var file = Path.Combine(_dir, "bad.json");
         File.WriteAllText(file, "{ \"name\": \"Pets\", ");
-        var error = StorageErrorDescriber.Describe(new System.Text.Json.JsonException(), file, "Collection \"Pets\"");
+        var error = StorageErrorDescriber.Describe(new System.Text.Json.JsonException(), file, "Collection \"Pets\"",
+            file: JsonFileStore.StateOf(file));
         var dialog = new StorageErrorDialog("Some files couldn't be loaded", [error], []);
         dialog.Show();
         UiTestHelpers.Pump();
@@ -162,7 +163,8 @@ public class StorageErrorDialogTests : IDisposable
         Directory.CreateDirectory(_dir);
         var file = Path.Combine(_dir, "bad.json");
         File.WriteAllText(file, "{ \"name\": \"Pets\", ");
-        var error = StorageErrorDescriber.Describe(new System.Text.Json.JsonException(), file, "Collection \"Pets\"");
+        var error = StorageErrorDescriber.Describe(new System.Text.Json.JsonException(), file, "Collection \"Pets\"",
+            file: JsonFileStore.StateOf(file));
         var dialog = new StorageErrorDialog("Some files couldn't be loaded", [error], []);
         dialog.Show();
         UiTestHelpers.Pump();

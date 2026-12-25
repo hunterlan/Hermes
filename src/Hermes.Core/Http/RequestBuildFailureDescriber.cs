@@ -74,7 +74,7 @@ public static partial class RequestBuildFailureDescriber
         var facts = bodyFile.InnerException switch
         {
             // A folder can't be opened as a file; on some systems that is reported as missing access.
-            _ when Directory.Exists(path) => $"{path} is a folder, not a file.",
+            _ when bodyFile.IsFolder => $"{path} is a folder, not a file.",
             FileNotFoundException or DirectoryNotFoundException => $"{path} doesn't exist.",
             UnauthorizedAccessException => $"You don't have permission to read {path}.",
             _ => $"{path} can't be opened. Another program may be using it.",

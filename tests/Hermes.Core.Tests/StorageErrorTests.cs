@@ -270,14 +270,16 @@ public class StorageErrorTests : IDisposable
     }
 
     [Fact]
-    public void Describing_a_json_error_never_throws_when_the_file_cant_be_read_again()
+    public void The_state_of_a_file_that_is_gone_or_a_folder_is_missing_and_never_throws()
     {
         Directory.CreateDirectory(_dir);
         var removed = Path.Combine(_dir, "gone.json");
         var exception = new JsonException("raw", null, 0, 3);
 
-        var missing = StorageErrorDescriber.Describe(exception, removed, "Collection file \"gone.json\"");
-        var directory = StorageErrorDescriber.Describe(exception, _dir, "Collection file \"x\"");
+        var missing = StorageErrorDescriber.Describe(exception, removed, "Collection file \"gone.json\"",
+            file: JsonFileStore.StateAfter(exception, removed));
+        var directory = StorageErrorDescriber.Describe(exception, _dir, "Collection file \"x\"",
+            file: JsonFileStore.StateAfter(exception, _dir));
 
         Assert.Contains("isn't valid JSON", missing.Summary);
         Assert.False(missing.CanMoveAside);
@@ -286,7 +288,7 @@ public class StorageErrorTests : IDisposable
 
     [Fact]
     [UnsupportedOSPlatform("windows")]
-    public void Describing_a_json_error_for_a_file_that_became_unreadable_falls_back_to_the_syntax_wording()
+    public void The_state_of_a_file_that_cant_be_read_again_is_not_json()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "File permissions are set with Unix modes here.");
         Directory.CreateDirectory(_dir);
@@ -297,7 +299,10 @@ public class StorageErrorTests : IDisposable
         {
             Assert.SkipWhen(CanReadAnyway(file), "Running with rights that ignore file permissions (root).");
 
-            var error = StorageErrorDescriber.Describe(new JsonException("raw", null, 0, 3), file, "Collection file \"locked.json\"");
+            var exception = new JsonException("raw", null, 0, 3);
+
+            var error = StorageErrorDescriber.Describe(exception, file, "Collection file \"locked.json\"",
+                file: JsonFileStore.StateAfter(exception, file));
 
             Assert.Contains("isn't valid JSON", error.Summary);
         }
